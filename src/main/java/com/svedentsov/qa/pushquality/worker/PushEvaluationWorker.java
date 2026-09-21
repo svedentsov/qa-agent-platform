@@ -77,40 +77,6 @@ public final class PushEvaluationWorker {
         );
     }
 
-    public PushEvaluationWorker(
-        PushEvaluationWorkPort jobs,
-        PushEvaluationStageProcessor stages,
-        PushEvaluationWorkerProperties properties
-    ) {
-        this(
-            jobs,
-            stages,
-            properties,
-            Clock.systemUTC(),
-            "push-quality-" + UUID.randomUUID(),
-            PushQualityOperationalMetrics.noop(),
-            PushQualitySafeTelemetry.noop()
-        );
-    }
-
-    PushEvaluationWorker(
-        PushEvaluationWorkPort jobs,
-        PushEvaluationStageProcessor stages,
-        PushEvaluationWorkerProperties properties,
-        Clock clock,
-        String leaseOwner
-    ) {
-        this(
-            jobs,
-            stages,
-            properties,
-            clock,
-            leaseOwner,
-            PushQualityOperationalMetrics.noop(),
-            PushQualitySafeTelemetry.noop()
-        );
-    }
-
     PushEvaluationWorker(
         PushEvaluationWorkPort jobs,
         PushEvaluationStageProcessor stages,

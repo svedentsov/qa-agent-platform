@@ -640,23 +640,8 @@ public final class PushEvaluatorPromptContracts {
     ) {
         public static final String LEGACY_VERSION =
             "push-evaluator-score-scale-v1";
-        /** Compatibility alias used by historical v1 constructors. */
-        public static final String VERSION = LEGACY_VERSION;
         public static final String CURRENT_VERSION =
             "push-evaluator-score-scale-v2";
-
-        /**
-         * Compatibility constructor for immutable historical v1 payloads and
-         * their existing Java fixtures.
-         */
-        public ScoreScale(
-            String scaleVersion,
-            ScoreDirection direction,
-            List<BigDecimal> allowedValues,
-            List<ScoreAnchor> anchors
-        ) {
-            this(scaleVersion, direction, null, allowedValues, anchors);
-        }
 
         public ScoreScale {
             if (!LEGACY_VERSION.equals(scaleVersion)
@@ -936,28 +921,6 @@ public final class PushEvaluatorPromptContracts {
                 output,
                 failureAction,
                 applicabilityPolicy,
-                null
-            );
-        }
-
-        /**
-         * Compatibility constructor for versions created before executable
-         * applicability policies were introduced. Absence means ALWAYS.
-         */
-        public RuntimeConfiguration(
-            String configurationVersion,
-            ExecutionMechanism mechanism,
-            List<InputVariable> inputs,
-            OutputConfiguration output,
-            FailureAction failureAction
-        ) {
-            this(
-                configurationVersion,
-                mechanism,
-                inputs,
-                output,
-                failureAction,
-                null,
                 null
             );
         }

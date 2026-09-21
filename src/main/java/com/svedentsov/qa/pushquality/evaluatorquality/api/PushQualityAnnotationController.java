@@ -252,8 +252,7 @@ public final class PushQualityAnnotationController {
     private static BatchV1 batch(Batch value) {
         return new BatchV1(
             value.id(), value.evaluatorCode(),
-            value.goldenProgramId() == null ? "PRODUCTION" : "GOLDEN",
-            value.goldenProgramId(),
+            "PRODUCTION",
             value.status().name(),
             value.targetSize() == null ? value.selectedSize() : value.targetSize(),
             value.adjudicatedSize(), value.disagreementCount(),
@@ -317,7 +316,6 @@ public final class PushQualityAnnotationController {
         UUID batchId,
         String evaluatorCode,
         String source,
-        UUID goldenProgramId,
         String status,
         int targetCount,
         int completedCount,

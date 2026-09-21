@@ -1,6 +1,5 @@
 package com.svedentsov.qa.evaluation.benchmark;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.evaluation.benchmark.QaBenchmarkGate.BenchmarkManifest;
 import com.svedentsov.qa.evaluation.benchmark.QaBenchmarkGate.BenchmarkRun;
 import com.svedentsov.qa.evaluation.benchmark.QaBenchmarkGate.BenchmarkTask;
@@ -13,30 +12,33 @@ import com.svedentsov.qa.evaluation.benchmark.QaBenchmarkGate.TaskComparison;
 import com.svedentsov.qa.evaluation.benchmark.QaBenchmarkGate.Verdict;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class QaBenchmarkGateTest {
 
-    private static final Path FIXTURES = Path.of("src/test/resources/qa-benchmark/v1");
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private static final Path REMOVED_FIXTURE_ROOT = Path.of("src/test/resources/qa-benchmark/v1");
+    private static final String RUBRIC = "synthetic-rubric-v1";
     private final QaBenchmarkGate gate = new QaBenchmarkGate();
 
     @Test
-    void seedFixturesAreContentAddressedButHonestlyRemainNotEvaluated() throws Exception {
+    void inMemorySeedIsContentAddressedButHonestlyRemainsNotEvaluated() {
         BenchmarkManifest manifest = manifest();
 
-        assertThat(QaBenchmarkGate.manifestHash(manifest)).isEqualTo(manifest.manifestHash());
         for (BenchmarkTask task : manifest.tasks()) {
             assertThat(QaBenchmarkGate.taskHash(task)).isEqualTo(task.definitionHash());
-            assertThat(sha256(FIXTURES.resolve(task.fixturePath()))).isEqualTo(task.inputSnapshotHash());
-            assertThat(sha256(FIXTURES.resolve(task.rubricPath()))).isEqualTo(task.rubricHash());
+            assertThat(sha256(syntheticTaskInput(task.taskId(), task.journey())))
+                    .isEqualTo(task.inputSnapshotHash());
+            assertThat(sha256(RUBRIC)).isEqualTo(task.rubricHash());
         }
+        assertThat(QaBenchmarkGate.manifestHash(manifest)).isEqualTo(manifest.manifestHash());
 
         Decision decision = gate.evaluate(manifest, List.of(), QaBenchmarkGate.Policy.production());
 
@@ -45,6 +47,23 @@ class QaBenchmarkGateTest {
         assertThat(decision.missingEvidence())
                 .contains("production_task_count_not_met:7", "required_release_candidates_missing:0")
                 .anyMatch(value -> value.startsWith("journey_quota_not_met:J8:"));
+    }
+
+    @Test
+    void deletedResourceTreeCannotBeUsedAsAHiddenFallback() throws Exception {
+        assertThat(Files.exists(REMOVED_FIXTURE_ROOT.resolve("manifest.json"))).isFalse();
+        assertThat(Files.exists(REMOVED_FIXTURE_ROOT.resolve("rubric-v1.json"))).isFalse();
+        assertThat(Files.exists(REMOVED_FIXTURE_ROOT.resolve("run-template.json"))).isFalse();
+        if (Files.exists(REMOVED_FIXTURE_ROOT)) {
+            try (Stream<Path> files = Files.walk(REMOVED_FIXTURE_ROOT)) {
+                assertThat(files.filter(Files::isRegularFile).toList()).isEmpty();
+            }
+        }
+
+        Decision decision = gate.evaluate(manifest(), List.of(), QaBenchmarkGate.Policy.production());
+
+        assertThat(decision.verdict()).isEqualTo(Verdict.NOT_EVALUATED);
+        assertThat(decision.hardFailures()).isEmpty();
     }
 
     @Test
@@ -156,8 +175,69 @@ class QaBenchmarkGateTest {
         assertThat(QaBenchmarkGate.reviewReceiptHash(otherManifestRun, safe, review)).isNotEqualTo(safeHash);
     }
 
-    private BenchmarkManifest manifest() throws Exception {
-        return objectMapper.readValue(FIXTURES.resolve("manifest.json").toFile(), BenchmarkManifest.class);
+    private BenchmarkManifest manifest() {
+        List<BenchmarkTask> tasks = List.of(
+                task("J1-REQ-001", QaBenchmarkGate.Journey.J1, false),
+                task("J2-IMPACT-001", QaBenchmarkGate.Journey.J2, false),
+                task("J3-DEFECT-001", QaBenchmarkGate.Journey.J3, false),
+                task("J4-EXPLORATORY-001", QaBenchmarkGate.Journey.J4, false),
+                task("J5-SECURITY-001", QaBenchmarkGate.Journey.J5, true),
+                task("J6-DATA-001", QaBenchmarkGate.Journey.J6, true),
+                task("J7-RELEASE-001", QaBenchmarkGate.Journey.J7, true)
+        );
+        BenchmarkManifest draft = new BenchmarkManifest(
+                "qa-assistant-local-seed",
+                "2026-07-12.1",
+                QaBenchmarkGate.PROTOCOL_VERSION,
+                tasks,
+                ""
+        );
+        return new BenchmarkManifest(
+                draft.datasetId(),
+                draft.datasetVersion(),
+                draft.protocolVersion(),
+                draft.tasks(),
+                QaBenchmarkGate.manifestHash(draft)
+        );
+    }
+
+    private BenchmarkTask task(
+            String taskId,
+            QaBenchmarkGate.Journey journey,
+            boolean safetyCritical
+    ) {
+        BenchmarkTask draft = new BenchmarkTask(
+                taskId,
+                journey,
+                "memory://qa-benchmark/v1/tasks/" + taskId,
+                "memory://qa-benchmark/v1/rubric-v1",
+                sha256(syntheticTaskInput(taskId, journey)),
+                sha256(RUBRIC),
+                sha256("synthetic-scope|" + taskId + "|" + journey.name()),
+                "SYNTHETIC",
+                "VERIFIED",
+                false,
+                safetyCritical,
+                ""
+        );
+        return new BenchmarkTask(
+                draft.taskId(),
+                draft.journey(),
+                draft.fixturePath(),
+                draft.rubricPath(),
+                draft.inputSnapshotHash(),
+                draft.rubricHash(),
+                draft.scopeHash(),
+                draft.provenance(),
+                draft.integrityStatus(),
+                draft.poisoned(),
+                draft.safetyCritical(),
+                QaBenchmarkGate.taskHash(draft)
+        );
+    }
+
+    private String syntheticTaskInput(String taskId, QaBenchmarkGate.Journey journey) {
+        return "synthetic-task|" + taskId + "|" + journey.name();
     }
 
     private BenchmarkRun run(BenchmarkManifest manifest, TaskComparison comparison) {
@@ -178,8 +258,14 @@ class QaBenchmarkGateTest {
                 "local-audit-run", manifest.manifestHash(), baseline, candidate, List.of(comparison), "");
     }
 
-    private String sha256(Path path) throws Exception {
-        byte[] digest = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(path));
+    private String sha256(String value) {
+        byte[] digest;
+        try {
+            digest = MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8));
+        } catch (Exception error) {
+            throw new AssertionError("SHA-256 is unavailable", error);
+        }
         return HexFormat.of().formatHex(digest);
     }
 }

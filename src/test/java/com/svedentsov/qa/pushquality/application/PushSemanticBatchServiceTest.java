@@ -121,7 +121,11 @@ class PushSemanticBatchServiceTest {
                 "gpt-oss-20b-local-v1",
                 "4".repeat(64),
                 PushSemanticBatchSanitizer.VERSION,
-                "content-only-v1"
+                "content-only-v1",
+                PushSemanticResolvedInferenceManifest.resolve(
+                        SemanticTaskType.CLAIM_EXTRACT,
+                        null
+                )
         );
         CreateSemanticBatchCommand command =
                 new CreateSemanticBatchCommand(
@@ -306,7 +310,11 @@ class PushSemanticBatchServiceTest {
                 "gpt-oss-20b-local-v1",
                 "4".repeat(64),
                 sanitizer,
-                "content-only-v1"
+                "content-only-v1",
+                PushSemanticResolvedInferenceManifest.resolve(
+                        SemanticTaskType.CLAIM_EXTRACT,
+                        null
+                )
         );
     }
 
@@ -435,6 +443,25 @@ class PushSemanticBatchServiceTest {
         ) {
             artifacts.remove(coordinate.artifactId());
             return Mono.empty();
+        }
+
+        @Override
+        public Mono<Void> deleteRetained(
+                SemanticArtifactPathCoordinate coordinate,
+                SemanticArtifactCleanupConfirmation confirmation
+        ) {
+            return Mono.error(new UnsupportedOperationException(
+                    "Semantic artifact retention cleanup is unavailable in this fixture"
+            ));
+        }
+
+        @Override
+        public Mono<List<SemanticArtifactOrphanCandidate>> findOrphanCandidates(
+                SemanticArtifactOrphanCutoff cutoff
+        ) {
+            return Mono.error(new UnsupportedOperationException(
+                    "Semantic artifact orphan discovery is unavailable in this fixture"
+            ));
         }
 
         private static String locator(

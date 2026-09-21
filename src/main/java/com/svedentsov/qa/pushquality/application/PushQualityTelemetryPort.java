@@ -10,20 +10,11 @@ import java.util.UUID;
  */
 public interface PushQualityTelemetryPort {
 
-    default <T> Mono<T> observe(
+    <T> Mono<T> observe(
         Operation operation,
         DiagnosticContext diagnostic,
         Mono<T> work
-    ) {
-        Objects.requireNonNull(operation, "operation");
-        Objects.requireNonNull(diagnostic, "diagnostic");
-        return work == null ? Mono.empty() : work;
-    }
-
-    static PushQualityTelemetryPort noop() {
-        return new PushQualityTelemetryPort() {
-        };
-    }
+    );
 
     enum Operation {
         UPLOAD_PREFLIGHT("upload_preflight"),

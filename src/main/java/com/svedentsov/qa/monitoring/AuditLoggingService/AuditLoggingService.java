@@ -4,6 +4,7 @@ import com.svedentsov.qa.monitoring.domain.RagAuditLogRepository;
 import com.svedentsov.qa.monitoring.model.RagAuditLog;
 import com.svedentsov.qa.rag.domain.model.QueryFormationStep;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
+import com.svedentsov.qa.shared.exception.ProcessingException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -21,8 +22,14 @@ public class AuditLoggingService {
 
     private final RagAuditLogRepository auditLogRepository;
 
+    /**
+     * Writes an audit row for a project that was resolved by an already-authorized server
+     * boundary. The project is deliberately explicit so callers cannot silently reuse a
+     * browser-provided or guessed scope.
+     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Mono<Void> logInteraction(
+            UUID projectId,
             String requestId,
             UUID taskId,
             UUID sessionId,
@@ -32,10 +39,14 @@ public class AuditLoggingService {
             String llmAnswer,
             List<QueryFormationStep> queryFormationHistory
     ) {
+        if (projectId == null) {
+            return Mono.error(new ProcessingException("RAG_AUDIT_PROJECT_SCOPE_REQUIRED"));
+        }
         String username = "anonymous";
 
         RagAuditLog auditLog = RagAuditLog.builder()
                 .requestId(requestId)
+                .projectId(projectId)
                 .taskId(taskId)
                 .sessionId(sessionId)
                 .username(username)
@@ -51,4 +62,5 @@ public class AuditLoggingService {
                 .doOnError(e -> log.error("Не удалось сохранить аудиторскую запись для requestId {}: {}", requestId, e.getMessage(), e))
                 .then();
     }
+
 }

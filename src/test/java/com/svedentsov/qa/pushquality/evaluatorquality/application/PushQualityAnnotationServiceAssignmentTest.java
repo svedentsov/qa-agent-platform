@@ -5,12 +5,12 @@ import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
 import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
 import com.svedentsov.qa.pushquality.dataset.application.PushDatasetTestRunService;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.Assignment;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushQualityAnnotationPort.PrimaryVote;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.AnnotationRole;
-import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Flux;
@@ -20,16 +20,13 @@ import reactor.test.StepVerifier;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 class PushQualityAnnotationServiceAssignmentTest {
 
@@ -39,8 +36,6 @@ class PushQualityAnnotationServiceAssignmentTest {
     private static final UUID ASSIGNMENT = uuid(4);
     private static final UUID RUN = uuid(5);
     private static final UUID ROW = uuid(6);
-    private static final UUID GOLDEN_PROGRAM = uuid(7);
-    private static final UUID GOLDEN_SOURCE = uuid(8);
     private static final Instant NOW = Instant.parse("2026-08-30T12:00:00Z");
 
     private PushQualityAnnotationPort annotations;
@@ -53,19 +48,11 @@ class PushQualityAnnotationServiceAssignmentTest {
         PermissionDecisionService permissions = mock(PermissionDecisionService.class);
         annotations = mock(PushQualityAnnotationPort.class);
         artifacts = mock(PushArtifactStorePort.class);
-        RequestIdentity identity = RequestIdentity.authenticated(
-            "qa-lead", "qa-lead-id", List.of("ROLE_QA_LEAD"),
-            List.of(), List.of(PROJECT.toString()), List.of()
-        );
+        PushActor identity = new PushActor("qa-lead-id", Optional.of("qa-lead"), PushActor.TrustLevel.AUTHENTICATED);
         when(projects.requireProjectAccess(PROJECT)).thenReturn(Mono.just(identity));
         when(permissions.require(anyString())).thenReturn(Mono.empty());
         when(artifacts.readContentRevision(PROJECT, RUN, "locator"))
             .thenReturn(Mono.just(new NormalizedContent("Title", "Body")));
-        when(artifacts.readGoldenSource(
-            PROJECT, GOLDEN_PROGRAM, GOLDEN_SOURCE, "golden-locator"
-        )).thenReturn(Mono.just(new NormalizedContent(
-            "Golden title", "Golden body"
-        )));
         service = new PushQualityAnnotationService(
             projects, permissions, annotations,
             mock(PushEvaluatorQualityPilotPort.class),
@@ -151,39 +138,10 @@ class PushQualityAnnotationServiceAssignmentTest {
         verify(artifacts, never()).readContentRevision(any(), any(), anyString());
     }
 
-    @Test
-    void goldenAssignmentReadsOnlyTheSeparateEncryptedGoldenSource() {
-        when(annotations.claim(any())).thenReturn(Mono.just(
-            goldenAssignment(AnnotationRole.REVIEWER_A)
-        ));
-
-        StepVerifier.create(service.claim(PROJECT, BATCH, false))
-            .assertNext(result -> {
-                assertThat(result.blind()).isTrue();
-                assertThat(result.inputPreview())
-                    .isEqualTo("Golden title\n\nGolden body");
-            })
-            .verifyComplete();
-
-        verify(artifacts).readGoldenSource(
-            PROJECT, GOLDEN_PROGRAM, GOLDEN_SOURCE, "golden-locator"
-        );
-        verify(artifacts, never()).readContentRevision(any(), any(), anyString());
-    }
-
     private static Assignment assignment(AnnotationRole role) {
         return new Assignment(
             ASSIGNMENT, UNIT, BATCH, PROJECT, "TOV_TITLE_LENGTH", role, 1,
-            "qa-lead-id", RUN, ROW, null, null, 1, "locator",
-            NOW.plusSeconds(900), 0, 1
-        );
-    }
-
-    private static Assignment goldenAssignment(AnnotationRole role) {
-        return new Assignment(
-            ASSIGNMENT, UNIT, BATCH, PROJECT, "TOV_TITLE_LENGTH", role, 1,
-            "qa-lead-id", null, null, GOLDEN_PROGRAM, GOLDEN_SOURCE, 1,
-            "golden-locator", NOW.plusSeconds(900), 0, 1
+            "qa-lead-id", RUN, ROW, 1, "locator", NOW.plusSeconds(900), 0, 1
         );
     }
 

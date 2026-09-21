@@ -7,6 +7,11 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationPaused;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.ClaimedJob;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.StageFailure;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.StageOutcome;
+import com.svedentsov.qa.pushquality.infrastructure.PushMetricCardinalityGuard;
+import com.svedentsov.qa.pushquality.infrastructure.PushQualityOperationalMetrics;
+import com.svedentsov.qa.pushquality.infrastructure.PushQualitySafeTelemetry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.micrometer.observation.ObservationRegistry;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
@@ -35,6 +40,10 @@ class PushEvaluationWorkerTest {
 
     private final PushEvaluationWorkPort jobs = mock(PushEvaluationWorkPort.class);
     private final PushEvaluationStageProcessor stages = mock(PushEvaluationStageProcessor.class);
+    private final PushQualityOperationalMetrics metrics =
+            testMetrics();
+    private final PushQualitySafeTelemetry telemetry =
+            new PushQualitySafeTelemetry(ObservationRegistry.NOOP);
     private final PushEvaluationWorkerProperties properties =
             new PushEvaluationWorkerProperties(
                     true,
@@ -49,8 +58,21 @@ class PushEvaluationWorkerTest {
             stages,
             properties,
             Clock.fixed(NOW, ZoneOffset.UTC),
-            "worker-1"
+            "worker-1",
+            metrics,
+            telemetry
     );
+
+    private static PushQualityOperationalMetrics testMetrics() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        PushMetricCardinalityGuard guard = new PushMetricCardinalityGuard();
+        registry.config().meterFilter(guard);
+        return new PushQualityOperationalMetrics(
+                registry,
+                guard,
+                Clock.fixed(NOW, ZoneOffset.UTC)
+        );
+    }
 
     @Test
     void claimsProcessesAndAdvancesExactlyOneStage() {
@@ -105,7 +127,9 @@ class PushEvaluationWorkerTest {
                 stages,
                 shortLease,
                 Clock.fixed(NOW, ZoneOffset.UTC),
-                "worker-1"
+                "worker-1",
+                metrics,
+                telemetry
         );
         ClaimedJob job = job(1);
         StageOutcome outcome = StageOutcome.progressed(2, 3, 0, 0, "CSV_VALIDATED");
@@ -155,7 +179,9 @@ class PushEvaluationWorkerTest {
                 stages,
                 shortLease,
                 Clock.fixed(NOW, ZoneOffset.UTC),
-                "worker-1"
+                "worker-1",
+                metrics,
+                telemetry
         );
         ClaimedJob job = job(1);
         ClaimedJob next = job(1);
@@ -217,7 +243,9 @@ class PushEvaluationWorkerTest {
                 stages,
                 shortLease,
                 Clock.fixed(NOW, ZoneOffset.UTC),
-                "worker-1"
+                "worker-1",
+                metrics,
+                telemetry
         );
         ClaimedJob job = job(1);
         StageOutcome outcome = StageOutcome.progressed(2, 3, 0, 0, "CSV_VALIDATED");

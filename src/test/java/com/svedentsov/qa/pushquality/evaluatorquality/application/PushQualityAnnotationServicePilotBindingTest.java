@@ -5,6 +5,7 @@ import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
 import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
 import com.svedentsov.qa.pushquality.dataset.application.PushDatasetTestRunService;
 import com.svedentsov.qa.pushquality.evaluatorquality.application
     .PushEvaluatorQualityPilotPort.CalibrationRevision;
@@ -18,7 +19,6 @@ import com.svedentsov.qa.pushquality.evaluatorquality.domain
     .PushEvaluatorQualityContracts.ComparisonType;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain
     .PushEvaluatorQualityContracts.EvaluatorVersionRef;
-import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -28,16 +28,13 @@ import reactor.test.StepVerifier;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 class PushQualityAnnotationServicePilotBindingTest {
 
@@ -58,10 +55,7 @@ class PushQualityAnnotationServicePilotBindingTest {
         PermissionDecisionService permissions = mock(PermissionDecisionService.class);
         annotations = mock(PushQualityAnnotationPort.class);
         pilots = mock(PushEvaluatorQualityPilotPort.class);
-        RequestIdentity identity = RequestIdentity.authenticated(
-            "qa-lead", "qa-lead-id", List.of("ROLE_QA_LEAD"),
-            List.of(), List.of(PROJECT.toString()), List.of()
-        );
+        PushActor identity = new PushActor("qa-lead-id", Optional.of("qa-lead"), PushActor.TrustLevel.AUTHENTICATED);
         when(projects.requireProjectAccess(PROJECT)).thenReturn(Mono.just(identity));
         when(permissions.require(anyString())).thenReturn(Mono.empty());
         service = new PushQualityAnnotationService(
@@ -158,7 +152,7 @@ class PushQualityAnnotationServicePilotBindingTest {
     ) {
         return new PushQualityAnnotationPort.Batch(
             command.id(), command.projectId(), command.evaluatorCode(),
-            pilot.policyVersionId(), command.pilotSnapshotId(), null,
+            pilot.policyVersionId(), command.pilotSnapshotId(),
             AnnotationBatchStatus.DRAFT, pilot.targetSize(), 0, 0, 0,
             pilot.targetSize(), 1, null, null, null, null, null, null,
             null, pilot.snapshotHash(), pilot.sampleSizeMethod(),

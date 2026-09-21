@@ -27,6 +27,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class FeedbackServiceTest {
 
+    private static final UUID PROJECT_ID = UUID.randomUUID();
+
     @Mock
     private FeedbackLogRepository feedbackLogRepository;
     @Mock
@@ -54,43 +56,38 @@ class FeedbackServiceTest {
                 .requestId(messageId.toString())
                 .isHelpful(true)
                 .build();
-        when(auditLogRepository.existsByRequestId(messageId.toString())).thenReturn(Mono.just(false));
-        when(chatMessageRepository.findById(messageId)).thenReturn(Mono.just(assistant));
-        when(chatSessionService.findAndVerifyOwnership(sessionId))
-                .thenReturn(Mono.just(ChatSession.builder().sessionId(sessionId).build()));
+        when(auditLogRepository.existsByRequestIdAndProjectId(messageId.toString(), PROJECT_ID))
+                .thenReturn(Mono.just(true));
         when(feedbackLogRepository.save(any(FeedbackLog.class))).thenReturn(Mono.just(saved));
         when(feedbackHandlerService.generateTrainingDataFromFeedback(saved)).thenReturn(Mono.just(0L));
         FeedbackService service = new FeedbackService(
                 feedbackLogRepository,
                 auditLogRepository,
-                feedbackHandlerService,
-                chatMessageRepository,
-                chatSessionService
+                feedbackHandlerService
         );
 
-        StepVerifier.create(service.processFeedback(new FeedbackRequest(messageId.toString(), true, null)))
+        StepVerifier.create(service.processFeedback(new FeedbackRequest(PROJECT_ID, messageId.toString(), true, null)))
                 .verifyComplete();
 
         ArgumentCaptor<FeedbackLog> feedback = ArgumentCaptor.forClass(FeedbackLog.class);
         verify(feedbackLogRepository).save(feedback.capture());
         assertThat(feedback.getValue().getRequestId()).isEqualTo(messageId.toString());
+        assertThat(feedback.getValue().getProjectId()).isEqualTo(PROJECT_ID);
         assertThat(feedback.getValue().getIsHelpful()).isTrue();
     }
 
     @Test
     void rejectsUnknownMessageTarget() {
         UUID messageId = UUID.randomUUID();
-        when(auditLogRepository.existsByRequestId(messageId.toString())).thenReturn(Mono.just(false));
-        when(chatMessageRepository.findById(messageId)).thenReturn(Mono.empty());
+        when(auditLogRepository.existsByRequestIdAndProjectId(messageId.toString(), PROJECT_ID))
+                .thenReturn(Mono.just(false));
         FeedbackService service = new FeedbackService(
                 feedbackLogRepository,
                 auditLogRepository,
-                feedbackHandlerService,
-                chatMessageRepository,
-                chatSessionService
+                feedbackHandlerService
         );
 
-        StepVerifier.create(service.processFeedback(new FeedbackRequest(messageId.toString(), false, null)))
+        StepVerifier.create(service.processFeedback(new FeedbackRequest(PROJECT_ID, messageId.toString(), false, null)))
                 .expectError(ResourceNotFoundException.class)
                 .verify();
     }

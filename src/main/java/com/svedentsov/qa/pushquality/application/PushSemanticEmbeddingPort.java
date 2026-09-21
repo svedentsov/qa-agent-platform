@@ -15,14 +15,8 @@ import java.util.List;
  */
 public interface PushSemanticEmbeddingPort {
 
-    /**
-     * Verifies the actual local embedding runtime before a run writes any
-     * vectors. Implementations that do not use an external runtime may keep
-     * the default no-op.
-     */
-    default Mono<Void> verifyRuntime(RuntimeProfile profile) {
-        return Mono.empty();
-    }
+    /** Verifies the actual local embedding runtime before a run writes vectors. */
+    Mono<Void> verifyRuntime(RuntimeProfile profile);
 
     List<EmbeddedContent> embed(
         RuntimeProfile profile,

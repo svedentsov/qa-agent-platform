@@ -63,59 +63,6 @@ public final class PushExportWorker {
         );
     }
 
-    public PushExportWorker(
-        ExportRepository repository,
-        PushExportProcessor processor,
-        PushExportWorkerProperties properties
-    ) {
-        this(
-            repository,
-            processor,
-            properties,
-            Clock.systemUTC(),
-            "push-quality-export-" + UUID.randomUUID(),
-            PushQualitySafeTelemetry.noop(),
-            PushWorkerLeaseMetricsPort.noop()
-        );
-    }
-
-    PushExportWorker(
-        ExportRepository repository,
-        PushExportProcessor processor,
-        PushExportWorkerProperties properties,
-        Clock clock,
-        String leaseOwner
-    ) {
-        this(
-            repository,
-            processor,
-            properties,
-            clock,
-            leaseOwner,
-            PushQualitySafeTelemetry.noop(),
-            PushWorkerLeaseMetricsPort.noop()
-        );
-    }
-
-    PushExportWorker(
-        ExportRepository repository,
-        PushExportProcessor processor,
-        PushExportWorkerProperties properties,
-        Clock clock,
-        String leaseOwner,
-        PushQualitySafeTelemetry telemetry
-    ) {
-        this(
-            repository,
-            processor,
-            properties,
-            clock,
-            leaseOwner,
-            telemetry,
-            PushWorkerLeaseMetricsPort.noop()
-        );
-    }
-
     PushExportWorker(
         ExportRepository repository,
         PushExportProcessor processor,

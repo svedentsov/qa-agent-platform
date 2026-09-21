@@ -5,7 +5,9 @@ import org.springframework.core.io.buffer.DataBuffer;
 import reactor.core.publisher.Flux;
 
 /**
- * HTTP-neutral multipart projection consumed by the application.
+ * HTTP-neutral, bounded content projection consumed by the application.
+ * HTTP adapters must provide an in-memory body and metadata separately; this
+ * type never carries a multipart part or a client-side file handle.
  */
 public record PushUploadSource(
     String filename,

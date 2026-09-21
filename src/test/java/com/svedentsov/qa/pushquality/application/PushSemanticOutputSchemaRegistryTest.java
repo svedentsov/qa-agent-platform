@@ -30,6 +30,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -168,7 +169,9 @@ class PushSemanticOutputSchemaRegistryTest {
                 PushEvaluatorReasonLanguagePolicy.JSON_SCHEMA_DESCRIPTION
             );
         assertThat(PushEvaluatorReasonLanguagePolicy.JSON_SCHEMA_DESCRIPTION)
+            .contains("Одно или два")
             .contains("первая буква должна быть прописной")
+            .contains("коэффициентный префикс")
             .contains("должно заканчиваться точкой")
             .contains("вопросительным знаком либо многоточием");
         assertThat(mapper.writeValueAsString(schema))
@@ -184,11 +187,28 @@ class PushSemanticOutputSchemaRegistryTest {
             "evidence":[]}]}
             """))).isEmpty();
         assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"score":0.5,"reason":"Непонятно.",\
+            "evidence":[]}]}
+            """))).isNotEmpty();
+        assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"score":0.5,"reason":"M=1; N=1; R=1; Итог.",\
+            "evidence":[]}]}
+            """))).isEmpty();
+        assertThat(validator.validate(mapper.readTree("""
             {"results":[{"score":0.6375,"reason":"Оценка находится между якорями.",\
             "evidence":[]}]}
             """))).isEmpty();
         assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"score":0.6375,"reason":"Оценка и смысл понятны читателю.",\
+            "evidence":[]}]}
+            """))).isEmpty();
+        assertThat(validator.validate(mapper.readTree("""
             {"results":[{"score":0.6375,"reason":"The score is partial.",\
+            "evidence":[]}]}
+            """))).isEmpty();
+        assertThat(validator.validate(mapper.readTree("""
+            {"results":[{"score":0.6375,
+            "reason":"M=0.5; N=0.75; R=1; Итоговая оценка равна 0.75.",
             "evidence":[]}]}
             """))).isEmpty();
         assertThat(validator.validate(mapper.readTree("""
@@ -209,6 +229,313 @@ class PushSemanticOutputSchemaRegistryTest {
             "title",
             "description"
         );
+    }
+
+    @Test
+    void scopesRuleSpecificReasonPatternsWithoutChangingTheScoreShape() {
+        Map<String, Object> formatReason = reasonSchema(
+            registry.responseSchema(numericInputForRule(
+                "TOV_FORMAT_FIT",
+                EvaluatorRuleGroup.valueOf("FORMAT")
+            )).responseFormat().schema()
+        );
+        Map<String, Object> coherenceReason = reasonSchema(
+            registry.responseSchema(numericInputForRule(
+                "TOV_PART_COHERENCE",
+                EvaluatorRuleGroup.valueOf("FORMAT")
+            )).responseFormat().schema()
+        );
+        Map<String, Object> noveltyReason = reasonSchema(
+            registry.responseSchema(numericInputForRule(
+                "TOV_MESSAGE_NOVELTY",
+                EvaluatorRuleGroup.valueOf("ADVISORY")
+            )).responseFormat().schema()
+        );
+        Map<String, Object> genericReason = reasonSchema(
+            registry.responseSchema(numericInputForRule(
+                "TOV_BRAND_PROMOTION_GROUNDING",
+                EvaluatorRuleGroup.valueOf("ADVISORY")
+            )).responseFormat().schema()
+        );
+
+        assertThat(formatReason).containsEntry(
+            "pattern",
+            PushEvaluatorReasonLanguagePolicy.FORMAT_FIT_JSON_SCHEMA_PATTERN
+        );
+        assertThat(coherenceReason).containsEntry(
+            "pattern",
+            PushEvaluatorReasonLanguagePolicy.PART_COHERENCE_JSON_SCHEMA_PATTERN
+        );
+        assertThat(noveltyReason).containsEntry(
+            "pattern",
+            PushEvaluatorReasonLanguagePolicy.NOVELTY_JSON_SCHEMA_PATTERN
+        );
+        assertThat(genericReason)
+            .doesNotContainKey("pattern")
+            .containsEntry("minLength", 16)
+            .containsEntry("maxLength", 1_000)
+            .containsEntry(
+                "description",
+                PushEvaluatorReasonLanguagePolicy.JSON_SCHEMA_DESCRIPTION
+            );
+        assertThat(PushEvaluatorReasonLanguagePolicy.FORMAT_FIT_JSON_SCHEMA_PATTERN)
+            .doesNotContain("(?");
+        assertThat(PushEvaluatorReasonLanguagePolicy.PART_COHERENCE_JSON_SCHEMA_PATTERN)
+            .doesNotContain("(?");
+        assertThat(PushEvaluatorReasonLanguagePolicy.NOVELTY_JSON_SCHEMA_PATTERN)
+            .doesNotContain("(?");
+        assertThat(PushEvaluatorReasonLanguagePolicy.FORMAT_FIT_JSON_SCHEMA_PATTERN)
+            .doesNotContain("\"")
+            .doesNotContain("\\")
+            .doesNotContain("\n", "\r", "\t");
+        assertThat(PushEvaluatorReasonLanguagePolicy.PART_COHERENCE_JSON_SCHEMA_PATTERN)
+            .doesNotContain("\"")
+            .doesNotContain("\\")
+            .doesNotContain("\n", "\r", "\t");
+        assertThat(PushEvaluatorReasonLanguagePolicy.NOVELTY_JSON_SCHEMA_PATTERN)
+            .doesNotContain("\"")
+            .doesNotContain("\\")
+            .doesNotContain("\n", "\r", "\t");
+
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.FORMAT_FIT_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "Оценка формата: связность — 0,5, условия — 0.75, понятность — 1, "
+                + "пригодность — 1, итоговая оценка — 0.8125. Сообщение "
+                + "соответствует заданному формату."
+        ).matches()).isTrue();
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.FORMAT_FIT_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "Оценка формата: связность — 1, условия — 1, понятность — 1, "
+                + "итоговая оценка — 0,75."
+        ).matches()).isFalse();
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.FORMAT_FIT_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "Оценка формата: связность — 1.1, условия — 1, понятность — 1, "
+                + "пригодность — 1, итоговая оценка — 1. Сообщение "
+                + "соответствует заданному формату."
+        ).matches()).isFalse();
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.FORMAT_FIT_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "Оценка формата: связность — 1, условия — 1, понятность — 1, "
+                + "пригодность — 1, итоговая оценка — 0.12345. Сообщение "
+                + "соответствует заданному формату."
+        ).matches()).isFalse();
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.PART_COHERENCE_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "M=0,5; N=0.75; R=1; (M+N+R)/3 = 0.75. Заголовок связан "
+                + "описанием."
+        ).matches()).isTrue();
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.PART_COHERENCE_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "M=1; N=1; R=1; Заголовок связан описанием."
+        ).matches()).isFalse();
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.PART_COHERENCE_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "M=1.25; N=1; R=1; (M+N+R)/3 = 1.08. Заголовок связан "
+                + "описанием."
+        ).matches()).isFalse();
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.NOVELTY_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "Сообщение отличается от корпуса исторических публикаций."
+        ).matches()).isTrue();
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.NOVELTY_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "Сообщение и отличается от корпуса."
+        ).matches()).isTrue();
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.NOVELTY_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "Сообщение «важно» для корпуса."
+        ).matches()).isTrue();
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.NOVELTY_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "Сообщение \"важно\" для корпуса."
+        ).matches()).isFalse();
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.NOVELTY_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "Сообщение \\важно для корпуса."
+        ).matches()).isFalse();
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.NOVELTY_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "Reason: сообщение отличается от корпуса."
+        ).matches()).isFalse();
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.NOVELTY_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "Сообщение отличается."
+        ).matches()).isFalse();
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.NOVELTY_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "сообщение отличается от корпуса."
+        ).matches()).isFalse();
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.NOVELTY_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "С" + "а".repeat(24) + " слово слово."
+        ).matches()).isFalse();
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.NOVELTY_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "Сообщение отличается от" + " слова".repeat(19) + "."
+        ).matches()).isFalse();
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.NOVELTY_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "Сообщение отличается от" + " слова".repeat(18) + "."
+        ).matches()).isTrue();
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.NOVELTY_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "Сообщение" + " ".repeat(5) + "отличается от корпуса."
+        ).matches()).isFalse();
+        assertThat(Pattern.compile(
+            PushEvaluatorReasonLanguagePolicy.FORMAT_FIT_JSON_SCHEMA_PATTERN
+        ).matcher(
+            "Оценка формата    : связность — 1, условия — 1, понятность — 1, "
+                + "пригодность — 1, итоговая оценка — 1. Сообщение "
+                + "соответствует формату."
+        ).matches()).isFalse();
+    }
+
+    @Test
+    void scopesNoveltyEvidenceContractByScoreWithoutChangingGenericShapes()
+        throws Exception {
+        Map<String, Object> noveltySchema = registry.responseSchema(
+            numericInputForRule(
+                "TOV_MESSAGE_NOVELTY",
+                EvaluatorRuleGroup.valueOf("ADVISORY"),
+                true
+            )
+        ).responseFormat().schema();
+        Map<String, Object> noveltyResult = resultSchema(noveltySchema);
+        Map<String, Object> noveltyReason = reasonSchema(
+            registry.responseSchema(numericInputForRule(
+                "TOV_MESSAGE_NOVELTY",
+                EvaluatorRuleGroup.valueOf("ADVISORY"),
+                false
+            )).responseFormat().schema()
+        );
+
+        assertThat(noveltyResult).containsKey("oneOf");
+        List<?> branches = (List<?>) noveltyResult.get("oneOf");
+        assertThat(branches).hasSize(2);
+        for (Object branchValue : branches) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> branch = (Map<String, Object>) branchValue;
+            @SuppressWarnings("unchecked")
+            Map<String, Object> properties = (Map<String, Object>)
+                branch.get("properties");
+            assertThat(properties.keySet()).containsExactly(
+                "reason", "score", "evidence"
+            );
+            assertThat(branch.get("required"))
+                .asInstanceOf(InstanceOfAssertFactories.LIST)
+                .containsExactly("reason", "score", "evidence");
+            assertThat(properties.get("reason"))
+                .isEqualTo(noveltyReason);
+        }
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> perfect = (Map<String, Object>) branches.getFirst();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> perfectProperties = (Map<String, Object>)
+            perfect.get("properties");
+        assertThat(perfectProperties.get("score"))
+            .asInstanceOf(InstanceOfAssertFactories.MAP)
+            .containsEntry("const", 1);
+        assertThat(perfectProperties.get("evidence"))
+            .asInstanceOf(InstanceOfAssertFactories.MAP)
+            .containsEntry("minItems", 0)
+            .containsEntry("maxItems", 4);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> nonPerfect = (Map<String, Object>) branches.get(1);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> nonPerfectProperties = (Map<String, Object>)
+            nonPerfect.get("properties");
+        assertThat(nonPerfectProperties.get("score"))
+            .asInstanceOf(InstanceOfAssertFactories.MAP)
+            .containsEntry("type", "number")
+            .containsEntry("minimum", 0)
+            .containsEntry("exclusiveMaximum", 1)
+            .containsEntry("multipleOf", new BigDecimal("0.0001"));
+        assertThat(nonPerfectProperties.get("evidence"))
+            .asInstanceOf(InstanceOfAssertFactories.MAP)
+            .containsEntry("minItems", 1)
+            .containsEntry("maxItems", 4);
+
+        Schema validator = validators.getSchema(mapper.valueToTree(
+            noveltySchema
+        ));
+        for (String score : List.of("0", "0.0001", "0.37", "0.75", "0.9999")) {
+            assertThat(validator.validate(noveltyOutput(score, "[]")))
+                .as("low score %s without evidence", score)
+                .isNotEmpty();
+            assertThat(validator.validate(noveltyOutput(
+                score,
+                "[{\"field\":\"title\",\"quote\":\"Short title\","
+                    + "\"occurrence\":1}]"
+            ))).as("low score %s with evidence", score).isEmpty();
+        }
+        assertThat(validator.validate(noveltyOutput("1", "[]"))).isEmpty();
+        assertThat(validator.validate(noveltyOutput(
+            "1",
+            "[{\"field\":\"title\",\"quote\":\"Short title\","
+                + "\"occurrence\":1}]"
+        ))).isEmpty();
+
+        Map<String, Object> noveltyWithoutRequiredEvidence = resultSchema(
+            registry.responseSchema(numericInputForRule(
+                "TOV_MESSAGE_NOVELTY",
+                EvaluatorRuleGroup.valueOf("ADVISORY"),
+                false
+            )).responseFormat().schema()
+        );
+        assertThat(noveltyWithoutRequiredEvidence).doesNotContainKey("oneOf");
+
+        Map<String, Object> genericWithRequiredEvidence = resultSchema(
+            registry.responseSchema(numericInput(ScoreScaleMode.CONTINUOUS, true))
+                .responseFormat().schema()
+        );
+        assertThat(genericWithRequiredEvidence).doesNotContainKey("oneOf");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> genericProperties =
+            (Map<String, Object>) genericWithRequiredEvidence.get("properties");
+        assertThat(genericProperties.keySet()).containsExactly(
+            "reason", "evidence", "score"
+        );
+
+        Map<String, Object> binaryNovelty = resultSchema(
+            registry.responseSchema(numericInputForRule(
+                "TOV_MESSAGE_NOVELTY",
+                EvaluatorRuleGroup.valueOf("ADVISORY"),
+                ScoreScaleMode.BINARY,
+                true
+            )).responseFormat().schema()
+        );
+        assertThat(binaryNovelty).doesNotContainKey("oneOf");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> binaryProperties =
+            (Map<String, Object>) binaryNovelty.get("properties");
+        assertThat(binaryProperties.keySet()).containsExactly(
+            "reason", "evidence", "score"
+        );
+        assertThat(binaryProperties.get("score"))
+            .asInstanceOf(InstanceOfAssertFactories.MAP)
+            .containsEntry("enum", List.of(BigDecimal.ZERO, BigDecimal.ONE));
     }
 
     @Test
@@ -441,6 +768,49 @@ class PushSemanticOutputSchemaRegistryTest {
         );
     }
 
+    private static ConfigurableEvaluatorTaskInput numericInputForRule(
+        String ruleCode,
+        EvaluatorRuleGroup family
+    ) {
+        return numericInputForRule(ruleCode, family, false);
+    }
+
+    private static ConfigurableEvaluatorTaskInput numericInputForRule(
+        String ruleCode,
+        EvaluatorRuleGroup family,
+        boolean evidenceRequired
+    ) {
+        return numericInputForRule(
+            ruleCode,
+            family,
+            ScoreScaleMode.CONTINUOUS,
+            evidenceRequired
+        );
+    }
+
+    private static ConfigurableEvaluatorTaskInput numericInputForRule(
+        String ruleCode,
+        EvaluatorRuleGroup family,
+        ScoreScaleMode mode,
+        boolean evidenceRequired
+    ) {
+        ConfigurableEvaluatorTaskInput categorical = input();
+        ConfigurableEvaluatorItem original = categorical.items().getFirst();
+        return new ConfigurableEvaluatorTaskInput(
+            family,
+            categorical.evaluatorVersion(),
+            List.of(new ConfigurableEvaluatorItem(
+                original.itemRef(),
+                original.contentHash(),
+                EvaluatorRuleCode.of(ruleCode, family),
+                original.content(),
+                original.evidenceWindows()
+            )),
+            categorical.promptSelectionDigest(),
+            numericRuntime(mode, evidenceRequired)
+        );
+    }
+
     private static RuntimeConfiguration numericRuntime(
         ScoreScaleMode mode,
         boolean evidenceRequired
@@ -485,7 +855,9 @@ class PushSemanticOutputSchemaRegistryTest {
                 evidenceRequired,
                 scale
             ),
-            FailureAction.MARK_FAILED
+            FailureAction.MARK_FAILED,
+            null,
+            null
         );
     }
 
@@ -519,6 +891,36 @@ class PushSemanticOutputSchemaRegistryTest {
             categorical.promptSelectionDigest(),
             numericRuntime(ScoreScaleMode.CONTINUOUS, true, inputs)
         );
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> reasonSchema(
+        Map<String, Object> schema
+    ) {
+        Map<String, Object> result = resultSchema(schema);
+        Map<String, Object> resultProperties = (Map<String, Object>)
+            result.get("properties");
+        return (Map<String, Object>) resultProperties.get("reason");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> resultSchema(
+        Map<String, Object> schema
+    ) {
+        Map<String, Object> properties = (Map<String, Object>)
+            schema.get("properties");
+        Map<String, Object> results = (Map<String, Object>)
+            properties.get("results");
+        return (Map<String, Object>)
+            ((List<?>) results.get("items")).getFirst();
+    }
+
+    private JsonNode noveltyOutput(String score, String evidence)
+        throws Exception {
+        return mapper.readTree("""
+            {"results":[{"reason":"Сообщение отличается от корпуса.",
+            "score":%s,"evidence":%s}]}
+            """.formatted(score, evidence));
     }
 
     @SuppressWarnings("unchecked")

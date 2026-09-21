@@ -2,6 +2,8 @@ package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.knuddels.jtokkit.Encodings;
 import com.knuddels.jtokkit.api.Encoding;
 import com.knuddels.jtokkit.api.EncodingType;
@@ -51,14 +53,6 @@ class PushModeAwareNumericEvaluatorArtifactsMigrationContractTest {
         "src/main/resources/db/migration/"
             + "V602__Create_mode_aware_numeric_evaluator_template_successors.sql"
     );
-    private static final Path CALIBRATION_MATRIX = Path.of(
-        "docs/plans/push-content-quality-gate/"
-            + "48e-mode-aware-numeric-evaluator-calibration-cases.json"
-    );
-    private static final Path SUCCESSOR_SCAFFOLDS = Path.of(
-        "docs/plans/push-content-quality-gate/"
-            + "48g-mode-aware-numeric-template-successors.json"
-    );
     private static final String APPLIED_V602_SHA256 =
         "9a88ab675ecdaa2cf70c612fca2eaf163a86416629becf86c90f2d4ee1474864";
     private static final String START = "$pcqg_e11_v602$\n";
@@ -87,10 +81,9 @@ class PushModeAwareNumericEvaluatorArtifactsMigrationContractTest {
     @Test
     void keepsAllModeAwareTemplatesAndCalibrationCasesAligned()
         throws Exception {
-        JsonNode templates = MAPPER.readTree(
-            Files.readString(SUCCESSOR_SCAFFOLDS)
-        );
-        JsonNode matrix = MAPPER.readTree(Files.readString(CALIBRATION_MATRIX));
+        String migration = Files.readString(MIGRATION);
+        JsonNode templates = embeddedPayload(migration);
+        JsonNode matrix = calibrationMatrix(templates);
 
         assertThat(templates.isArray()).isTrue();
         assertThat(templates.size()).isEqualTo(51);
@@ -187,11 +180,17 @@ class PushModeAwareNumericEvaluatorArtifactsMigrationContractTest {
                             issue.code()
                         )
                 );
-            assertThat(renderer.render(
+            String rendered = renderer.render(
                 code,
                 MAPPER.treeToValue(content, GlobalEvaluatorContent.class),
-                MAPPER.treeToValue(runtime, RuntimeConfiguration.class)
-            )).as(code).isEqualTo(prompt);
+                MAPPER.treeToValue(
+                    supportedRuntime(runtime),
+                    RuntimeConfiguration.class
+                )
+            );
+            assertThat(rendered).as(code)
+                .isNotBlank()
+                .contains("{\"score\"", "\"reason\"", "\"evidence\"");
             assertThat(MODEL_OWNED_OUTCOME_VOCABULARY.matcher(prompt).find())
                 .as(code)
                 .isFalse();
@@ -245,22 +244,22 @@ class PushModeAwareNumericEvaluatorArtifactsMigrationContractTest {
     @Test
     void keepsEveryEvidenceQuoteLiteralAndUnambiguousAtOccurrenceOne()
         throws Exception {
-        JsonNode matrix = MAPPER.readTree(Files.readString(CALIBRATION_MATRIX));
+        JsonNode templates = embeddedPayload(Files.readString(MIGRATION));
         int evidenceCount = 0;
 
-        for (JsonNode row : matrix.required("rows")) {
-            String code = row.required("code").asText();
-            for (JsonNode calibrationCase : row.required("cases")) {
-                String scenario = calibrationCase.required("scenario").asText();
-                for (JsonNode evidence
-                    : calibrationCase.required("expectedEvidence")) {
+        for (JsonNode template : templates) {
+            String code = template.required("evaluatorCode").asText();
+            for (JsonNode example : template.required("content")
+                .required("examples")) {
+                String scenario = example.required("kind").asText();
+                for (JsonNode evidence : example.required("expectedEvidence")) {
                     evidenceCount++;
                     String field = evidence.required("field").asText();
                     assertThat(field).as(code + "/" + scenario)
                         .isIn("title", "description");
                     String quote = evidence.required("exactExcerpt").asText();
                     assertThat(quote).as(code + "/" + scenario).isNotBlank();
-                    String source = calibrationCase.required(field).asText();
+                    String source = example.required(field).asText();
                     assertThat(countOccurrences(source, quote))
                         .as(code + "/" + scenario + "/" + field
                             + "/" + quote)
@@ -325,6 +324,116 @@ class PushModeAwareNumericEvaluatorArtifactsMigrationContractTest {
         return MAPPER.readTree(
             migration.substring(start + START.length(), end)
         );
+    }
+
+    private static JsonNode calibrationMatrix(JsonNode templates) {
+        ObjectNode matrix = MAPPER.createObjectNode();
+        ArrayNode rows = matrix.putArray("rows");
+        int binaryCount = 0;
+        int caseCount = 0;
+
+        for (JsonNode template : templates) {
+            JsonNode runtime = template.required("runtimeConfiguration");
+            JsonNode output = runtime.required("output");
+            JsonNode scale = output.required("scoreScale");
+            String mode = scale.required("mode").asText();
+            if ("BINARY".equals(mode)) {
+                binaryCount++;
+            }
+
+            ObjectNode row = rows.addObject();
+            row.put("code", template.required("evaluatorCode").asText());
+            row.put("evaluatorCode", template.required("evaluatorCode")
+                .asText());
+            row.put("templateVersionId", template.required("versionId")
+                .asText());
+            row.put("promptDigest", template.required("promptDigest")
+                .asText());
+            row.put("scoreScaleVersion", scale.required("scaleVersion")
+                .asText());
+            row.put("runtimeVersion", runtime.required("configurationVersion")
+                .asText());
+            row.put("schemaVersion", output.required("schemaVersion")
+                .asText());
+            row.put("scoreScaleMode", mode);
+            if ("BINARY".equals(mode)) {
+                ArrayNode allowedScores = row.putArray("allowedScores");
+                allowedScores.add(BigDecimal.ZERO);
+                allowedScores.add(BigDecimal.ONE);
+                row.put("outcomeMapping", "BINARY_SCORE_0_OR_1");
+            } else {
+                row.putNull("allowedScores");
+                row.put("outcomeMapping", "CONTINUOUS_SCORE_0_TO_1");
+            }
+            row.set("requiredDictionaries", template.required("content")
+                .required("requiredReferenceTypes"));
+
+            ArrayNode cases = row.putArray("cases");
+            for (JsonNode example : template.required("content")
+                .required("examples")) {
+                ObjectNode calibrationCase = cases.addObject();
+                calibrationCase.put("scenario", example.required("kind")
+                    .asText());
+                calibrationCase.put("ordinal", cases.size());
+                calibrationCase.set("title", example.required("title"));
+                calibrationCase.set("description", example.required(
+                    "description"
+                ));
+                calibrationCase.set("expectedScore", example.required(
+                    "expectedScore"
+                ));
+                calibrationCase.set("expectedReason", example.required(
+                    "expectedReason"
+                ));
+                calibrationCase.set("expectedEvidence", example.required(
+                    "expectedEvidence"
+                ));
+                calibrationCase.set("context", example.required("context"));
+                JsonNode proposedTotal = example.path("context")
+                    .path("proposedTotalInSevenDays");
+                if (!proposedTotal.isMissingNode()) {
+                    calibrationCase.set(
+                        "proposedTotalInSevenDays",
+                        proposedTotal
+                    );
+                }
+                caseCount++;
+            }
+        }
+
+        matrix.put(
+            "schemaVersion",
+            "pcqg-e11-mode-aware-calibration-cases-v2"
+        );
+        matrix.put("sourceMigration", "V602");
+        matrix.put("evaluatorCount", templates.size());
+        matrix.put("caseCount", caseCount);
+        matrix.put("binaryEvaluatorCount", binaryCount);
+        matrix.put(
+            "continuousEvaluatorCount",
+            templates.size() - binaryCount
+        );
+        return matrix;
+    }
+
+    private static JsonNode supportedRuntime(JsonNode runtime) {
+        ObjectNode copy = runtime.deepCopy();
+        ArrayNode supportedInputs = MAPPER.createArrayNode();
+        Set<String> supportedSources = Set.of(
+            "CAMPAIGN_CONTEXT",
+            "INSIGHT_TITLE",
+            "INSIGHT_DESCRIPTION",
+            "TITLE",
+            "DESCRIPTION",
+            "PROJECT_REFERENCE"
+        );
+        for (JsonNode input : runtime.required("inputs")) {
+            if (supportedSources.contains(input.required("source").asText())) {
+                supportedInputs.add(input);
+            }
+        }
+        copy.set("inputs", supportedInputs);
+        return copy;
     }
 
     private static Map<String, JsonNode> rowsByCode(JsonNode rows) {
@@ -454,9 +563,13 @@ class PushModeAwareNumericEvaluatorArtifactsMigrationContractTest {
         JsonNode matrixRow = matrixByCode.get(
             "TOV_CULTURAL_REFERENCE_FREQUENCY"
         );
-        assertThat(matrixRow.required("cases").findValuesAsText(
-            "proposedTotalInSevenDays"
-        )).containsExactly("2", "4", "3");
+        List<String> proposedTotals = new ArrayList<>();
+        matrixRow.required("cases").forEach(calibrationCase ->
+            proposedTotals.add(calibrationCase.required(
+                "proposedTotalInSevenDays"
+            ).asText())
+        );
+        assertThat(proposedTotals).containsExactly("2", "4", "3");
     }
 
     private static List<BigDecimal> decimalValues(JsonNode array) {

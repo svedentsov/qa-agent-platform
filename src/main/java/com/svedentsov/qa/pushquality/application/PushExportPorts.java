@@ -65,21 +65,9 @@ public final class PushExportPorts {
 
         Mono<ExportJob> createOrReplay(
             ExportJob draft,
-            List<CorrectedSelection> selections
-        );
-
-        default Mono<ExportJob> createOrReplay(
-            ExportJob draft,
             List<CorrectedSelection> selections,
             long operationGeneration
-        ) {
-            if (operationGeneration != 0L) {
-                return Mono.error(new UnsupportedOperationException(
-                    "Versioned export operation generation is unsupported"
-                ));
-            }
-            return createOrReplay(draft, selections);
-        }
+        );
 
         Mono<ExportJob> findById(UUID exportId);
 

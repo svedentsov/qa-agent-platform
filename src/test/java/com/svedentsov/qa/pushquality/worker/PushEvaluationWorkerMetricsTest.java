@@ -12,6 +12,7 @@ import com.svedentsov.qa.pushquality.infrastructure.PushMetricCardinalityGuard;
 import com.svedentsov.qa.pushquality.infrastructure.PushQualityOperationalMetrics;
 import com.svedentsov.qa.pushquality.infrastructure.PushQualitySafeTelemetry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.micrometer.observation.ObservationRegistry;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -96,7 +97,7 @@ class PushEvaluationWorkerMetricsTest {
                 Clock.fixed(NOW, ZoneOffset.UTC),
                 "worker-metrics",
                 metrics,
-                PushQualitySafeTelemetry.noop()
+                new PushQualitySafeTelemetry(ObservationRegistry.NOOP)
         );
 
         StepVerifier.create(worker.processNext())
@@ -207,7 +208,7 @@ class PushEvaluationWorkerMetricsTest {
                 Clock.fixed(NOW, ZoneOffset.UTC),
                 "worker-metrics",
                 metrics,
-                PushQualitySafeTelemetry.noop()
+                new PushQualitySafeTelemetry(ObservationRegistry.NOOP)
         );
 
         StepVerifier.create(worker.processNext())

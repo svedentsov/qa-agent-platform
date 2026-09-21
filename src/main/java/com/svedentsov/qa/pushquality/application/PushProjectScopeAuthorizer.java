@@ -1,11 +1,8 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.iam.security.PermissionDecisionService;
-import com.svedentsov.qa.projects.application.ProjectAccessPolicy;
-import com.svedentsov.qa.shared.security.RequestIdentity;
-import com.svedentsov.qa.shared.security.SecurityContextAccessor;
-import com.svedentsov.qa.tms.domain.integration.entity.TestCaseProject;
-import com.svedentsov.qa.tms.domain.integration.repository.TestCaseProjectRepository;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
+import com.svedentsov.qa.pushquality.application.port.identity.PushProjectAccessPort;
+import com.svedentsov.qa.pushquality.application.port.identity.PushProjectView;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
@@ -20,38 +17,19 @@ import java.util.UUID;
 @Component
 public final class PushProjectScopeAuthorizer {
 
-    private static final String PROJECT_SCOPE_POLICY =
-        "PUSH_QUALITY_PROJECT_SCOPE";
-
-    private final ProjectAccessPolicy projectAccessPolicy;
+    private final PushProjectAccessPort projectAccess;
 
     @Autowired
-    public PushProjectScopeAuthorizer(ProjectAccessPolicy projectAccessPolicy) {
-        this.projectAccessPolicy = projectAccessPolicy;
+    public PushProjectScopeAuthorizer(PushProjectAccessPort projectAccess) {
+        this.projectAccess = java.util.Objects.requireNonNull(
+            projectAccess, "projectAccess");
     }
 
-    public PushProjectScopeAuthorizer(
-            SecurityContextAccessor securityContextAccessor,
-            TestCaseProjectRepository projectRepository,
-            PermissionDecisionService permissionDecisions
-    ) {
-        this(new ProjectAccessPolicy(
-                securityContextAccessor, projectRepository, permissionDecisions));
+    public Mono<PushActor> requireProjectAccess(UUID projectId) {
+        return projectAccess.requireProjectAccess(projectId);
     }
 
-    public PushProjectScopeAuthorizer(
-        SecurityContextAccessor securityContextAccessor,
-        TestCaseProjectRepository projectRepository
-    ) {
-        this(securityContextAccessor, projectRepository, null);
-    }
-
-    public Mono<RequestIdentity> requireProjectAccess(UUID projectId) {
-        return projectAccessPolicy.requireProjectAccess(
-                projectId, PROJECT_SCOPE_POLICY);
-    }
-
-    public Flux<TestCaseProject> accessibleActiveProjects() {
-        return projectAccessPolicy.accessibleActiveProjects();
+    public Flux<PushProjectView> accessibleActiveProjects() {
+        return projectAccess.accessibleActiveProjects();
     }
 }

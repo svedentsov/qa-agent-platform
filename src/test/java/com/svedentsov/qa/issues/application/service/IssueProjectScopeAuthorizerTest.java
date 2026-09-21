@@ -2,12 +2,16 @@ package com.svedentsov.qa.issues.application.service;
 
 import com.svedentsov.qa.issues.domain.entity.Issue;
 import com.svedentsov.qa.issues.domain.repository.IssueRepository;
+import com.svedentsov.qa.iam.domain.IamPermissionCatalog;
+import com.svedentsov.qa.iam.security.PermissionDecisionService;
+import com.svedentsov.qa.projects.application.ProjectAccessPolicy;
 import com.svedentsov.qa.shared.exception.NotFoundException;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.tms.domain.integration.entity.TestCaseProject;
 import com.svedentsov.qa.tms.domain.integration.repository.TestCaseProjectRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -17,16 +21,24 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.anyString;
 
 class IssueProjectScopeAuthorizerTest {
 
     private final IssueRepository issueRepository = mock(IssueRepository.class);
     private final TestCaseProjectRepository projectRepository = mock(TestCaseProjectRepository.class);
+    private final PermissionDecisionService decisions = mock(PermissionDecisionService.class);
     private final IssueProjectScopeAuthorizer authorizer = new IssueProjectScopeAuthorizer(
-            new SecurityContextAccessor(""),
             issueRepository,
-            projectRepository
+            new ProjectAccessPolicy(new SecurityContextAccessor(""), projectRepository, decisions)
     );
+
+    @BeforeEach
+    void recordDenials() {
+        when(decisions.recordResourceDenial(anyString(), anyString(), anyString()))
+                .thenReturn(Mono.empty());
+    }
 
     @Test
     void hidesIssueOwnedByAnotherProjectUserBehindOpaqueNotFound() {
@@ -43,6 +55,7 @@ class IssueProjectScopeAuthorizerTest {
                         .hasMessageNotContaining(issueId.toString())
                         .hasMessageNotContaining(projectId.toString()))
                 .verify();
+        verify(decisions).recordResourceDenial("ISSUE_PROJECT_SCOPE", "PROJECT", projectId.toString());
     }
 
     @Test
@@ -139,7 +152,7 @@ class IssueProjectScopeAuthorizerTest {
                 username,
                 userId,
                 List.of("ROLE_USER"),
-                List.of(),
+                List.of(IamPermissionCatalog.PROJECT_VIEW),
                 projectIds,
                 List.of()
         );

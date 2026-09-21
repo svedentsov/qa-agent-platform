@@ -2,28 +2,7 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.application.PushEvaluationCommandPort.DeleteTarget;
 import com.svedentsov.qa.pushquality.application.PushEvaluationControlPort.ControlCommand;
-import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.CancelRun;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.CommandResult;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.DeleteRun;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.ExpireDraft;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.RetryTechnicalFailure;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationPageLimits;
-import com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationIdentity;
-import com.svedentsov.qa.pushquality.domain.PushOperationContracts.RunScope;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RowsPage;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.EvaluatorSummary;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.EvaluatorRowsPage;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.AllEvaluatorRowsPage;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.AllEvaluatorRowsSortField;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.AllEvaluatorRowsSortOrder;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.TriageMatrixPage;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.EvaluatorRowStatus;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RunHistoryPage;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.StatusProjection;
 import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.AbandonedReason;
 import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.EvaluationStage;
 import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.OperationStatus;
@@ -31,8 +10,19 @@ import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.RunMetri
 import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.DiagnosticContext;
 import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Operation;
 import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Stage;
+import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.*;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationPageLimits;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RowsPage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RunHistoryPage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.StatusProjection;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorRunSummaryContracts.*;
+import com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationIdentity;
+import com.svedentsov.qa.pushquality.domain.PushOperationContracts.RunScope;
 import com.svedentsov.qa.shared.exception.NotFoundException;
-import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -42,11 +32,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationKind.RUN_TECHNICAL_RETRY;
@@ -64,7 +50,9 @@ public final class PushEvaluationLifecycleService {
 
     private final PushProjectScopeAuthorizer authorizer;
     private final PushRunRepositoryPort runs;
-    private final PushEvaluationQueryPort queries;
+    private final PushRunReadPort runReads;
+    private final PushRowReadPort rowReads;
+    private final PushEvaluatorResultsReadPort evaluatorResults;
     private final PushEvaluationCommandPort commands;
     private final PushEvaluationControlPort controls;
     private final Clock clock;
@@ -75,7 +63,9 @@ public final class PushEvaluationLifecycleService {
     public PushEvaluationLifecycleService(
         PushProjectScopeAuthorizer authorizer,
         PushRunRepositoryPort runs,
-        PushEvaluationQueryPort queries,
+        PushRunReadPort runReads,
+        PushRowReadPort rowReads,
+        PushEvaluatorResultsReadPort evaluatorResults,
         PushEvaluationCommandPort commands,
         PushEvaluationControlPort controls,
         Clock clock,
@@ -84,51 +74,14 @@ public final class PushEvaluationLifecycleService {
     ) {
         this.authorizer = authorizer;
         this.runs = runs;
-        this.queries = queries;
+        this.runReads = runReads;
+        this.rowReads = rowReads;
+        this.evaluatorResults = evaluatorResults;
         this.commands = commands;
         this.controls = controls;
         this.clock = clock;
         this.metrics = metrics;
         this.telemetry = telemetry;
-    }
-
-    public PushEvaluationLifecycleService(
-        PushProjectScopeAuthorizer authorizer,
-        PushRunRepositoryPort runs,
-        PushEvaluationQueryPort queries,
-        PushEvaluationCommandPort commands,
-        PushEvaluationControlPort controls,
-        Clock clock
-    ) {
-        this(
-            authorizer,
-            runs,
-            queries,
-            commands,
-            controls,
-            clock,
-            PushQualityMetricsPort.noop(),
-            PushQualityTelemetryPort.noop()
-        );
-    }
-
-    public PushEvaluationLifecycleService(
-        PushProjectScopeAuthorizer authorizer,
-        PushRunRepositoryPort runs,
-        PushEvaluationQueryPort queries,
-        PushEvaluationCommandPort commands,
-        Clock clock
-    ) {
-        this(
-            authorizer,
-            runs,
-            queries,
-            commands,
-            PushEvaluationControlPort.noop(),
-            clock,
-            PushQualityMetricsPort.noop(),
-            PushQualityTelemetryPort.noop()
-        );
     }
 
     public Mono<StatusProjection> status(UUID runId) {
@@ -143,15 +96,21 @@ public final class PushEvaluationLifecycleService {
             .onErrorMap(NotFoundException.class, ignored -> runNotFound());
     }
 
-    public Mono<RowsPage> rows(UUID runId, int page, int size) {
+    public Mono<RowsPage> rows(
+        UUID runId,
+        String blockingEvaluatorCode,
+        int page,
+        int size
+    ) {
         validatePage(page, size);
         return authorized(runId)
             .flatMap(scope -> telemetry.observe(
                 Operation.QUERY,
                 diagnostic(scope, Stage.QUERY),
-                queries.findRows(
+                rowReads.findRows(
                         scope.run().projectId(),
                         scope.run().id(),
+                        blockingEvaluatorCode,
                         page,
                         size
                     )
@@ -165,7 +124,7 @@ public final class PushEvaluationLifecycleService {
             .flatMap(scope -> telemetry.observe(
                 Operation.QUERY,
                 diagnostic(scope, Stage.QUERY),
-                queries.findEvaluatorSummary(
+                evaluatorResults.findEvaluatorSummary(
                         scope.run().projectId(),
                         scope.run().id()
                     )
@@ -184,101 +143,10 @@ public final class PushEvaluationLifecycleService {
             .flatMap(scope -> telemetry.observe(
                 Operation.QUERY,
                 diagnostic(scope, Stage.QUERY),
-                queries.findEvaluatorRows(
+                evaluatorResults.findEvaluatorRows(
                         scope.run().projectId(),
                         scope.run().id(),
                         evaluatorCode,
-                        page,
-                        size
-                    )
-                    .switchIfEmpty(Mono.error(runNotFound()))
-            ))
-            .onErrorMap(NotFoundException.class, ignored -> runNotFound());
-    }
-
-    public Mono<AllEvaluatorRowsPage> allEvaluatorRows(
-        UUID runId,
-        String query,
-        String evaluatorCode,
-        EvaluatorRowStatus status,
-        boolean descending,
-        int page,
-        int size
-    ) {
-        return allEvaluatorRows(
-            runId,
-            query,
-            evaluatorCode,
-            status,
-            AllEvaluatorRowsSortField.ROW_NUMBER,
-            descending,
-            List.of(),
-            page,
-            size
-        );
-    }
-
-    public Mono<AllEvaluatorRowsPage> allEvaluatorRows(
-        UUID runId,
-        String query,
-        String evaluatorCode,
-        EvaluatorRowStatus status,
-        AllEvaluatorRowsSortField sortField,
-        boolean descending,
-        List<UUID> sourceRowOrder,
-        int page,
-        int size
-    ) {
-        return allEvaluatorRows(
-            runId,
-            query,
-            evaluatorCode,
-            status,
-            null,
-            null,
-            sortField,
-            descending,
-            sourceRowOrder,
-            page,
-            size
-        );
-    }
-
-    public Mono<AllEvaluatorRowsPage> allEvaluatorRows(
-        UUID runId,
-        String query,
-        String evaluatorCode,
-        EvaluatorRowStatus status,
-        BigDecimal minimumScore,
-        BigDecimal maximumScore,
-        AllEvaluatorRowsSortField sortField,
-        boolean descending,
-        List<UUID> sourceRowOrder,
-        int page,
-        int size
-    ) {
-        validatePage(page, size);
-        validateScoreRange(minimumScore, maximumScore);
-        Objects.requireNonNull(sortField, "sortField");
-        sourceRowOrder = List.copyOf(
-            Objects.requireNonNull(sourceRowOrder, "sourceRowOrder")
-        );
-        List<UUID> stableSourceRowOrder = sourceRowOrder;
-        return authorized(runId)
-            .flatMap(scope -> telemetry.observe(
-                Operation.QUERY,
-                diagnostic(scope, Stage.QUERY),
-                queries.findAllEvaluatorRows(
-                        scope.run().projectId(),
-                        scope.run().id(),
-                        query,
-                        evaluatorCode,
-                        status,
-                        minimumScore,
-                        maximumScore,
-                        sortField,
-                        descending,
-                        stableSourceRowOrder,
                         page,
                         size
                     )
@@ -307,7 +175,7 @@ public final class PushEvaluationLifecycleService {
             .flatMap(scope -> telemetry.observe(
                 Operation.QUERY,
                 diagnostic(scope, Stage.QUERY),
-                queries.findTriageMatrix(
+                evaluatorResults.findTriageMatrix(
                         scope.run().projectId(),
                         scope.run().id(),
                         stableEvaluatorCodes,
@@ -317,81 +185,6 @@ public final class PushEvaluationLifecycleService {
                     .switchIfEmpty(Mono.error(runNotFound()))
             ))
             .onErrorMap(NotFoundException.class, ignored -> runNotFound());
-    }
-
-    public Mono<AllEvaluatorRowsPage> allEvaluatorRows(
-        UUID runId,
-        String query,
-        String evaluatorCode,
-        EvaluatorRowStatus status,
-        BigDecimal minimumScore,
-        BigDecimal maximumScore,
-        List<AllEvaluatorRowsSortOrder> sortOrders,
-        Map<AllEvaluatorRowsSortField, Map<UUID, Long>> sourceSortRanks,
-        int page,
-        int size
-    ) {
-        validatePage(page, size);
-        validateScoreRange(minimumScore, maximumScore);
-        sortOrders = List.copyOf(
-            Objects.requireNonNull(sortOrders, "sortOrders")
-        );
-        if (sortOrders.isEmpty()) {
-            throw new IllegalArgumentException("sortOrders must not be empty");
-        }
-        sourceSortRanks = Map.copyOf(
-            Objects.requireNonNull(sourceSortRanks, "sourceSortRanks")
-        );
-        List<AllEvaluatorRowsSortOrder> stableSortOrders = sortOrders;
-        Map<AllEvaluatorRowsSortField, Map<UUID, Long>> stableSourceSortRanks =
-            sourceSortRanks;
-        return authorized(runId)
-            .flatMap(scope -> telemetry.observe(
-                Operation.QUERY,
-                diagnostic(scope, Stage.QUERY),
-                queries.findAllEvaluatorRows(
-                        scope.run().projectId(),
-                        scope.run().id(),
-                        query,
-                        evaluatorCode,
-                        status,
-                        minimumScore,
-                        maximumScore,
-                        stableSortOrders,
-                        stableSourceSortRanks,
-                        page,
-                        size
-                    )
-                    .switchIfEmpty(Mono.error(runNotFound()))
-            ))
-            .onErrorMap(NotFoundException.class, ignored -> runNotFound());
-    }
-
-    public Mono<AllEvaluatorRowsPage> allEvaluatorRows(
-        UUID runId,
-        String query,
-        List<String> evaluatorCodes,
-        List<EvaluatorRowStatus> statuses,
-        BigDecimal minimumScore,
-        BigDecimal maximumScore,
-        List<AllEvaluatorRowsSortOrder> sortOrders,
-        Map<AllEvaluatorRowsSortField, Map<UUID, Long>> sourceSortRanks,
-        int page,
-        int size
-    ) {
-        return allEvaluatorRows(
-            runId,
-            query,
-            evaluatorCodes,
-            List.of(),
-            statuses,
-            minimumScore,
-            maximumScore,
-            sortOrders,
-            sourceSortRanks,
-            page,
-            size
-        );
     }
 
     public Mono<AllEvaluatorRowsPage> allEvaluatorRows(
@@ -438,7 +231,7 @@ public final class PushEvaluationLifecycleService {
             .flatMap(scope -> telemetry.observe(
                 Operation.QUERY,
                 diagnostic(scope, Stage.QUERY),
-                queries.findAllEvaluatorRows(
+                evaluatorResults.findAllEvaluatorRows(
                         scope.run().projectId(),
                         scope.run().id(),
                         query,
@@ -464,24 +257,11 @@ public final class PushEvaluationLifecycleService {
     ) {
         validateHistoryPage(page, size);
         return authorizer.requireProjectAccess(projectId)
-            .then(queries.findHistory(projectId, page, size))
-            .switchIfEmpty(Mono.error(runNotFound()));
-    }
-
-    public Mono<RunHistoryPage> history(
-        UUID projectId,
-        int page,
-        int size,
-        PushAuditTransportVersionService.ApiVersion apiVersion
-    ) {
-        validateHistoryPage(page, size);
-        Objects.requireNonNull(apiVersion, "apiVersion");
-        return authorizer.requireProjectAccess(projectId)
-            .then(queries.findHistory(
+            .then(runReads.findHistory(
                 projectId,
                 page,
                 size,
-                apiVersion.name()
+                PushAuditTransportVersionService.ApiVersion.V1.name()
             ))
             .switchIfEmpty(Mono.error(runNotFound()));
     }
@@ -521,17 +301,17 @@ public final class PushEvaluationLifecycleService {
                 diagnostic(scope, Stage.START),
                 (pause
                     ? controls.requestPause(new ControlCommand(
-                        scope.run().projectId(),
-                        scope.run().id(),
-                        scope.actorId(),
-                        occurredAt
-                    ))
+                    scope.run().projectId(),
+                    scope.run().id(),
+                    scope.actorId(),
+                    occurredAt
+                ))
                     : controls.resume(new ControlCommand(
-                        scope.run().projectId(),
-                        scope.run().id(),
-                        scope.actorId(),
-                        occurredAt
-                    )))
+                    scope.run().projectId(),
+                    scope.run().id(),
+                    scope.actorId(),
+                    occurredAt
+                )))
                     .then(findStatus(scope))
             ))
             .onErrorMap(NotFoundException.class, ignored -> runNotFound());
@@ -646,7 +426,7 @@ public final class PushEvaluationLifecycleService {
     }
 
     private Mono<StatusProjection> findStatus(AuthorizedRun scope) {
-        return queries.findStatus(
+        return runReads.findStatus(
                 scope.run().projectId(),
                 scope.run().id()
             )
@@ -666,10 +446,10 @@ public final class PushEvaluationLifecycleService {
                 )));
     }
 
-    private static String actor(RequestIdentity identity) {
+    private static String actor(PushActor identity) {
         String value = identity.userId();
         if (value == null || value.isBlank()) {
-            value = identity.username();
+            value = identity.username().orElse(null);
         }
         if (value == null || value.isBlank()) {
             throw new PushQualityFailure(
@@ -708,10 +488,10 @@ public final class PushEvaluationLifecycleService {
         BigDecimal maximumAllowedScore = BigDecimal.valueOf(100);
         if (minimumScore != null
             && (minimumScore.signum() < 0
-                || minimumScore.compareTo(maximumAllowedScore) > 0)
+            || minimumScore.compareTo(maximumAllowedScore) > 0)
             || maximumScore != null
             && (maximumScore.signum() < 0
-                || maximumScore.compareTo(maximumAllowedScore) > 0)
+            || maximumScore.compareTo(maximumAllowedScore) > 0)
             || minimumScore != null
             && maximumScore != null
             && minimumScore.compareTo(maximumScore) > 0) {

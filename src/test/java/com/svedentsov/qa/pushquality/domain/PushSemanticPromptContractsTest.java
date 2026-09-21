@@ -99,7 +99,9 @@ class PushSemanticPromptContractsTest {
         assertThatThrownBy(() -> new ConfigurableEvaluatorTaskInput(
                 EvaluatorRuleGroup.valueOf("LEGAL"),
                 "evaluator-version-7",
-                List.of(item)
+                List.of(item),
+                null,
+                PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
         )).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("rule family");
         assertThatThrownBy(() -> new ConfigurableEvaluatorItem(

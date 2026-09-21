@@ -52,19 +52,6 @@ public final class PushAgentOpsPublicationWorker {
     PushAgentOpsPublicationWorker(
         PushAgentOpsPublicationProcessor processor,
         PushAgentOpsPublicationWorkerProperties properties,
-        String leaseOwner
-    ) {
-        this(
-            processor,
-            properties,
-            leaseOwner,
-            PushWorkerLeaseMetricsPort.noop()
-        );
-    }
-
-    PushAgentOpsPublicationWorker(
-        PushAgentOpsPublicationProcessor processor,
-        PushAgentOpsPublicationWorkerProperties properties,
         String leaseOwner,
         PushWorkerLeaseMetricsPort leaseMetrics
     ) {

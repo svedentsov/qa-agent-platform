@@ -77,6 +77,7 @@ class PushGlobalEvaluatorRendererTest {
                 List.of(),
                 List.of(),
                 List.of("required-context-value"),
+                Set.of(),
                 MissingContextOutcome.NOT_APPLICABLE,
                 List.of(new GlobalEvaluatorExample(
                         ExampleKind.VIOLATION,
@@ -94,7 +95,9 @@ class PushGlobalEvaluatorRendererTest {
                                 "evidence-value"
                         ))
                 )),
-                rendererConfiguration()
+                rendererConfiguration(),
+                null,
+                null
         );
 
         String rendered = new PushGlobalEvaluatorRenderer().render(
@@ -274,10 +277,12 @@ class PushGlobalEvaluatorRendererTest {
                 base.exclusions(),
                 base.exceptions(),
                 base.requiredContext(),
+                base.requiredReferenceTypes(),
                 base.missingContextOutcome(),
                 base.examples(),
                 composed,
-                base.numericRubric()
+                base.numericRubric(),
+                null
         );
 
         String rendered = new PushGlobalEvaluatorRenderer().render(
@@ -336,7 +341,8 @@ class PushGlobalEvaluatorRendererTest {
                 base.missingContextOutcome(),
                 base.examples(),
                 simple,
-                base.numericRubric()
+                base.numericRubric(),
+                null
         );
 
         assertThat(simple.linksEveryModelFacingField(true)).isTrue();
@@ -380,7 +386,8 @@ class PushGlobalEvaluatorRendererTest {
                 base.missingContextOutcome(),
                 base.examples(),
                 simple,
-                base.numericRubric()
+                base.numericRubric(),
+                null
         );
 
         assertThat(new PushGlobalEvaluatorRenderer().render(
@@ -419,10 +426,12 @@ class PushGlobalEvaluatorRendererTest {
                 List.of(),
                 List.of(),
                 List.of(),
+                Set.of(),
                 MissingContextOutcome.NO_CONTEXT_REQUIRED,
                 List.of(numericExample(ExampleKind.GOOD, "1", "Хорошо")),
                 numericRendererConfiguration(),
-                numericRubric()
+                numericRubric(),
+                null
         )).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("good, bad and boundary");
     }
@@ -440,9 +449,12 @@ class PushGlobalEvaluatorRendererTest {
                 List.of(),
                 List.of(),
                 List.of(),
+                Set.of(),
                 MissingContextOutcome.NO_CONTEXT_REQUIRED,
                 List.of(),
-                configuration
+                configuration,
+                null,
+                null
         );
     }
 
@@ -480,6 +492,7 @@ class PushGlobalEvaluatorRendererTest {
                 List.of("Не используй внешние знания."),
                 List.of(),
                 List.of(),
+                Set.of(),
                 MissingContextOutcome.NO_CONTEXT_REQUIRED,
                 List.of(
                         numericExample(ExampleKind.GOOD, "1", "Текст релевантен"),
@@ -487,7 +500,8 @@ class PushGlobalEvaluatorRendererTest {
                         numericExample(ExampleKind.BOUNDARY, "0.5", "Соответствие частичное")
                 ),
                 numericRendererConfiguration(),
-                numericRubric()
+                numericRubric(),
+                null
         );
     }
 
@@ -561,8 +575,9 @@ class PushGlobalEvaluatorRendererTest {
                         Set.of(),
                         true,
                         new ScoreScale(
-                                ScoreScale.VERSION,
+                                ScoreScale.LEGACY_VERSION,
                                 ScoreDirection.HIGHER_IS_BETTER,
+                                null,
                                 List.of(
                                         BigDecimal.ZERO,
                                         new BigDecimal("0.5"),
@@ -575,7 +590,9 @@ class PushGlobalEvaluatorRendererTest {
                                 )
                         )
                 ),
-                FailureAction.MARK_FAILED
+                FailureAction.MARK_FAILED,
+                null,
+                null
         );
     }
 }

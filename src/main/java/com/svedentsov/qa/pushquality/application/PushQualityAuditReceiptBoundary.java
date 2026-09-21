@@ -1,7 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.shared.audit.spi.AuditRuntimeSourceReceipt;
-import com.svedentsov.qa.shared.audit.spi.AuditRuntimeSourceReceiptWriter;
+import com.svedentsov.qa.pushquality.application.port.audit.PushAuditReceipt;
+import com.svedentsov.qa.pushquality.application.port.audit.PushAuditReceiptPort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.ReactiveTransactionManager;
@@ -29,25 +29,25 @@ public final class PushQualityAuditReceiptBoundary {
     public static final String SOURCE_SYSTEM = "pushquality";
     public static final long SOURCE_SEQUENCE = 0L;
 
-    private final AuditRuntimeSourceReceiptWriter writer;
+    private final PushAuditReceiptPort receipts;
     private final TransactionalOperator transactions;
 
     @Autowired
     public PushQualityAuditReceiptBoundary(
-        AuditRuntimeSourceReceiptWriter writer,
+        PushAuditReceiptPort receipts,
         ReactiveTransactionManager transactionManager
     ) {
         this(
-            writer,
+            receipts,
             TransactionalOperator.create(transactionManager)
         );
     }
 
     PushQualityAuditReceiptBoundary(
-        AuditRuntimeSourceReceiptWriter writer,
+        PushAuditReceiptPort receipts,
         TransactionalOperator transactions
     ) {
-        this.writer = Objects.requireNonNull(writer, "writer");
+        this.receipts = Objects.requireNonNull(receipts, "receipts");
         this.transactions = Objects.requireNonNull(
             transactions,
             "transactions"
@@ -59,7 +59,7 @@ public final class PushQualityAuditReceiptBoundary {
         UUID sourceId,
         Instant occurredAt
     ) {
-        return writer.registerInCurrentTransaction(
+        return receipts.registerInCurrentTransaction(
             receipt(event, sourceId, occurredAt)
         );
     }
@@ -80,14 +80,14 @@ public final class PushQualityAuditReceiptBoundary {
         );
     }
 
-    public static AuditRuntimeSourceReceipt receipt(
+    public static PushAuditReceipt receipt(
         Event event,
         UUID sourceId,
         Instant occurredAt
     ) {
         Event requiredEvent = Objects.requireNonNull(event, "event");
         UUID requiredSourceId = Objects.requireNonNull(sourceId, "sourceId");
-        return new AuditRuntimeSourceReceipt(
+        return new PushAuditReceipt(
             PRODUCER_ID,
             requiredEvent.eventType,
             Objects.requireNonNull(occurredAt, "occurredAt"),
@@ -146,6 +146,66 @@ public final class PushQualityAuditReceiptBoundary {
         EXPORT_COMPLETED(
             "pushquality.export.completed",
             "push_export_lifecycle_event"
+        ),
+        DATASET_CREATED(
+            "pushquality.dataset.created",
+            "push_dataset_mutation"
+        ),
+        DATASET_UPDATED(
+            "pushquality.dataset.updated",
+            "push_dataset_mutation"
+        ),
+        DATASET_ARCHIVED(
+            "pushquality.dataset.archived",
+            "push_dataset_mutation"
+        ),
+        DATASET_RESTORED(
+            "pushquality.dataset.restored",
+            "push_dataset_mutation"
+        ),
+        DATASET_DELETED(
+            "pushquality.dataset.deleted",
+            "push_dataset_mutation"
+        ),
+        DATASET_ITEM_CREATED(
+            "pushquality.dataset.item.created",
+            "push_dataset_mutation"
+        ),
+        DATASET_ITEM_UPDATED(
+            "pushquality.dataset.item.updated",
+            "push_dataset_mutation"
+        ),
+        DATASET_ITEM_ARCHIVED(
+            "pushquality.dataset.item.archived",
+            "push_dataset_mutation"
+        ),
+        DATASET_ITEM_RESTORED(
+            "pushquality.dataset.item.restored",
+            "push_dataset_mutation"
+        ),
+        DATASET_ITEM_DELETED(
+            "pushquality.dataset.item.deleted",
+            "push_dataset_mutation"
+        ),
+        DATASET_ITEM_LABELED(
+            "pushquality.dataset.item.labeled",
+            "push_dataset_mutation"
+        ),
+        DATASET_ITEM_REVIEWED(
+            "pushquality.dataset.item.reviewed",
+            "push_dataset_mutation"
+        ),
+        DATASET_ITEM_ADJUDICATED(
+            "pushquality.dataset.item.adjudicated",
+            "push_dataset_mutation"
+        ),
+        DATASET_READY_PUBLISHED(
+            "pushquality.dataset.ready.published",
+            "push_dataset_manifest"
+        ),
+        DATASET_REVISION_CREATED(
+            "pushquality.dataset.revision.created",
+            "push_dataset_revision"
         );
 
         private final String eventType;

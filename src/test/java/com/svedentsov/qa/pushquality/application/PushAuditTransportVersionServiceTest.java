@@ -69,13 +69,15 @@ class PushAuditTransportVersionServiceTest {
     }
 
     @Test
-    void legacyDraftWithoutNegotiationRecordRemainsV1Only() {
+    void missingPersistedTransportMarkerFailsClosed() {
         when(runs.findAuditApiVersion(PROJECT_ID, RUN_ID))
                 .thenReturn(Mono.empty());
-        when(run.profileId()).thenReturn(null);
 
         StepVerifier.create(service.requireRun(RUN_ID, V1))
-                .verifyComplete();
+                .expectErrorSatisfies(error -> assertThat(error)
+                        .isInstanceOf(PushQualityFailure.class)
+                        .hasMessage("PUSH_AUDIT_API_VERSION_UNAVAILABLE"))
+                .verify();
     }
 
     @Test

@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.util.Map;
+import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
@@ -33,12 +34,35 @@ public class RagEvaluationRunnerAgent implements ToolAgent {
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        return evaluationService.evaluate()
+        UUID projectId = toUuid(context == null ? null : context.getInput("projectId"));
+        if (projectId == null) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.FAILURE,
+                    "Оценка RAG остановлена: проект не указан.",
+                    Map.of("errorCode", "RAG_EVALUATION_PROJECT_REQUIRED")
+            ));
+        }
+        return evaluationService.evaluate(projectId)
                 .map(result -> new AgentResult(
                         getName(),
                         AgentResult.Status.SUCCESS,
                         "Оценка RAG завершена.",
-                        Map.of("evaluationResult", result)
+                        Map.of("projectId", projectId.toString(), "evaluationResult", result)
                 ));
+    }
+
+    private UUID toUuid(Object value) {
+        if (value instanceof UUID uuid) {
+            return uuid;
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            try {
+                return UUID.fromString(text);
+            } catch (IllegalArgumentException ignored) {
+                return null;
+            }
+        }
+        return null;
     }
 }

@@ -3,8 +3,6 @@ package com.svedentsov.qa.issues.application.service;
 import com.svedentsov.qa.issues.domain.repository.IssueRepository;
 import com.svedentsov.qa.projects.application.ProjectAccessPolicy;
 import com.svedentsov.qa.shared.exception.NotFoundException;
-import com.svedentsov.qa.shared.security.SecurityContextAccessor;
-import com.svedentsov.qa.tms.domain.integration.repository.TestCaseProjectRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
@@ -33,17 +31,8 @@ public class IssueProjectScopeAuthorizer {
             IssueRepository issueRepository,
             ProjectAccessPolicy projectAccessPolicy
     ) {
-        this.issueRepository = issueRepository;
-        this.projectAccessPolicy = projectAccessPolicy;
-    }
-
-    public IssueProjectScopeAuthorizer(
-            SecurityContextAccessor securityContextAccessor,
-            IssueRepository issueRepository,
-            TestCaseProjectRepository projectRepository
-    ) {
-        this(issueRepository, new ProjectAccessPolicy(
-                securityContextAccessor, projectRepository));
+        this.issueRepository = java.util.Objects.requireNonNull(issueRepository, "issueRepository");
+        this.projectAccessPolicy = java.util.Objects.requireNonNull(projectAccessPolicy, "projectAccessPolicy");
     }
 
     public Mono<Void> requireIssueAccess(UUID issueId) {

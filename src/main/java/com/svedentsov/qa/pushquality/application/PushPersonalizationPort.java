@@ -83,21 +83,10 @@ public interface PushPersonalizationPort {
     );
 
     Mono<PersonalizationDecision> saveDecision(
-        PersonalizationDecision decision
-    );
-
-    default Mono<PersonalizationDecision> saveDecision(
         PersonalizationDecision decision,
         long operationGeneration,
         String requestFingerprint
-    ) {
-        if (operationGeneration != 0L) {
-            return Mono.error(new UnsupportedOperationException(
-                "Versioned personalization decision is unsupported"
-            ));
-        }
-        return saveDecision(decision);
-    }
+    );
 
     Mono<PersonalizationDecision> findDecision(
         UUID projectId,

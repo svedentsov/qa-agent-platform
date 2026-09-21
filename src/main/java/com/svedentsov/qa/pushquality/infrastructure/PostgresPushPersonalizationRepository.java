@@ -21,7 +21,6 @@ import java.time.ZoneOffset;
 import java.util.*;
 
 import static com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.DECISION_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.framedFingerprint;
 
 /**
  * PostgreSQL implementation of the append-only personalization evidence model.
@@ -647,22 +646,6 @@ public class PostgresPushPersonalizationRepository
                 requiredInstant(row, "created_at")
             ))
             .all();
-    }
-
-    @Override
-    public Mono<PersonalizationDecision> saveDecision(
-        PersonalizationDecision decision
-    ) {
-        return saveDecision(
-            decision,
-            0L,
-            framedFingerprint(
-                "push-personalization-decision-v1",
-                decision.projectId().toString(),
-                decision.contextSnapshotId().toString(),
-                decision.experimentId().toString()
-            )
-        );
     }
 
     @Override

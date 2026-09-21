@@ -32,10 +32,6 @@ public final class FencedLeaseRunner {
         this.metrics = Objects.requireNonNull(metrics, "metrics");
     }
 
-    public static FencedLeaseRunner noop() {
-        return new FencedLeaseRunner(PushWorkerLeaseMetricsPort.noop());
-    }
-
     public <T> Mono<FenceOutcome<T>> run(
         WorkerKind worker,
         Duration leaseDuration,

@@ -7,6 +7,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
+import java.util.UUID;
 
 @Repository
 @RequiredArgsConstructor
@@ -44,5 +45,72 @@ public class VectorStoreRepository {
                 .bind("value", value)
                 .map((row, metadata) -> row.get("doc_id", String.class))
                 .all();
+    }
+
+    /**
+     * Проверяет точный RAG chunkId и его подтвержденную принадлежность проекту.
+     */
+    public Mono<Boolean> existsByChunkIdAndProjectId(String chunkId, UUID projectId) {
+        if (chunkId == null || chunkId.isBlank() || projectId == null) {
+            return Mono.just(false);
+        }
+
+        return databaseClient.sql("""
+                SELECT (
+                    EXISTS (
+                        SELECT 1
+                          FROM vector_store vector_document
+                         WHERE COALESCE(
+                                   vector_document.metadata ->> 'chunkId',
+                                   vector_document.metadata ->> 'chunk_id'
+                               ) = :chunkId
+                           AND (
+                               EXISTS (
+                                   SELECT 1
+                                     FROM agent_sources source
+                                    WHERE source.source_id::text = vector_document.metadata ->> 'source_id'
+                                      AND source.project_id::text = :projectId
+                                      AND source.deleted_at IS NULL
+                               )
+                               OR EXISTS (
+                                   SELECT 1
+                                     FROM file_metadata file
+                                    WHERE file.id::text = COALESCE(
+                                              vector_document.metadata ->> 'source_file_id',
+                                              vector_document.metadata ->> 'file_id',
+                                              vector_document.metadata ->> 'fileId'
+                                          )
+                                      AND file.project_id::text = :projectId
+                               )
+                               OR EXISTS (
+                                   SELECT 1
+                                     FROM knowledge_pages page
+                                     JOIN test_case_sources source
+                                       ON source.knowledge_page_id = page.id::text
+                                    WHERE page.id::text = COALESCE(
+                                              vector_document.metadata ->> 'page_id',
+                                              vector_document.metadata ->> 'pageId'
+                                          )
+                                      AND source.project_id::text = :projectId
+                               )
+                               OR EXISTS (
+                                   SELECT 1
+                                     FROM knowledge_pages page
+                                     JOIN file_metadata file
+                                       ON file.id = page.source_file_id
+                                    WHERE page.id::text = COALESCE(
+                                              vector_document.metadata ->> 'page_id',
+                                              vector_document.metadata ->> 'pageId'
+                                          )
+                                      AND file.project_id::text = :projectId
+                               )
+                           )
+                    )
+                ) AS document_owned
+                """)
+                .bind("chunkId", chunkId)
+                .bind("projectId", projectId.toString())
+                .map((row, metadata) -> Boolean.TRUE.equals(row.get("document_owned", Boolean.class)))
+                .one();
     }
 }

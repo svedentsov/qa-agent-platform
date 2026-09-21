@@ -2,6 +2,7 @@ package com.svedentsov.qa.monitoring.domain;
 
 import com.svedentsov.qa.monitoring.model.FeedbackLog;
 import com.svedentsov.qa.monitoring.model.TrainingDataPair;
+import com.svedentsov.qa.shared.exception.ProcessingException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -23,7 +24,11 @@ public class FeedbackHandlerService {
 
     @Transactional
     public Mono<Long> generateTrainingDataFromFeedback(FeedbackLog feedbackLog) {
-        return auditLogRepository.findByRequestId(feedbackLog.getRequestId())
+        if (feedbackLog == null || feedbackLog.getProjectId() == null) {
+            return Mono.error(new ProcessingException("RAG_FEEDBACK_PROJECT_SCOPE_REQUIRED"));
+        }
+        return auditLogRepository.findByRequestIdAndProjectId(
+                        feedbackLog.getRequestId(), feedbackLog.getProjectId())
                 .switchIfEmpty(Mono.fromRunnable(() ->
                         log.warn("Не найден аудит для requestId {}. Обучающие данные не будут сгенерированы.", feedbackLog.getRequestId())
                 ))

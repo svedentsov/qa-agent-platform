@@ -11,7 +11,6 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.Semantic
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -23,7 +22,7 @@ public final class PushSemanticAgentResultAdapter {
 
     public static final String INVALID_RESULT = "SEMANTIC_AGENT_RESULT_INVALID";
 
-    private static final Set<String> LEGACY_SUCCESS_KEYS = Set.of(
+    private static final java.util.Set<String> SUCCESS_KEYS = java.util.Set.of(
         "semanticExecutionId",
         "semanticBatchId",
         "semanticTaskType",
@@ -37,25 +36,13 @@ public final class PushSemanticAgentResultAdapter {
         "providerReasoningDiscarded",
         "inputTokens",
         "outputTokens",
+        "usageConfirmed",
         "cacheStatus",
         "evaluationFingerprint",
         "cacheSourceExecutionId",
         "cacheSourceStageAttemptId"
     );
-    private static final Set<String> SUCCESS_KEYS = withUsageStatus(
-        LEGACY_SUCCESS_KEYS
-    );
-    private static final Set<String> LEGACY_FAILURE_KEYS = Set.of(
-        "failureCode",
-        "retryable"
-    );
-    private static final Set<String> LEGACY_FAILURE_USAGE_KEYS = Set.of(
-        "failureCode",
-        "retryable",
-        "inputTokens",
-        "outputTokens"
-    );
-    private static final Set<String> FAILURE_KEYS = Set.of(
+    private static final java.util.Set<String> FAILURE_KEYS = java.util.Set.of(
         "failureCode",
         "retryable",
         "usageConfirmed",
@@ -89,9 +76,7 @@ public final class PushSemanticAgentResultAdapter {
     }
 
     private static Result success(Map<String, Object> details) {
-        boolean current = details.keySet().equals(SUCCESS_KEYS);
-        boolean legacy = details.keySet().equals(LEGACY_SUCCESS_KEYS);
-        if (!current && !legacy) {
+        if (!details.keySet().equals(SUCCESS_KEYS)) {
             return invalid();
         }
         int inputTokens = integer(details, "inputTokens");
@@ -101,10 +86,7 @@ public final class PushSemanticAgentResultAdapter {
             "cacheStatus",
             CacheStatus.class
         );
-        boolean usageConfirmed = current
-            ? bool(details, "usageConfirmed")
-            : cacheStatus != CacheStatus.REUSED
-              && (inputTokens > 0 || outputTokens > 0);
+        boolean usageConfirmed = bool(details, "usageConfirmed");
         return Result.succeeded(new SuccessDetails(
             uuid(details, "semanticExecutionId", false),
             uuid(details, "semanticBatchId", false),
@@ -134,19 +116,12 @@ public final class PushSemanticAgentResultAdapter {
     }
 
     private static Result failure(Map<String, Object> details) {
-        boolean current = details.keySet().equals(FAILURE_KEYS);
-        boolean legacyUsage = details.keySet().equals(
-            LEGACY_FAILURE_USAGE_KEYS
-        );
-        boolean legacy = details.keySet().equals(LEGACY_FAILURE_KEYS);
-        if (!current && !legacyUsage && !legacy) {
+        if (!details.keySet().equals(FAILURE_KEYS)) {
             return invalid();
         }
-        int inputTokens = legacy ? 0 : integer(details, "inputTokens");
-        int outputTokens = legacy ? 0 : integer(details, "outputTokens");
-        boolean usageConfirmed = current
-            ? bool(details, "usageConfirmed")
-            : legacyUsage;
+        int inputTokens = integer(details, "inputTokens");
+        int outputTokens = integer(details, "outputTokens");
+        boolean usageConfirmed = bool(details, "usageConfirmed");
         return Result.failed(new FailureDetails(
             text(details, "failureCode"),
             bool(details, "retryable"),
@@ -164,12 +139,6 @@ public final class PushSemanticAgentResultAdapter {
             false,
             TokenUsage.unavailable()
         ));
-    }
-
-    private static Set<String> withUsageStatus(Set<String> legacy) {
-        java.util.HashSet<String> keys = new java.util.HashSet<>(legacy);
-        keys.add("usageConfirmed");
-        return Set.copyOf(keys);
     }
 
     private static String text(

@@ -641,9 +641,6 @@ final class PushXlsxToCsvConverter {
         PushCandidateInputContract.CANONICAL_HEADERS.stream()
             .map(PushCandidateInputContract::canonicalHeader)
             .forEach(result::add);
-        PushCandidateInputContract.LEGACY_HEADERS.stream()
-            .map(PushCandidateInputContract::canonicalHeader)
-            .forEach(result::add);
         return Set.copyOf(result);
     }
 

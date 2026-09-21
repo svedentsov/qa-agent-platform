@@ -28,6 +28,11 @@ public class RagAuditLog {
     @Column("request_id")
     private String requestId;
 
+    /** Null is retained only for historical rows whose project is unknown. */
+    @NotNull
+    @Column("project_id")
+    private UUID projectId;
+
     @Column("task_id")
     private UUID taskId;
 

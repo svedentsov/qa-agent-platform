@@ -1,6 +1,7 @@
 package com.svedentsov.qa.tms.agent.api.controller;
 
 import com.svedentsov.qa.agent.AgentResult;
+import com.svedentsov.qa.projects.application.ProjectInUseException;
 import com.svedentsov.qa.shared.exception.NotFoundException;
 import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
 import lombok.extern.slf4j.Slf4j;
@@ -14,6 +15,7 @@ import org.springframework.web.server.ServerWebInputException;
 import reactor.core.publisher.Mono;
 
 import java.util.NoSuchElementException;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -22,6 +24,9 @@ import java.util.Optional;
 @Slf4j
 @RestControllerAdvice(basePackages = "com.svedentsov.qa.tms.api.controller")
 public class AgentExceptionHandler {
+
+    private static final String PROJECT_IN_USE_CODE = "PROJECT_IN_USE";
+    private static final String PROJECT_IN_USE_MESSAGE = "Проект используется и не может быть удалён";
 
     /**
      * Not found mapping.
@@ -32,6 +37,23 @@ public class AgentExceptionHandler {
         return Mono.just(ResponseEntity
                 .status(HttpStatus.NOT_FOUND)
                 .body(AgentResult.failure("not-found", e.getMessage())));
+    }
+
+    /**
+     * Mapping for project deletion blocked by dependent data.
+     */
+    @ExceptionHandler(ProjectInUseException.class)
+    public Mono<ResponseEntity<AgentResult>> handleProjectInUse(ProjectInUseException e) {
+        log.warn("Project deletion blocked by dependencies: {}", e.blockers());
+        return Mono.just(ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(new AgentResult(
+                        PROJECT_IN_USE_CODE,
+                        AgentResult.Status.FAILURE,
+                        PROJECT_IN_USE_MESSAGE,
+                        Map.of(
+                                "code", PROJECT_IN_USE_CODE,
+                                "blockers", e.blockers()))));
     }
 
     /**

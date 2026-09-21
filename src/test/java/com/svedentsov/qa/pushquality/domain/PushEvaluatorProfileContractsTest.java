@@ -186,7 +186,9 @@ class PushEvaluatorProfileContractsTest {
                         Set.of("REVIEW", "VIOLATION", "COMPLIANT"),
                         true
                 ),
-                FailureAction.MARK_FAILED
+                FailureAction.MARK_FAILED,
+                null,
+                null
         );
         return new EvaluatorBinding(
                 "TOV_PROJECT_DICTIONARY",
@@ -257,8 +259,9 @@ class PushEvaluatorProfileContractsTest {
             String expectedTitle
     ) {
         ScoreScale scale = new ScoreScale(
-                ScoreScale.VERSION,
+                ScoreScale.LEGACY_VERSION,
                 ScoreDirection.HIGHER_IS_BETTER,
+                null,
                 List.of(BigDecimal.ZERO, BigDecimal.ONE),
                 List.of(
                         new ScoreAnchor(

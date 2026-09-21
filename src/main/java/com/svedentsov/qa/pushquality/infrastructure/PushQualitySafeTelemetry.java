@@ -41,14 +41,6 @@ public final class PushQualitySafeTelemetry
         this.registry = registry;
     }
 
-    private PushQualitySafeTelemetry() {
-        this.registry = null;
-    }
-
-    public static PushQualitySafeTelemetry noop() {
-        return new PushQualitySafeTelemetry();
-    }
-
     public <T> Mono<T> observe(
         Operation operation,
         DiagnosticContext diagnostic,

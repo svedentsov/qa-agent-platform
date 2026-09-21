@@ -35,7 +35,9 @@ class PushEvaluatorPromptContractsTest {
                         java.util.Set.of("COMPLIANT", "VIOLATION", "REVIEW"),
                         true
                 ),
-                PushEvaluatorPromptContracts.FailureAction.REVIEW
+                PushEvaluatorPromptContracts.FailureAction.REVIEW,
+                null,
+                null
         );
 
         assertThat(configuration.inputSources())
@@ -61,7 +63,9 @@ class PushEvaluatorPromptContractsTest {
                         true,
                         scale
                 ),
-                PushEvaluatorPromptContracts.FailureAction.MARK_FAILED
+                PushEvaluatorPromptContracts.FailureAction.MARK_FAILED,
+                null,
+                null
         );
 
         assertThat(configuration.output().numeric()).isTrue();
@@ -293,13 +297,16 @@ class PushEvaluatorPromptContractsTest {
                         true,
                         numericScale()
                 ),
-                PushEvaluatorPromptContracts.FailureAction.REVIEW
+                PushEvaluatorPromptContracts.FailureAction.REVIEW,
+                null,
+                null
         )).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("MARK_FAILED");
 
         assertThatThrownBy(() -> new PushEvaluatorPromptContracts.ScoreScale(
-                PushEvaluatorPromptContracts.ScoreScale.VERSION,
+                PushEvaluatorPromptContracts.ScoreScale.LEGACY_VERSION,
                 PushEvaluatorPromptContracts.ScoreDirection.HIGHER_IS_BETTER,
+                null,
                 List.of(
                         BigDecimal.ZERO,
                         new BigDecimal("0.33333"),
@@ -352,7 +359,9 @@ class PushEvaluatorPromptContractsTest {
                         true,
                         scale
                 ),
-                PushEvaluatorPromptContracts.FailureAction.MARK_FAILED
+                PushEvaluatorPromptContracts.FailureAction.MARK_FAILED,
+                null,
+                null
         );
     }
 

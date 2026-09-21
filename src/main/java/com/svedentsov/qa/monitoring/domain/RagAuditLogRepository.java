@@ -16,6 +16,10 @@ public interface RagAuditLogRepository extends ReactiveCrudRepository<RagAuditLo
 
     Mono<RagAuditLog> findByRequestId(String requestId);
 
+    Mono<RagAuditLog> findByRequestIdAndProjectId(String requestId, UUID projectId);
+
+    Mono<Boolean> existsByRequestIdAndProjectId(String requestId, UUID projectId);
+
     Mono<RagAuditLog> findByTaskId(UUID taskId);
 
     Flux<RagAuditLog> findByTaskIdIn(List<UUID> taskIds);

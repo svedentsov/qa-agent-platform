@@ -5,8 +5,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import java.util.UUID;
+
 @Schema(description = "DTO для отправки обратной связи по RAG-ответу")
 public record FeedbackRequest(
+        @Schema(description = "ID проекта-владельца ответа", requiredMode = Schema.RequiredMode.REQUIRED)
+        @NotNull
+        UUID projectId,
+
         @Schema(description = "ID запроса из заголовка X-Request-ID", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotBlank
         String requestId,

@@ -4,6 +4,7 @@ import com.svedentsov.qa.pushquality.application
         .PushAgentOpsPublicationPort.ClaimedPublication;
 import com.svedentsov.qa.pushquality.application
         .PushAgentOpsPublicationProcessor;
+import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort;
 import com.svedentsov.qa.pushquality.application
         .PushAgentOpsScorecardAdapter.CanonicalRunDecision;
 import com.svedentsov.qa.pushquality.domain
@@ -124,7 +125,8 @@ class PushAgentOpsPublicationWorkerTest {
                         3,
                         RETRY
                 ),
-                "worker"
+                "worker",
+                mock(PushWorkerLeaseMetricsPort.class)
         );
     }
 

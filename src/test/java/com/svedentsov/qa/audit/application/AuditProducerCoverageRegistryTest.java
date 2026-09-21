@@ -37,7 +37,24 @@ class AuditProducerCoverageRegistryTest {
                         "pushquality.row_evaluation.completed",
                         "pushquality.row_evaluation.failed",
                         "pushquality.export.requested",
-                        "pushquality.export.completed"
+                        "pushquality.export.completed",
+                        "pushquality.evaluator_feedback.created",
+                        "pushquality.evaluator_feedback.superseded",
+                        "pushquality.dataset.created",
+                        "pushquality.dataset.updated",
+                        "pushquality.dataset.archived",
+                        "pushquality.dataset.restored",
+                        "pushquality.dataset.deleted",
+                        "pushquality.dataset.item.created",
+                        "pushquality.dataset.item.updated",
+                        "pushquality.dataset.item.archived",
+                        "pushquality.dataset.item.restored",
+                        "pushquality.dataset.item.deleted",
+                        "pushquality.dataset.item.labeled",
+                        "pushquality.dataset.item.reviewed",
+                        "pushquality.dataset.item.adjudicated",
+                        "pushquality.dataset.ready.published",
+                        "pushquality.dataset.revision.created"
                 )
                 .forEach(eventType -> assertThat(
                         AuditProducerCoverageRegistry.entries().get(eventType)

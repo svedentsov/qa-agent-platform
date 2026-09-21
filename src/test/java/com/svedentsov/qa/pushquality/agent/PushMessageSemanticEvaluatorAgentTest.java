@@ -14,20 +14,39 @@ import com.svedentsov.qa.agent.ToolAgent;
 import com.svedentsov.qa.agent.registry.AgentRegistryInitializer;
 import com.svedentsov.qa.agent.registry.AgentRegistryService;
 import com.svedentsov.qa.agent.registry.model.AgentDefinition;
+import com.svedentsov.qa.pushquality.application.PushSemanticAgentExecutionService;
+import com.svedentsov.qa.pushquality.application.PushEvidenceGroundingValidator;
+import com.svedentsov.qa.pushquality.application.PushProfileRunPromptMaterialResolver;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchReadPort;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchService;
+import com.svedentsov.qa.pushquality.application.PushSemanticCacheService;
+import com.svedentsov.qa.pushquality.application.PushSemanticEvaluationFingerprintFactory;
+import com.svedentsov.qa.pushquality.application.PushSemanticLlmExchangePort;
+import com.svedentsov.qa.pushquality.application.PushSemanticProviderPort;
+import com.svedentsov.qa.pushquality.application.PushSemanticProviderRequestFactory;
+import com.svedentsov.qa.pushquality.application.PushSemanticProviderResponseGuard;
 import com.svedentsov.qa.pushquality.application.PushSemanticRetryPolicy;
+import com.svedentsov.qa.pushquality.application.PushSemanticStageResultPort;
+import com.svedentsov.qa.pushquality.application.PushSemanticTaskOutputDecoder;
+import com.svedentsov.qa.pushquality.application.PushSemanticOutputValidator;
+import com.svedentsov.qa.pushquality.application.SemanticBudgetLedgerPort;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation
         .AnnotationConfigApplicationContext;
 import org.springframework.stereotype.Component;
+import reactor.core.publisher.Mono;
 
 import java.lang.reflect.Modifier;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -50,7 +69,7 @@ class PushMessageSemanticEvaluatorAgentTest {
                     SpecificationVersion.DRAFT_2020_12
             );
     private final PushMessageSemanticEvaluatorAgent agent =
-            new PushMessageSemanticEvaluatorAgent();
+            testAgent();
 
     @Test
     void declaresTheOnlyApprovedL3PlatformAgentIdentity() {
@@ -302,7 +321,7 @@ class PushMessageSemanticEvaluatorAgentTest {
         assertThat(validResult.details())
                 .containsExactlyInAnyOrderEntriesOf(Map.of(
                         "failureCode",
-                        "SEMANTIC_EXECUTION_GUARD_UNAVAILABLE",
+                        "SEMANTIC_EXECUTION_REJECTED",
                         "retryable",
                         false,
                         "usageConfirmed",
@@ -400,11 +419,94 @@ class PushMessageSemanticEvaluatorAgentTest {
     void springRegistrationAndApplicationReadyRegisterTheSingleAgent() {
         try (var context =
                      new AnnotationConfigApplicationContext()) {
+            context.register(PushSemanticAgentExecutionConfiguration.class);
+            context.registerBean(
+                    PushSemanticBatchReadPort.class,
+                    () -> mock(PushSemanticBatchReadPort.class)
+            );
+            context.registerBean(
+                    PushSemanticProviderRequestFactory.class,
+                    () -> mock(PushSemanticProviderRequestFactory.class)
+            );
+            context.registerBean(
+                    PushSemanticProviderPort.class,
+                    () -> mock(PushSemanticProviderPort.class)
+            );
+            context.registerBean(
+                    PushSemanticProviderResponseGuard.class,
+                    () -> mock(PushSemanticProviderResponseGuard.class)
+            );
+            context.registerBean(
+                    PushSemanticTaskOutputDecoder.class,
+                    () -> mock(PushSemanticTaskOutputDecoder.class)
+            );
+            context.registerBean(
+                    PushSemanticOutputValidator.class,
+                    () -> mock(PushSemanticOutputValidator.class)
+            );
+            context.registerBean(
+                    PushSemanticStageResultPort.class,
+                    () -> mock(PushSemanticStageResultPort.class)
+            );
+            context.registerBean(
+                    PushSemanticCacheService.class,
+                    () -> mock(PushSemanticCacheService.class)
+            );
+            context.registerBean(
+                    PushSemanticEvaluationFingerprintFactory.class,
+                    () -> mock(PushSemanticEvaluationFingerprintFactory.class)
+            );
+            context.registerBean(
+                    SemanticBudgetLedgerPort.class,
+                    () -> mock(SemanticBudgetLedgerPort.class)
+            );
+            context.registerBean(
+                    PushProfileRunPromptMaterialResolver.class,
+                    () -> mock(PushProfileRunPromptMaterialResolver.class)
+            );
+            context.registerBean(
+                    PushSemanticLlmExchangePort.class,
+                    () -> mock(PushSemanticLlmExchangePort.class)
+            );
+            context.registerBean(
+                    PushEvidenceGroundingValidator.class,
+                    PushEvidenceGroundingValidator::new
+            );
+            context.registerBean(
+                    PushSemanticBatchService.class,
+                    () -> {
+                        PushSemanticBatchService batches = mock(
+                                PushSemanticBatchService.class
+                        );
+                        when(batches.loadBatchAccess(any(), any()))
+                                .thenReturn(Mono.error(
+                                        new IllegalStateException(
+                                                "test batch unavailable"
+                                        )
+                                ));
+                        return batches;
+                    }
+            );
+            context.registerBean(
+                    PushSemanticExecutionApprovalGuard.class,
+                    () -> mock(PushSemanticExecutionApprovalGuard.class)
+            );
             context.registerBean(
                     PushMessageSemanticEvaluatorAgent.class,
-                    PushMessageSemanticEvaluatorAgent::new
+                    () -> new PushMessageSemanticEvaluatorAgent(
+                            context.getBean(PushSemanticBatchService.class),
+                            context.getBean(
+                                    PushSemanticExecutionApprovalGuard.class
+                            ),
+                            context.getBean(
+                                    PushSemanticAgentExecutionService.class
+                            )
+                    )
             );
             context.refresh();
+            assertThat(context.getBeansOfType(
+                    PushSemanticAgentExecutionService.class
+            )).hasSize(1);
             List<QaAgent> discovered = List.copyOf(
                     context.getBeansOfType(QaAgent.class).values()
             );
@@ -434,6 +536,53 @@ class PushMessageSemanticEvaluatorAgentTest {
                     PushMessageSemanticEvaluatorAgent.AGENT_NAME
             )).containsSame(discovered.getFirst());
         }
+    }
+
+    @Test
+    void executionServiceHasNoPlatformAgentOrSpringDependencies() {
+        Class<?>[] nestedTypes =
+                PushSemanticAgentExecutionService.class.getDeclaredClasses();
+        Class<?>[] serviceTypes = Arrays.copyOf(
+                nestedTypes,
+                nestedTypes.length + 1
+        );
+        serviceTypes[nestedTypes.length] =
+                PushSemanticAgentExecutionService.class;
+
+        noClasses().should().dependOnClassesThat().resideInAnyPackage(
+                "com.svedentsov.qa.agent..",
+                "org.springframework.."
+        ).check(new ClassFileImporter().importClasses(serviceTypes));
+    }
+
+    private static PushMessageSemanticEvaluatorAgent testAgent() {
+        PushSemanticBatchService batches = mock(PushSemanticBatchService.class);
+        when(batches.loadBatchAccess(any(), any())).thenReturn(
+                Mono.error(new IllegalStateException("test batch unavailable"))
+        );
+        PushSemanticAgentExecutionService execution =
+                new PushSemanticAgentExecutionConfiguration()
+                        .pushSemanticAgentExecutionService(
+                                batches,
+                                mock(PushSemanticBatchReadPort.class),
+                                mock(PushSemanticProviderRequestFactory.class),
+                                mock(PushSemanticProviderPort.class),
+                                mock(PushSemanticProviderResponseGuard.class),
+                                mock(PushSemanticTaskOutputDecoder.class),
+                                mock(PushSemanticOutputValidator.class),
+                                mock(PushSemanticStageResultPort.class),
+                                mock(PushSemanticCacheService.class),
+                                mock(PushSemanticEvaluationFingerprintFactory.class),
+                                mock(SemanticBudgetLedgerPort.class),
+                                mock(PushProfileRunPromptMaterialResolver.class),
+                                mock(PushSemanticLlmExchangePort.class),
+                                new PushEvidenceGroundingValidator()
+                        );
+        return new PushMessageSemanticEvaluatorAgent(
+                batches,
+                mock(PushSemanticExecutionApprovalGuard.class),
+                execution
+        );
     }
 
     private Map<String, Object> validBatchPayload() {

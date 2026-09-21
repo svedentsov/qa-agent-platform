@@ -27,37 +27,4 @@ public interface PushReferenceSnapshotPort {
         UUID runId
     );
 
-    static PushReferenceSnapshotPort noop() {
-        return new PushReferenceSnapshotPort() {
-            @Override
-            public Mono<ReferenceSnapshot> publish(
-                PublishReferenceSnapshotCommand command
-            ) {
-                return Mono.error(new IllegalStateException(
-                    "Reference snapshots are unavailable"
-                ));
-            }
-
-            @Override
-            public Mono<ReferenceSnapshot> find(
-                UUID projectId,
-                UUID snapshotId
-            ) {
-                return Mono.empty();
-            }
-
-            @Override
-            public Flux<ReferenceSnapshotSummary> list(UUID projectId) {
-                return Flux.empty();
-            }
-
-            @Override
-            public Mono<BoundReferenceSnapshot> findBoundToRun(
-                UUID projectId,
-                UUID runId
-            ) {
-                return Mono.empty();
-            }
-        };
-    }
 }

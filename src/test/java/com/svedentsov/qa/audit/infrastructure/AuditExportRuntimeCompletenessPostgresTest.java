@@ -100,8 +100,8 @@ class AuditExportRuntimeCompletenessPostgresTest {
                 .block(Duration.ofSeconds(20));
 
         assertThat(snapshot).isNotNull();
-        assertThat(snapshot.instrumentedEventTypes()).isEqualTo(58);
-        assertThat(snapshot.catalogEventTypes()).isEqualTo(58);
+        assertThat(snapshot.instrumentedEventTypes()).isEqualTo(75);
+        assertThat(snapshot.catalogEventTypes()).isEqualTo(75);
         assertThat(snapshot.breadthComplete()).isTrue();
         AuditRuntimeProducerCompleteness export = snapshot.producers().get("audit-export-service");
         assertThat(export).isNotNull();

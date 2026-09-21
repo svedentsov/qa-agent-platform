@@ -1,6 +1,7 @@
 package com.svedentsov.qa.pushquality.application.port.evaluation;
 
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.CsvRow;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.CsvTokenRow;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Preflight;
 import org.reactivestreams.Publisher;
@@ -29,20 +30,17 @@ public interface PushCsvParserPort {
         Consumer<CsvRow> consumer
     );
 
-    default long parse(
-        InputStream input,
-        Consumer<CsvRow> consumer
-    ) {
-        return parse(input, null, consumer);
-    }
-
     Flux<CsvRow> rows(
         Publisher<DataBuffer> input,
         ColumnMapping mapping
     );
 
-    default Flux<CsvRow> rows(Publisher<DataBuffer> input) {
-        return rows(input, null);
-    }
+    /**
+     * Streams strict CSV tokens without applying the retired candidate mapping.
+     *
+     * <p>The versioned dataset importer owns its explicit v1 header contract
+     * after this parser has enforced encoding, structure and byte limits.</p>
+     */
+    Flux<CsvTokenRow> tokenRows(Publisher<DataBuffer> input);
 
 }

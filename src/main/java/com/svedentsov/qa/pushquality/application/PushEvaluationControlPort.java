@@ -21,29 +21,6 @@ public interface PushEvaluationControlPort {
 
     Mono<Boolean> pauseRequested(ClaimedJob job);
 
-    static PushEvaluationControlPort noop() {
-        return new PushEvaluationControlPort() {
-            @Override
-            public Mono<Void> requestPause(ControlCommand command) {
-                return Mono.error(new UnsupportedOperationException(
-                    "Push evaluation pause control is unavailable"
-                ));
-            }
-
-            @Override
-            public Mono<Void> resume(ControlCommand command) {
-                return Mono.error(new UnsupportedOperationException(
-                    "Push evaluation resume control is unavailable"
-                ));
-            }
-
-            @Override
-            public Mono<Boolean> pauseRequested(ClaimedJob job) {
-                return Mono.just(false);
-            }
-        };
-    }
-
     record ControlCommand(
         UUID projectId,
         UUID runId,

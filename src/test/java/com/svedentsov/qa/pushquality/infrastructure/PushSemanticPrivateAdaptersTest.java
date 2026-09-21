@@ -18,6 +18,8 @@ import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort
         .StageMetadataWriteResult;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchSanitizer;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchService;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorAttemptLineagePort;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorProgressProjectionPort;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchService
         .CreateSemanticBatchCommand;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchVersions;
@@ -26,6 +28,7 @@ import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort
         .SemanticArtifactCoordinate;
 import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort
         .StoredSemanticArtifact;
+import com.svedentsov.qa.pushquality.application.PushSemanticResolvedInferenceManifest;
 import com.svedentsov.qa.pushquality.application
         .PushSemanticPrivatePayloadCodec;
 import com.svedentsov.qa.pushquality.application
@@ -133,12 +136,17 @@ class PushSemanticPrivateAdaptersTest {
 
     @Test
     void persistsOnlyTypedEncryptedStageResultsAndReplaysExactlyOnce() {
+        PushEvaluatorProgressProjectionPort progress =
+                org.mockito.Mockito.mock(PushEvaluatorProgressProjectionPort.class);
         PrivatePushSemanticStageResultAdapter adapter =
                 new PrivatePushSemanticStageResultAdapter(
                         store,
                         store,
                         lifecycle,
-                        codec
+                        codec,
+                        progress,
+                        lineage(),
+                        java.time.Clock.systemUTC()
                 );
         ValidatedSemanticStageResultWrite write =
                 service.validateStageResult(
@@ -226,6 +234,29 @@ class PushSemanticPrivateAdaptersTest {
         );
     }
 
+    private static PushEvaluatorAttemptLineagePort lineage() {
+        return new PushEvaluatorAttemptLineagePort() {
+            @Override
+            public Mono<Void> reserve(Reservation reservation) {
+                return Mono.empty();
+            }
+
+            @Override
+            public Mono<Void> record(ValidatedSemanticStageResultWrite write) {
+                return Mono.empty();
+            }
+
+            @Override
+            public Mono<StageMetadataWriteResult> publishWithMembership(
+                    ValidatedSemanticStageResultWrite write,
+                    Mono<StageMetadataWriteResult> publication
+            ) {
+                return publication.flatMap(result -> record(write)
+                        .thenReturn(result));
+            }
+        };
+    }
+
     private static PushSemanticBatchVersions versions() {
         return new PushSemanticBatchVersions(
                 "push-content-v1",
@@ -238,7 +269,11 @@ class PushSemanticPrivateAdaptersTest {
                 "gpt-oss-20b-local-v1",
                 "4".repeat(64),
                 PushSemanticBatchSanitizer.VERSION,
-                "content-only-v1"
+                "content-only-v1",
+                PushSemanticResolvedInferenceManifest.resolve(
+                        SemanticTaskType.CLAIM_EXTRACT,
+                        null
+                )
         );
     }
 
@@ -253,6 +288,25 @@ class PushSemanticPrivateAdaptersTest {
         private final Map<UUID, byte[]> artifacts =
                 new ConcurrentHashMap<>();
         private int reads;
+
+        @Override
+        public Mono<Void> deleteRetained(
+                SemanticArtifactPathCoordinate coordinate,
+                SemanticArtifactCleanupConfirmation confirmation
+        ) {
+            return Mono.error(new UnsupportedOperationException(
+                    "Retained semantic artifact cleanup is unavailable in this fixture"
+            ));
+        }
+
+        @Override
+        public Mono<List<SemanticArtifactOrphanCandidate>> findOrphanCandidates(
+                SemanticArtifactOrphanCutoff cutoff
+        ) {
+            return Mono.error(new UnsupportedOperationException(
+                    "Semantic artifact orphan discovery is unavailable in this fixture"
+            ));
+        }
 
         @Override
         public Mono<BatchMetadataWriteResult> putBatchIfAbsent(

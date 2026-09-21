@@ -4,7 +4,6 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
     .ConfigurableEvaluatorTaskOutput;
 import reactor.core.publisher.Mono;
 
-import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -23,14 +22,4 @@ public interface PushEvaluatorProgressProjectionPort {
         UUID rowEvaluationId,
         ConfigurableEvaluatorTaskOutput output
     );
-
-    static PushEvaluatorProgressProjectionPort noOp() {
-        return (projectId, runId, rowEvaluationId, output) -> {
-            Objects.requireNonNull(projectId, "projectId");
-            Objects.requireNonNull(runId, "runId");
-            Objects.requireNonNull(rowEvaluationId, "rowEvaluationId");
-            Objects.requireNonNull(output, "output");
-            return Mono.empty();
-        };
-    }
 }

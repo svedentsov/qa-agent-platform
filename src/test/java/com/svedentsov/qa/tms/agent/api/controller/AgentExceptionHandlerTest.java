@@ -1,6 +1,8 @@
 package com.svedentsov.qa.tms.agent.api.controller;
 
 import com.svedentsov.qa.agent.AgentResult;
+import com.svedentsov.qa.projects.api.ProjectDeletionBlocker;
+import com.svedentsov.qa.projects.application.ProjectInUseException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BeanPropertyBindingResult;
@@ -11,6 +13,7 @@ import org.springframework.web.server.ServerWebInputException;
 import org.springframework.http.HttpStatus;
 
 import java.util.UUID;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -28,6 +31,22 @@ class AgentExceptionHandlerTest {
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertEquals("validation-error", response.getBody().agentName());
         assertEquals("Invalid UUID value", response.getBody().summary());
+    }
+
+    @Test
+    void shouldMapProjectInUseToConflictWithCodeAndBlockers() {
+        ProjectDeletionBlocker blocker = ProjectDeletionBlocker.of("TESTING", 2L);
+        ResponseEntity<AgentResult> response = handler.handleProjectInUse(
+                new ProjectInUseException(List.of(blocker))).block();
+
+        assertNotNull(response);
+        assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("PROJECT_IN_USE", response.getBody().agentName());
+        assertEquals(AgentResult.Status.FAILURE, response.getBody().status());
+        assertEquals("Проект используется и не может быть удалён", response.getBody().summary());
+        assertEquals("PROJECT_IN_USE", response.getBody().details().get("code"));
+        assertEquals(List.of(blocker), response.getBody().details().get("blockers"));
     }
 
     @Test

@@ -8,6 +8,7 @@ import com.svedentsov.qa.optimization.IndexOptimizerService;
 import com.svedentsov.qa.optimization.RagOptimizationController;
 import com.svedentsov.qa.rag.api.RagController;
 import com.svedentsov.qa.rag.cache.SemanticCacheService;
+import com.svedentsov.qa.projects.application.ProjectAccessPolicy;
 import com.svedentsov.qa.shared.SystemMetricsService;
 import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import com.svedentsov.qa.shared.llm.OllamaManagementService;
@@ -62,7 +63,7 @@ class AdministrativeSurfaceAuthorizationTest {
         IndexOptimizerService index = mock(IndexOptimizerService.class);
         SystemMetricsService metrics = mock(SystemMetricsService.class);
 
-        assertDenied(new RagController(turns, cache, permissions).clearCache());
+        assertDenied(new RagController(turns, cache, permissions, mock(ProjectAccessPolicy.class)).clearCache());
         assertDenied(new RagOptimizationController(pipelines, index, permissions).runIndexOptimization());
         assertDenied(new SystemMetricsController(metrics, permissions).getMetrics());
 

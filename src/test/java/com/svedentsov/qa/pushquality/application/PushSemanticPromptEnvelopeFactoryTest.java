@@ -60,6 +60,14 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .OutputConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreAnchor;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreDirection;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreScale;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreScaleMode;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
         .ReferenceType;
 import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts
@@ -68,6 +76,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.stereotype.Component;
 
 import java.lang.reflect.Modifier;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -151,7 +160,9 @@ class PushSemanticPromptEnvelopeFactoryTest {
                                 content,
                                 List.of(titleWindow)
                         )
-                )
+                ),
+                null,
+                com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
         );
 
         JsonNode items = MAPPER.readTree(factory.create(
@@ -195,7 +206,9 @@ class PushSemanticPromptEnvelopeFactoryTest {
                         Set.of("COMPLIANT", "VIOLATION"),
                         true
                 ),
-                FailureAction.MARK_FAILED
+                FailureAction.MARK_FAILED,
+                null,
+                null
         );
         ConfigurableEvaluatorTaskInput input =
                 new ConfigurableEvaluatorTaskInput(
@@ -363,6 +376,8 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 versionId,
                 new EvaluatorReferenceMaterial(
                     ReferenceType.EMOJI_COMPATIBILITY_POLICY,
+                    null,
+                    null,
                     EvaluatorReferenceSource.PROJECT,
                     versionId.toString(),
                     "e".repeat(64),
@@ -397,6 +412,8 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 versionId,
                 new EvaluatorReferenceMaterial(
                     ReferenceType.EMOJI_COMPATIBILITY_POLICY,
+                    null,
+                    null,
                     EvaluatorReferenceSource.PROJECT,
                     versionId.toString(),
                     "1".repeat(64),
@@ -498,6 +515,8 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 versionId,
                 new EvaluatorReferenceMaterial(
                     ReferenceType.EMOJI_COMPATIBILITY_POLICY,
+                    null,
+                    null,
                     EvaluatorReferenceSource.PROJECT,
                     versionId.toString(),
                     "f".repeat(64),
@@ -550,6 +569,8 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 expectedVersion,
                 new EvaluatorReferenceMaterial(
                     ReferenceType.EMOJI_COMPATIBILITY_POLICY,
+                    null,
+                    null,
                     EvaluatorReferenceSource.PROJECT,
                     expectedVersion.toString(),
                     "3".repeat(64),
@@ -1085,7 +1106,7 @@ class PushSemanticPromptEnvelopeFactoryTest {
     }
 
     @Test
-    void providesBoundedServerGeneratedUnicodeEvidenceSegments()
+    void providesCanonicalServerGeneratedUnicodeEvidenceWindows()
             throws Exception {
         SemanticTaskInput input = taskInputs(
                 "Скидка 20% сегодня 😊"
@@ -1104,34 +1125,16 @@ class PushSemanticPromptEnvelopeFactoryTest {
         assertThat(titleIndex.path("complete").asBoolean()).isTrue();
         assertThat(titleIndex.path("codePointLength").asInt())
                 .isEqualTo(20);
-        assertThat(titleIndex.path("segments").isArray()).isTrue();
-        assertThat(titleIndex.path("segments"))
-                .anySatisfy(segment -> {
-                    assertThat(segment.path("startCodePoint").asInt())
-                            .isEqualTo(0);
-                    assertThat(segment.path("endCodePoint").asInt())
-                            .isEqualTo(6);
-                    assertThat(segment.path("excerpt").asText())
-                            .isEqualTo("Скидка");
-                });
-        assertThat(titleIndex.path("segments"))
-                .anySatisfy(segment -> {
-                    assertThat(segment.path("startCodePoint").asInt())
-                            .isEqualTo(9);
-                    assertThat(segment.path("endCodePoint").asInt())
-                            .isEqualTo(10);
-                    assertThat(segment.path("excerpt").asText())
-                            .isEqualTo("%");
-                });
+        assertThat(titleIndex.path("segments").isMissingNode()).isTrue();
         assertThat(titleIndex.path("phraseWindowsComplete").asBoolean())
                 .isTrue();
         assertThat(titleIndex.path("phraseWindows"))
                 .anySatisfy(window -> {
-                    assertThat(window.path("startCodePoint").asInt())
+                    assertThat(window.get(0).asInt())
                             .isEqualTo(0);
-                    assertThat(window.path("endCodePoint").asInt())
+                    assertThat(window.get(1).asInt())
                             .isEqualTo(10);
-                    assertThat(window.path("excerpt").asText())
+                    assertThat(window.get(2).asText())
                             .isEqualTo("Скидка 20%");
                 });
     }
@@ -1163,7 +1166,9 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 new ConfigurableEvaluatorTaskInput(
                         format,
                         "tov-policy-ru-RU-rollout-v1",
-                        List.of(item)
+                        List.of(item),
+                        null,
+                        com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration.DEFAULT_LLM
                 ),
                 configurableInstruction()
         ).userMessage());
@@ -1402,6 +1407,8 @@ class PushSemanticPromptEnvelopeFactoryTest {
             versionId,
             new EvaluatorReferenceMaterial(
                 ReferenceType.EMOJI_COMPATIBILITY_POLICY,
+                null,
+                null,
                 EvaluatorReferenceSource.PROJECT,
                 versionId.toString(),
                 "4".repeat(64),
@@ -1492,6 +1499,147 @@ class PushSemanticPromptEnvelopeFactoryTest {
     }
 
     @Test
+    void numericOutputContractIsExplicitFromInitialAttemptAndRetryDigestDiffers() {
+        ConfigurableEvaluatorTaskInput categorical = configurableInput(
+            null,
+            RuntimeConfiguration.DEFAULT_LLM.inputs()
+        );
+        RuntimeConfiguration numeric = new RuntimeConfiguration(
+            RuntimeConfiguration.NUMERIC_VERSION,
+            ExecutionMechanism.LLM,
+            categorical.runtimeConfiguration().inputs(),
+            new OutputConfiguration(
+                OutputConfiguration.NUMERIC_SCHEMA_VERSION,
+                Set.of(),
+                true,
+                new ScoreScale(
+                    ScoreScale.CURRENT_VERSION,
+                    ScoreDirection.HIGHER_IS_BETTER,
+                    ScoreScaleMode.CONTINUOUS,
+                    List.of(),
+                    List.of(
+                        new ScoreAnchor(
+                            BigDecimal.ZERO,
+                            "Не соответствует",
+                            "Критерий не выполнен"
+                        ),
+                        new ScoreAnchor(
+                            BigDecimal.ONE,
+                            "Соответствует",
+                            "Критерий выполнен"
+                        )
+                    )
+                )
+            ),
+            FailureAction.MARK_FAILED,
+            null,
+            null
+        );
+        ConfigurableEvaluatorTaskInput input =
+            new ConfigurableEvaluatorTaskInput(
+                categorical.evaluatorGroup(),
+                categorical.evaluatorVersion(),
+                categorical.items(),
+                categorical.promptSelectionDigest(),
+                numeric
+            );
+        ProfileTaskInstruction instruction = configurableInstruction(
+            "Проверьте только заданный критерий."
+        );
+
+        PromptEnvelope first = factory.create(
+            ATTEMPT_REF,
+            input,
+            instruction,
+            1
+        );
+        PromptEnvelope retry = factory.create(
+            ATTEMPT_REF,
+            input,
+            instruction,
+            2
+        );
+
+        assertThat(first.systemMessage())
+            .contains("машинно-проверяемым требованием", "reason", "evidence", "score")
+            .contains(
+                "field",
+                "quote",
+                "occurrence",
+                "минимум из трёх русских слов",
+                "в одном или",
+                "двух предложениях",
+                "Коэффициентный префикс",
+                "точными цитатами"
+            )
+            .doesNotContain("новая независимая попытка", "сохраните ту же оценку")
+            .isNotEqualTo(instruction.rawInstruction());
+        assertThat(retry.systemMessage())
+            .contains("новая независимая попытка", "исходные критерии", "reason", "evidence", "score")
+            .contains("минимум из трёх русских слов", "в одном или", "двух предложениях")
+            .contains("точными цитатами")
+            .isNotEqualTo(first.systemMessage());
+        assertThat(first.systemMessage())
+            .doesNotContain("TOV_FORMAT_FIT", "TOV_PART_COHERENCE", "(M+N+R)/3");
+        assertThat(first.systemMessage())
+            .doesNotContain("TOV_MESSAGE_NOVELTY", "JSON-полей `reason`, `score`, `evidence`");
+        assertThat(retry.envelopeDigest())
+            .isNotEqualTo(first.envelopeDigest());
+        assertThat(factory.isCanonical(first)).isTrue();
+        assertThat(factory.isCanonical(retry)).isTrue();
+    }
+
+    @Test
+    void addsNoveltyOnlySerializationOrderForRequiredEvidence() {
+        PromptEnvelope envelope = factory.create(
+            ATTEMPT_REF,
+            numericNoveltyInput(),
+            configurableInstruction("Проверьте только заданный критерий.")
+        );
+
+        assertThat(envelope.systemMessage())
+            .contains(
+                "TOV_MESSAGE_NOVELTY",
+                "порядок JSON-полей `reason`, `score`, `evidence`",
+                "При `score < 1`",
+                "точными цитатами",
+                "при `score = 1` массив `evidence` может"
+            )
+            .doesNotContain(
+                "`reason`, `evidence`, `score` именно в этом порядке"
+            );
+    }
+
+    @Test
+    void serializesOnlyExistingFormatAndPartCoherenceFormulas() {
+        PromptEnvelope envelope = factory.create(
+            ATTEMPT_REF,
+            numericFormulaInput(),
+            configurableInstruction("Проверьте только заданные критерии.")
+        );
+
+        assertThat(envelope.systemMessage())
+            .contains(
+                "TOV_FORMAT_FIT",
+                "связность",
+                "условия",
+                "понятность",
+                "пригодность",
+                "итоговая оценка",
+                "среднее",
+                "(связность + условия + понятность + пригодность) / 4",
+                "четырьмя",
+                "HALF_UP",
+                "Оценка формата: связность — n",
+                "TOV_PART_COHERENCE",
+                "`M`, `N`, `R`",
+                "(M+N+R)/3",
+                "M=n; N=n; R=n;"
+            )
+            .doesNotContain("semantic repair", "новый критерий", "готовый ответ");
+    }
+
+    @Test
     void remainsABackendFactoryAndNotAPlatformAgent() {
         Class<?> type = PushSemanticPromptEnvelopeFactory.class;
 
@@ -1542,7 +1690,9 @@ class PushSemanticPromptEnvelopeFactoryTest {
                         Set.of("COMPLIANT", "VIOLATION"),
                         true
                 ),
-                FailureAction.MARK_FAILED
+                FailureAction.MARK_FAILED,
+                null,
+                null
         );
         return new ConfigurableEvaluatorTaskInput(
                 group,
@@ -1560,6 +1710,130 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 )),
                 null,
                 runtime
+        );
+    }
+
+    private static ConfigurableEvaluatorTaskInput numericFormulaInput() {
+        EvaluatorRuleGroup group = EvaluatorRuleGroup.valueOf("FORMAT");
+        SemanticContentItem content = new SemanticContentItem(
+                "formula-item",
+                CONTENT_HASH,
+                "Заголовок",
+                "Описание",
+                List.of()
+        );
+        RuntimeConfiguration runtime = new RuntimeConfiguration(
+                RuntimeConfiguration.NUMERIC_VERSION,
+                ExecutionMechanism.LLM,
+                RuntimeConfiguration.DEFAULT_LLM.inputs(),
+                new OutputConfiguration(
+                        OutputConfiguration.NUMERIC_SCHEMA_VERSION,
+                        Set.of(),
+                        true,
+                        new ScoreScale(
+                                ScoreScale.CURRENT_VERSION,
+                                ScoreDirection.HIGHER_IS_BETTER,
+                                ScoreScaleMode.CONTINUOUS,
+                                List.of(),
+                                List.of(
+                                        new ScoreAnchor(
+                                                BigDecimal.ZERO,
+                                                "Не соответствует",
+                                                "Критерий не выполнен"
+                                        ),
+                                        new ScoreAnchor(
+                                                BigDecimal.ONE,
+                                                "Соответствует",
+                                                "Критерий выполнен"
+                                        )
+                                )
+                        )
+                ),
+                FailureAction.MARK_FAILED,
+                null,
+                null
+        );
+        return new ConfigurableEvaluatorTaskInput(
+                group,
+                "evaluator-version:formula:1",
+                List.of(
+                        new ConfigurableEvaluatorItem(
+                                "format-item",
+                                CONTENT_HASH,
+                                EvaluatorRuleCode.of("TOV_FORMAT_FIT", group),
+                                content,
+                                PushSemanticEvidenceIndex
+                                        .configurableEvaluatorWindows(content)
+                        ),
+                        new ConfigurableEvaluatorItem(
+                                "coherence-item",
+                                CONTENT_HASH,
+                                EvaluatorRuleCode.of(
+                                        "TOV_PART_COHERENCE",
+                                        group
+                                ),
+                                content,
+                                PushSemanticEvidenceIndex
+                                        .configurableEvaluatorWindows(content)
+                        )
+                ),
+                null,
+                runtime
+        );
+    }
+
+    private static ConfigurableEvaluatorTaskInput numericNoveltyInput() {
+        EvaluatorRuleGroup group = EvaluatorRuleGroup.valueOf("ADVISORY");
+        SemanticContentItem content = new SemanticContentItem(
+            "novelty-item",
+            CONTENT_HASH,
+            "Заголовок",
+            "Описание",
+            List.of()
+        );
+        RuntimeConfiguration runtime = new RuntimeConfiguration(
+            RuntimeConfiguration.NUMERIC_VERSION,
+            ExecutionMechanism.LLM,
+            RuntimeConfiguration.DEFAULT_LLM.inputs(),
+            new OutputConfiguration(
+                OutputConfiguration.NUMERIC_SCHEMA_VERSION,
+                Set.of(),
+                true,
+                new ScoreScale(
+                    ScoreScale.CURRENT_VERSION,
+                    ScoreDirection.HIGHER_IS_BETTER,
+                    ScoreScaleMode.CONTINUOUS,
+                    List.of(),
+                    List.of(
+                        new ScoreAnchor(
+                            BigDecimal.ZERO,
+                            "Не соответствует",
+                            "Критерий не выполнен"
+                        ),
+                        new ScoreAnchor(
+                            BigDecimal.ONE,
+                            "Соответствует",
+                            "Критерий выполнен"
+                        )
+                    )
+                )
+            ),
+            FailureAction.MARK_FAILED,
+            null,
+            null
+        );
+        return new ConfigurableEvaluatorTaskInput(
+            group,
+            "evaluator-version:novelty:1",
+            List.of(new ConfigurableEvaluatorItem(
+                "novelty-item",
+                CONTENT_HASH,
+                EvaluatorRuleCode.of("TOV_MESSAGE_NOVELTY", group),
+                content,
+                PushSemanticEvidenceIndex.configurableEvaluatorWindows(content)
+            )),
+            null,
+            runtime
         );
     }
 
@@ -1612,7 +1886,9 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 Set.of("COMPLIANT", "VIOLATION"),
                 true
             ),
-            FailureAction.MARK_FAILED
+            FailureAction.MARK_FAILED,
+            null,
+            null
         );
         return new ConfigurableEvaluatorTaskInput(
             group,
@@ -1642,6 +1918,8 @@ class PushSemanticPromptEnvelopeFactoryTest {
     ) {
         return new EvaluatorReferenceMaterial(
             ReferenceType.EMOJI_COMPATIBILITY_POLICY,
+            null,
+            null,
             EvaluatorReferenceSource.PROJECT,
             versionId.toString(),
             "2".repeat(64),
@@ -1768,7 +2046,8 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 "model-cap-v1",
                 "c".repeat(64),
                 "sanitizer-v1",
-                "reference-v1"
+                "reference-v1",
+                null
         );
     }
 }

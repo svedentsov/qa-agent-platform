@@ -19,6 +19,11 @@ import java.util.Set;
 public final class IamPermissionCatalog {
 
     public static final String PLATFORM_USE = "PLATFORM_USE";
+    public static final String PROJECT_VIEW = "PROJECT_VIEW";
+    public static final String PROJECT_CREATE = "PROJECT_CREATE";
+    public static final String PROJECT_EDIT = "PROJECT_EDIT";
+    public static final String PROJECT_ARCHIVE = "PROJECT_ARCHIVE";
+    public static final String PROJECT_DELETE = "PROJECT_DELETE";
     public static final String IAM_USERS_VIEW = "IAM_USERS_VIEW";
     public static final String IAM_USERS_MANAGE = "IAM_USERS_MANAGE";
     public static final String IAM_ROLES_VIEW = "IAM_ROLES_VIEW";
@@ -53,6 +58,14 @@ public final class IamPermissionCatalog {
             "PUSH_QUALITY_EVALUATOR_RESTORE";
     public static final String PUSH_QUALITY_EVALUATOR_DELETE =
             "PUSH_QUALITY_EVALUATOR_DELETE";
+    public static final String PUSH_QUALITY_DATASET_READ =
+            "PUSH_QUALITY_DATASET_READ";
+    public static final String PUSH_QUALITY_DATASET_CREATE =
+            "PUSH_QUALITY_DATASET_CREATE";
+    public static final String PUSH_QUALITY_DATASET_EDIT =
+            "PUSH_QUALITY_DATASET_EDIT";
+    public static final String PUSH_QUALITY_DATASET_RUN =
+            "PUSH_QUALITY_DATASET_RUN";
     public static final String PUSH_QUALITY_DICTIONARY_EDIT =
             "PUSH_QUALITY_DICTIONARY_EDIT";
     public static final String PUSH_QUALITY_EVALUATION_READ =
@@ -138,7 +151,13 @@ public final class IamPermissionCatalog {
     }
 
     public static Set<String> defaultUserPermissions() {
-        return Set.of(PLATFORM_USE);
+        return Set.of(
+                PLATFORM_USE,
+                PROJECT_VIEW,
+                PROJECT_CREATE,
+                PROJECT_EDIT,
+                PROJECT_ARCHIVE
+        );
     }
 
     private static Map<String, PermissionDefinition> buildDefinitions() {
@@ -146,6 +165,26 @@ public final class IamPermissionCatalog {
         definitions.add(permission(PLATFORM_USE, "PLATFORM", "Работа в платформе",
                 "Базовый доступ к неадминистративным разделам.", PermissionRiskLevel.LOW,
                 PermissionAudience.HUMAN, PermissionGrantPolicy.BASELINE, false, 10));
+        definitions.add(permission(PROJECT_VIEW, "PROJECTS", "Просмотр проектов",
+                "Просмотр доступных проектов и их метаданных в разрешённой области.",
+                PermissionRiskLevel.LOW, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 20, PLATFORM_USE));
+        definitions.add(permission(PROJECT_CREATE, "PROJECTS", "Создание проектов",
+                "Создание новых проектов платформы.", PermissionRiskLevel.MEDIUM,
+                PermissionAudience.HUMAN, PermissionGrantPolicy.ASSIGNABLE, true, 30,
+                PROJECT_VIEW));
+        definitions.add(permission(PROJECT_EDIT, "PROJECTS", "Редактирование проектов",
+                "Изменение метаданных проектов, которыми владеет пользователь.",
+                PermissionRiskLevel.MEDIUM, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 40, PROJECT_VIEW));
+        definitions.add(permission(PROJECT_ARCHIVE, "PROJECTS", "Архивация проектов",
+                "Архивация и восстановление проектов, которыми владеет пользователь.",
+                PermissionRiskLevel.HIGH, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 50, PROJECT_VIEW));
+        definitions.add(permission(PROJECT_DELETE, "PROJECTS", "Удаление проектов",
+                "Безвозвратное удаление проекта и связанных данных при выполнении защитных проверок.",
+                PermissionRiskLevel.CRITICAL, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 60, PROJECT_VIEW));
         definitions.add(permission(IAM_USERS_VIEW, "IAM", "Просмотр пользователей",
                 "Список и карточки пользователей без секретов.", PermissionRiskLevel.HIGH,
                 PermissionAudience.HUMAN, PermissionGrantPolicy.ADMIN_ONLY, false, 100));
@@ -241,6 +280,30 @@ public final class IamPermissionCatalog {
                 PermissionRiskLevel.CRITICAL, PermissionAudience.HUMAN,
                 PermissionGrantPolicy.ASSIGNABLE, true, 715,
                 PUSH_QUALITY_PROFILE_READ));
+        definitions.add(permission(PUSH_QUALITY_DATASET_READ, "PUSH_QUALITY",
+                "Просмотр наборов push-проверки",
+                "Просмотр доступных наборов, строк, версий и результатов запусков.",
+                PermissionRiskLevel.LOW, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 716,
+                PLATFORM_USE));
+        definitions.add(permission(PUSH_QUALITY_DATASET_CREATE, "PUSH_QUALITY",
+                "Создание наборов push-проверки",
+                "Создание наборов и новых строк в наборах.",
+                PermissionRiskLevel.MEDIUM, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 717,
+                PUSH_QUALITY_DATASET_READ));
+        definitions.add(permission(PUSH_QUALITY_DATASET_EDIT, "PUSH_QUALITY",
+                "Изменение наборов push-проверки",
+                "Изменение, архивирование и версионирование наборов и их строк.",
+                PermissionRiskLevel.HIGH, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 718,
+                PUSH_QUALITY_DATASET_READ));
+        definitions.add(permission(PUSH_QUALITY_DATASET_RUN, "PUSH_QUALITY",
+                "Запуск наборов push-проверки",
+                "Запуск проверок и повторный запуск результатов для наборов.",
+                PermissionRiskLevel.HIGH, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 719,
+                PUSH_QUALITY_DATASET_READ));
         definitions.add(permission(PUSH_QUALITY_PROMPT_EDIT, "PUSH_QUALITY",
                 "Редактирование промптов push-проверки",
                 "Просмотр и изменение сырых промптов только в черновиках профилей.",

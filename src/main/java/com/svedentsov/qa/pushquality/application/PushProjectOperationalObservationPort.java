@@ -15,11 +15,6 @@ public interface PushProjectOperationalObservationPort {
         PushProjectOperationalObservation observation
     );
 
-    default Mono<Integer> purgeExpired(int limit) {
-        return Mono.just(0);
-    }
+    Mono<Integer> purgeExpired(int limit);
 
-    static PushProjectOperationalObservationPort noop() {
-        return (projectId, observation) -> Mono.empty();
-    }
 }

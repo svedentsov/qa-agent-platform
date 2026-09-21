@@ -26,6 +26,11 @@ public class FeedbackLog {
     @Column("request_id")
     private String requestId;
 
+    /** Null is retained only for historical rows whose project is unknown. */
+    @NotNull
+    @Column("project_id")
+    private UUID projectId;
+
     @NotNull
     @Column("is_helpful")
     private Boolean isHelpful;

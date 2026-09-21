@@ -3,10 +3,13 @@ package com.svedentsov.qa.pushquality.worker;
 import com.svedentsov.qa.pushquality.application.PushExportFailure;
 import com.svedentsov.qa.pushquality.application.PushExportPorts.ExportRepository;
 import com.svedentsov.qa.pushquality.application.PushExportProcessor;
+import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ClaimedExport;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportJob;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportStatus;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportType;
+import com.svedentsov.qa.pushquality.infrastructure.PushQualitySafeTelemetry;
+import io.micrometer.observation.ObservationRegistry;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
@@ -202,7 +205,9 @@ class PushExportWorkerTest {
                         Duration.ofSeconds(10)
                 ),
                 Clock.fixed(NOW, ZoneOffset.UTC),
-                "worker-test"
+                "worker-test",
+                new PushQualitySafeTelemetry(ObservationRegistry.NOOP),
+                mock(PushWorkerLeaseMetricsPort.class)
         );
     }
 

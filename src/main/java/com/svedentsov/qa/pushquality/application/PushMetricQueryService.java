@@ -84,39 +84,18 @@ public final class PushMetricQueryService {
         PushProjectOperationalObservationPort observations,
         BackgroundTaskSupervisor backgroundTasks
     ) {
-        this.authorizer = authorizer;
-        this.runs = runs;
-        this.repository = repository;
-        this.registry = registry;
-        this.assembler = assembler;
-        this.tokens = tokens;
-        this.clock = clock;
-        this.metrics = metrics;
-        this.observations = observations;
-        this.backgroundTasks = backgroundTasks;
-    }
-
-    public PushMetricQueryService(
-        PushProjectScopeAuthorizer authorizer,
-        PushRunRepositoryPort runs,
-        PushMetricQueryPort repository,
-        PushMetricDefinitionRegistry registry,
-        PushMetricSnapshotAssembler assembler,
-        PushDashboardTokenPort tokens,
-        Clock clock,
-        PushQualityMetricsPort metrics
-    ) {
-        this(
-            authorizer,
-            runs,
-            repository,
-            registry,
-            assembler,
-            tokens,
-            clock,
-            metrics,
-            PushProjectOperationalObservationPort.noop(),
-            null
+        this.authorizer = Objects.requireNonNull(authorizer, "authorizer");
+        this.runs = Objects.requireNonNull(runs, "runs");
+        this.repository = Objects.requireNonNull(repository, "repository");
+        this.registry = Objects.requireNonNull(registry, "registry");
+        this.assembler = Objects.requireNonNull(assembler, "assembler");
+        this.tokens = Objects.requireNonNull(tokens, "tokens");
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.metrics = Objects.requireNonNull(metrics, "metrics");
+        this.observations = Objects.requireNonNull(observations, "observations");
+        this.backgroundTasks = Objects.requireNonNull(
+            backgroundTasks,
+            "backgroundTasks"
         );
     }
 
@@ -166,6 +145,7 @@ public final class PushMetricQueryService {
         UUID runId,
         String snapshotToken,
         PushEvaluationFilter filter,
+        String blockingEvaluatorCode,
         int page,
         int size
     ) {
@@ -205,6 +185,7 @@ public final class PushMetricQueryService {
                 return selected.flatMap(selection ->
                     repository.findRows(
                             selection,
+                            blockingEvaluatorCode,
                             page,
                             size
                         )
@@ -970,9 +951,6 @@ public final class PushMetricQueryService {
         UUID projectId,
         PushProjectOperationalObservation observation
     ) {
-        if (backgroundTasks == null) {
-            return;
-        }
         backgroundTasks.launch(
             "push-quality-operational-observation",
             Mono.defer(() -> observations.record(projectId, observation))

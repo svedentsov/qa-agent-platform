@@ -78,6 +78,14 @@ class IamPermissionCatalogContractTest {
             "src/main/resources/db/migration/"
                         + "V733__Seed_push_evaluator_quality_permissions.sql"
         )) + System.lineSeparator() + goldenPermissionSeed;
+        historicalSeed += System.lineSeparator() + Files.readString(Path.of(
+            "src/main/resources/db/migration/"
+                        + "V884__Seed_project_permissions_and_backfill_existing_roles.sql"
+        ));
+        historicalSeed += System.lineSeparator() + Files.readString(Path.of(
+            "src/main/resources/db/migration/"
+                        + "V888__Seed_push_quality_dataset_permissions_and_backfill_roles.sql"
+        ));
         String genericCutover = Files.readString(Path.of(
                 "src/main/resources/db/migration/"
                         + "V579__Remove_push_quality_legacy_profile_storage.sql"

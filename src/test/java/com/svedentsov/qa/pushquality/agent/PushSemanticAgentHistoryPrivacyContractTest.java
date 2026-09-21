@@ -9,6 +9,21 @@ import com.svedentsov.qa.agent.history.AgentExecutionHistoryRepository;
 import com.svedentsov.qa.agent.history.AgentExecutionHistoryService;
 import com.svedentsov.qa.agent.orchestration.security
         .WorkflowSecurityContextKeys;
+import com.svedentsov.qa.pushquality.application.PushEvidenceGroundingValidator;
+import com.svedentsov.qa.pushquality.application.PushProfileRunPromptMaterialResolver;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchReadPort;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchService;
+import com.svedentsov.qa.pushquality.application.PushSemanticAgentExecutionService;
+import com.svedentsov.qa.pushquality.application.PushSemanticCacheService;
+import com.svedentsov.qa.pushquality.application.PushSemanticEvaluationFingerprintFactory;
+import com.svedentsov.qa.pushquality.application.PushSemanticLlmExchangePort;
+import com.svedentsov.qa.pushquality.application.PushSemanticOutputValidator;
+import com.svedentsov.qa.pushquality.application.PushSemanticProviderPort;
+import com.svedentsov.qa.pushquality.application.PushSemanticProviderRequestFactory;
+import com.svedentsov.qa.pushquality.application.PushSemanticProviderResponseGuard;
+import com.svedentsov.qa.pushquality.application.PushSemanticStageResultPort;
+import com.svedentsov.qa.pushquality.application.PushSemanticTaskOutputDecoder;
+import com.svedentsov.qa.pushquality.application.SemanticBudgetLedgerPort;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import reactor.core.publisher.Mono;
@@ -87,7 +102,7 @@ class PushSemanticAgentHistoryPrivacyContractTest {
     void referenceOnlyContextAndGenericResultRemainPrivateInDurableHistory()
             throws Exception {
         PushMessageSemanticEvaluatorAgent agent =
-                new PushMessageSemanticEvaluatorAgent();
+                unavailableAgent();
         AgentContext context = new AgentContext(referenceOnlyPayload());
 
         assertThat(agent.canHandle(context)).isTrue();
@@ -105,7 +120,7 @@ class PushSemanticAgentHistoryPrivacyContractTest {
         assertThat(result.details()).containsExactlyInAnyOrderEntriesOf(
                 Map.of(
                         "failureCode",
-                        "SEMANTIC_EXECUTION_GUARD_UNAVAILABLE",
+                        "SEMANTIC_EXECUTION_REJECTED",
                         "retryable",
                         false,
                         "usageConfirmed",
@@ -177,7 +192,7 @@ class PushSemanticAgentHistoryPrivacyContractTest {
     void contentPiiRecipientAndEvidenceFieldsAreRejectedAndNotEchoed()
             throws Exception {
         PushMessageSemanticEvaluatorAgent agent =
-                new PushMessageSemanticEvaluatorAgent();
+                unavailableAgent();
         Map<String, String> attacks = new LinkedHashMap<>();
         attacks.put("csv", FORBIDDEN_VALUES.get(7));
         attacks.put("title", FORBIDDEN_VALUES.get(2));
@@ -211,6 +226,33 @@ class PushSemanticAgentHistoryPrivacyContractTest {
                     "details", result.details()
             )));
         }
+    }
+
+    private static PushMessageSemanticEvaluatorAgent unavailableAgent() {
+        PushSemanticBatchService batches = mock(PushSemanticBatchService.class);
+        when(batches.loadBatchAccess(any(), any())).thenReturn(
+                Mono.error(new IllegalStateException("test batch unavailable"))
+        );
+        return new PushMessageSemanticEvaluatorAgent(
+                batches,
+                mock(PushSemanticExecutionApprovalGuard.class),
+                new PushSemanticAgentExecutionService(
+                        batches,
+                        mock(PushSemanticBatchReadPort.class),
+                        mock(PushSemanticProviderRequestFactory.class),
+                        mock(PushSemanticProviderPort.class),
+                        mock(PushSemanticProviderResponseGuard.class),
+                        mock(PushSemanticTaskOutputDecoder.class),
+                        mock(PushSemanticOutputValidator.class),
+                        mock(PushSemanticStageResultPort.class),
+                        mock(PushSemanticCacheService.class),
+                        mock(PushSemanticEvaluationFingerprintFactory.class),
+                        mock(SemanticBudgetLedgerPort.class),
+                        mock(PushProfileRunPromptMaterialResolver.class),
+                        mock(PushSemanticLlmExchangePort.class),
+                        new PushEvidenceGroundingValidator()
+                )
+        );
     }
 
     private static Map<String, Object> referenceOnlyPayload() {

@@ -1,5 +1,6 @@
 package com.svedentsov.qa.pushquality.worker;
 
+import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort;
 import com.svedentsov.qa.pushquality.application.PushRetentionFailure;
 import com.svedentsov.qa.pushquality.application.PushRetentionPort;
 import com.svedentsov.qa.pushquality.application.PushRetentionProcessor;
@@ -238,7 +239,8 @@ class PushRetentionWorkerTest {
                 processor,
                 properties,
                 Clock.fixed(NOW, ZoneOffset.UTC),
-                "retention-test"
+                "retention-test",
+                mock(PushWorkerLeaseMetricsPort.class)
         );
     }
 

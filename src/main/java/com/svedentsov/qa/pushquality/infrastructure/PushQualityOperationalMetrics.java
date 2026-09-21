@@ -47,15 +47,6 @@ public final class PushQualityOperationalMetrics
         registerWorkerQueueGauges();
     }
 
-    private PushQualityOperationalMetrics() {
-        this.registry = null;
-        this.clock = Clock.systemUTC();
-    }
-
-    public static PushQualityOperationalMetrics noop() {
-        return new PushQualityOperationalMetrics();
-    }
-
     public void recordRunStatus(RunMetricStatus status) {
         increment(
             PushOperationalMetricCatalog.RUNS_TOTAL,

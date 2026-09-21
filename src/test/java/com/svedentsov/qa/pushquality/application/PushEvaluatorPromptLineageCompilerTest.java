@@ -312,7 +312,9 @@ class PushEvaluatorPromptLineageCompilerTest {
                                 mechanism,
                                 defaults.inputs(),
                                 defaults.output(),
-                                defaults.failureAction()
+                                defaults.failureAction(),
+                                null,
+                                null
                         ),
                 instruction
         );

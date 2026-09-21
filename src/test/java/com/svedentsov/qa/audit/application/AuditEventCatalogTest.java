@@ -14,8 +14,8 @@ class AuditEventCatalogTest {
 
     @Test
     void catalogContainsTheCompleteP0EventSetWithoutDuplicates() {
-        assertThat(AuditEventCatalog.definitions()).hasSize(58);
-        assertThat(AuditEventCatalog.eventTypes()).hasSize(58).contains(
+        assertThat(AuditEventCatalog.definitions()).hasSize(75);
+        assertThat(AuditEventCatalog.eventTypes()).hasSize(75).contains(
                 "auth.login.succeeded",
                 "authorization.request.denied",
                 "access.role.permissions_replaced",
@@ -43,7 +43,22 @@ class AuditEventCatalogTest {
                 "pushquality.row_evaluation.completed",
                 "pushquality.row_evaluation.failed",
                 "pushquality.export.requested",
-                "pushquality.export.completed"
+                "pushquality.export.completed",
+                "pushquality.dataset.created",
+                "pushquality.dataset.updated",
+                "pushquality.dataset.archived",
+                "pushquality.dataset.restored",
+                "pushquality.dataset.deleted",
+                "pushquality.dataset.item.created",
+                "pushquality.dataset.item.updated",
+                "pushquality.dataset.item.archived",
+                "pushquality.dataset.item.restored",
+                "pushquality.dataset.item.deleted",
+                "pushquality.dataset.item.labeled",
+                "pushquality.dataset.item.reviewed",
+                "pushquality.dataset.item.adjudicated",
+                "pushquality.dataset.ready.published",
+                "pushquality.dataset.revision.created"
         );
     }
 
@@ -143,6 +158,32 @@ class AuditEventCatalogTest {
                 .containsExactlyInAnyOrder(
                         "exportType", "reportFingerprint", "rowCount", "manifestSchemaVersion",
                         "csvSchemaVersion", "formulaEscapeVersion"
+                );
+        assertThat(AuditEventCatalog.require("pushquality.dataset.created").allowedMetadataKeys())
+                .containsExactlyInAnyOrder("operation", "purpose", "status", "revision");
+        assertThat(AuditEventCatalog.require("pushquality.dataset.deleted").allowedMetadataKeys())
+                .containsExactlyInAnyOrder("operation", "purpose", "status", "revision");
+        assertThat(AuditEventCatalog.require("pushquality.dataset.item.updated").allowedMetadataKeys())
+                .containsExactlyInAnyOrder(
+                        "operation", "datasetId", "labelStatus", "lifecycle", "revision"
+                );
+        assertThat(AuditEventCatalog.require(
+                "pushquality.dataset.item.restored"
+        ).allowedMetadataKeys()).containsExactlyInAnyOrder(
+                "operation", "datasetId", "labelStatus", "lifecycle", "revision"
+        );
+        assertThat(AuditEventCatalog.require(
+                "pushquality.dataset.item.adjudicated"
+        ).allowedMetadataKeys()).containsExactlyInAnyOrder(
+                "operation", "datasetId", "labelStatus", "lifecycle", "revision"
+        );
+        assertThat(AuditEventCatalog.require("pushquality.dataset.revision.created").allowedMetadataKeys())
+                .containsExactlyInAnyOrder(
+                        "datasetId", "revisionNumber", "datasetRevision", "purpose", "itemCount"
+                );
+        assertThat(AuditEventCatalog.require("pushquality.dataset.ready.published").allowedMetadataKeys())
+                .containsExactlyInAnyOrder(
+                        "datasetId", "revision", "purpose", "manifestSha256", "itemCount"
                 );
         assertThat(AuditEventCatalog.definitions().stream()
                 .filter(definition -> definition.eventType().startsWith("pushquality.")))

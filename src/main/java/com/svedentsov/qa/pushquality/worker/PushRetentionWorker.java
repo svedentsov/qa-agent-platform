@@ -60,23 +60,6 @@ public final class PushRetentionWorker {
         PushRetentionProcessor processor,
         PushRetentionWorkerProperties properties,
         Clock clock,
-        String leaseOwner
-    ) {
-        this(
-            retention,
-            processor,
-            properties,
-            clock,
-            leaseOwner,
-            PushWorkerLeaseMetricsPort.noop()
-        );
-    }
-
-    PushRetentionWorker(
-        PushRetentionPort retention,
-        PushRetentionProcessor processor,
-        PushRetentionWorkerProperties properties,
-        Clock clock,
         String leaseOwner,
         PushWorkerLeaseMetricsPort leaseMetrics
     ) {

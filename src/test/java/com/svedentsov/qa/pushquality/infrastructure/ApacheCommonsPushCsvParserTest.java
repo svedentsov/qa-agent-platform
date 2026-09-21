@@ -2,6 +2,7 @@ package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.svedentsov.qa.pushquality.domain.PushCsvContractException;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.CsvRow;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.CsvTokenRow;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PreflightStatus;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,7 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -40,6 +42,7 @@ class ApacheCommonsPushCsvParserTest {
         List<CsvRow> rows = new ArrayList<>();
         long count = parser.parse(
             new ByteArrayInputStream(csv),
+            ColumnMapping.canonical(),
             rows::add
         );
 
@@ -115,7 +118,11 @@ class ApacheCommonsPushCsvParserTest {
 
         var result = parser.preflight(utf8(csv));
         List<CsvRow> rows = new ArrayList<>();
-        parser.parse(utf8(csv), rows::add);
+        parser.parse(
+            utf8(csv),
+            result.inputSchema().columnMapping(),
+            rows::add
+        );
 
         assertThat(result.status()).isEqualTo(PreflightStatus.READY);
         assertThat(result.inputSchema().requiredHeaders())
@@ -133,6 +140,66 @@ class ApacheCommonsPushCsvParserTest {
             assertThat(row.insightTitle()).isNull();
             assertThat(row.insightDescription()).isNull();
         });
+    }
+
+    @Test
+    void preflightIsStructuralAndFullParsersValidateRequiredValues() {
+        String validRecord = String.join(",",
+            syntheticValue(), syntheticValue(), syntheticValue(),
+            syntheticValue(), syntheticValue()
+        );
+        String blankTitleRecord = String.join(",",
+            syntheticValue(), syntheticValue(), syntheticValue(),
+            "", syntheticValue()
+        );
+        String blankTitle = v2Header()
+            + validRecord + "\n"
+            + blankTitleRecord + "\n";
+
+        var preflight = parser.preflight(utf8(blankTitle));
+        var draftPreview = parser.draftPreview(utf8(blankTitle));
+
+        assertThat(preflight.status()).isEqualTo(PreflightStatus.READY);
+        assertThat(preflight.errors()).isEmpty();
+        assertThat(preflight.totalRows()).isEqualTo(2);
+        assertThat(draftPreview.status()).isEqualTo(PreflightStatus.READY);
+        assertThat(draftPreview.totalRows()).isEqualTo(2);
+        assertThatThrownBy(() -> parser.parse(
+            utf8(blankTitle),
+            ColumnMapping.canonical(),
+            ignored -> { }
+        )).isInstanceOfSatisfying(
+            PushCsvContractException.class,
+            error -> {
+                assertThat(error.code()).isEqualTo("CSV_REQUIRED_VALUE");
+                assertThat(error.getMessage()).isEqualTo(
+                    "Required field push_title is blank at record 2"
+                );
+            }
+        );
+
+        String blankTextRecord = String.join(",",
+            syntheticValue(), syntheticValue(), syntheticValue(),
+            syntheticValue(), ""
+        );
+        byte[] blankText = (v2Header()
+            + validRecord + "\n"
+            + blankTextRecord + "\n")
+            .getBytes(StandardCharsets.UTF_8);
+        StepVerifier.create(parser.rows(
+            Flux.just(DefaultDataBufferFactory.sharedInstance.wrap(blankText)),
+            ColumnMapping.canonical()
+        )).expectNextCount(1)
+            .expectErrorSatisfies(error -> {
+                assertThat(error)
+                    .isInstanceOf(PushCsvContractException.class);
+                var contractError = (PushCsvContractException) error;
+                assertThat(contractError.code()).isEqualTo("CSV_REQUIRED_VALUE");
+                assertThat(contractError.getMessage()).isEqualTo(
+                    "Required field push_text is blank at record 2"
+                );
+            })
+            .verify();
     }
 
     @Test
@@ -210,7 +277,7 @@ class ApacheCommonsPushCsvParserTest {
         assertThat(parser.preflight(utf8(distinctCandidates)).totalRows())
             .isEqualTo(2);
 
-        assertContractCode(
+        assertFullParseContractCode(
             "DUPLICATE_CANDIDATE_ROW",
             v2Header()
                 + "subject-1,Coffee,Buys coffee,Offer,Body\n"
@@ -238,16 +305,16 @@ class ApacheCommonsPushCsvParserTest {
 
     @Test
     void enforcesOpaqueIdAndInsightLimits() {
-        assertContractCode(
+        assertFullParseContractCode(
             "USER_ID_SURROUNDING_WHITESPACE",
             v2Header() + " subject-1,Segment,Context,Offer,Body\n"
         );
-        assertContractCode(
+        assertFullParseContractCode(
             "USER_ID_LENGTH_INVALID",
             v2Header() + "x".repeat(129)
                 + ",Segment,Context,Offer,Body\n"
         );
-        assertContractCode(
+        assertFullParseContractCode(
             "CSV_FIELD_LIMIT",
             v2Header() + "subject-1," + "и".repeat(161)
                 + ",Context,Offer,Body\n"
@@ -310,7 +377,8 @@ class ApacheCommonsPushCsvParserTest {
                 + "subject-2,Tea,Buys tea,Offer two,Body two\n"
         );
         StepVerifier.create(parser.rows(
-            Flux.just(DefaultDataBufferFactory.sharedInstance.wrap(csv))
+            Flux.just(DefaultDataBufferFactory.sharedInstance.wrap(csv)),
+            ColumnMapping.canonical()
         )).assertNext(row -> assertThat(row)
             .extracting(CsvRow::rowNumber, CsvRow::id, CsvRow::pushTitle)
             .containsExactly(1L, "subject-1", "Offer one"))
@@ -330,7 +398,7 @@ class ApacheCommonsPushCsvParserTest {
             .doOnRequest(requested::addAndGet)
             .doOnCancel(() -> cancelled.set(true));
 
-        StepVerifier.create(parser.rows(source), 0)
+        StepVerifier.create(parser.rows(source, ColumnMapping.canonical()), 0)
             .thenRequest(1)
             .assertNext(row -> assertThat(row.rowNumber()).isEqualTo(1))
             .thenCancel()
@@ -343,12 +411,51 @@ class ApacheCommonsPushCsvParserTest {
             .isLessThanOrEqualTo(ApacheCommonsPushCsvParser.REACTIVE_BUFFER_DEMAND);
     }
 
+    @Test
+    void tokenRowsPreserveStrictHeadersAndValuesWithoutLegacyCandidateMapping() {
+        byte[] csv = withBom(
+            "itemKey,title,body,oracle\n"
+                + "row-1,Heading,Body,{}\n"
+        );
+
+        StepVerifier.create(parser.tokenRows(
+            Flux.just(DefaultDataBufferFactory.sharedInstance.wrap(csv))
+        ))
+            .assertNext(row -> assertThat(row)
+                .extracting(
+                    CsvTokenRow::rowNumber,
+                    CsvTokenRow::headers,
+                    CsvTokenRow::values
+                )
+                .containsExactly(
+                    1L,
+                    List.of("itemKey", "title", "body", "oracle"),
+                    List.of("row-1", "Heading", "Body", "{}")
+                ))
+            .verifyComplete();
+    }
+
     private void assertContractCode(String expectedCode, String csv) {
         assertThatThrownBy(() -> parser.preflight(utf8(csv)))
             .isInstanceOfSatisfying(
                 PushCsvContractException.class,
                 error -> assertThat(error.code()).isEqualTo(expectedCode)
             );
+    }
+
+    private void assertFullParseContractCode(String expectedCode, String csv) {
+        assertThatThrownBy(() -> parser.parse(
+            utf8(csv),
+            ColumnMapping.canonical(),
+            ignored -> { }
+        )).isInstanceOfSatisfying(
+            PushCsvContractException.class,
+            error -> assertThat(error.code()).isEqualTo(expectedCode)
+        );
+    }
+
+    private static String syntheticValue() {
+        return UUID.randomUUID().toString();
     }
 
     private static String v2Header() {

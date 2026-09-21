@@ -25,6 +25,8 @@ class PushGlobalEvaluatorHistoryValidityContractTest {
             .contains("'$.examples[*] ? (@.kind == \"BOUNDARY\")'")
             .contains(
                 "push-evaluator-template-content-v4",
+                "push-evaluator-template-content-v5",
+                "<> 'push-evaluator-template-content-v5'",
                 "{rendererConfiguration,anchorTemplate}",
                 "{rendererConfiguration,missingContextDecisions,reviewFactCheck}",
                 "{rendererConfiguration,missingContextDecisions,deferred}",

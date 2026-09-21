@@ -3,6 +3,7 @@ package com.svedentsov.qa.evaluation.domain;
 import com.svedentsov.qa.monitoring.domain.FeedbackLogRepository;
 import com.svedentsov.qa.monitoring.domain.RagAuditLogRepository;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
+import com.svedentsov.qa.shared.exception.ProcessingException;
 import lombok.Builder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,7 @@ public class FeedbackAnalysisService {
 
     @Builder
     public record FeedbackContext(
+            UUID projectId,
             String originalQuery,
             String badAnswer,
             String userComment,
@@ -32,10 +34,18 @@ public class FeedbackAnalysisService {
     }
 
     @Transactional(readOnly = true)
-    public Mono<FeedbackContext> getContextForFeedback(UUID feedbackId) {
-        return feedbackLogRepository.findById(feedbackId)
-                .flatMap(feedbackLog -> ragAuditLogRepository.findByRequestId(feedbackLog.getRequestId())
+    public Mono<FeedbackContext> getContextForFeedback(UUID projectId, UUID feedbackId) {
+        if (feedbackId == null || projectId == null) {
+            return Mono.error(new ProcessingException("RAG_FEEDBACK_PROJECT_SCOPE_REQUIRED"));
+        }
+        return feedbackLogRepository.findByIdAndProjectId(feedbackId, projectId)
+                .switchIfEmpty(Mono.error(new ProcessingException("RAG_FEEDBACK_PROJECT_SCOPE_MISMATCH")))
+                .flatMap(feedbackLog -> ragAuditLogRepository.findByRequestIdAndProjectId(
+                                feedbackLog.getRequestId(), projectId)
+                        .switchIfEmpty(Mono.error(new ProcessingException(
+                                "RAG_AUDIT_PROJECT_SCOPE_MISSING_OR_MISMATCH")))
                         .map(auditLog -> FeedbackContext.builder()
+                                .projectId(projectId)
                                 .originalQuery(auditLog.getOriginalQuery())
                                 .badAnswer(auditLog.getLlmAnswer())
                                 .userComment(feedbackLog.getUserComment())

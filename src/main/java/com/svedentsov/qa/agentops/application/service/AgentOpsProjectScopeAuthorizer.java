@@ -1,9 +1,6 @@
 package com.svedentsov.qa.agentops.application.service;
 
-import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.projects.application.ProjectAccessPolicy;
-import com.svedentsov.qa.shared.security.SecurityContextAccessor;
-import com.svedentsov.qa.tms.domain.integration.repository.TestCaseProjectRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -25,16 +22,8 @@ public class AgentOpsProjectScopeAuthorizer {
 
     @Autowired
     public AgentOpsProjectScopeAuthorizer(ProjectAccessPolicy projectAccessPolicy) {
-        this.projectAccessPolicy = projectAccessPolicy;
-    }
-
-    public AgentOpsProjectScopeAuthorizer(
-            SecurityContextAccessor securityContextAccessor,
-            TestCaseProjectRepository projectRepository,
-            PermissionDecisionService permissionDecisions
-    ) {
-        this(new ProjectAccessPolicy(
-                securityContextAccessor, projectRepository, permissionDecisions));
+        this.projectAccessPolicy = java.util.Objects.requireNonNull(
+                projectAccessPolicy, "projectAccessPolicy");
     }
 
     public Mono<Void> requireProjectAccess(UUID projectId) {

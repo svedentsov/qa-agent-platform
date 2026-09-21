@@ -22,7 +22,9 @@ class LocalStartupConfigurationContractTest {
         assertThat(environment.getProperty("app.integrations.neo4j.uri"))
                 .isEqualTo("bolt://127.0.0.1:7687");
         assertThat(environment.getProperty("app.agent-workflow.artifact-store.path"))
-                .isEqualTo("./data/runtime-artifacts");
+                .isNull();
+        assertThat(environment.getProperty("app.agent-workflow.artifact-store.database-timeout-seconds"))
+                .isEqualTo("30");
     }
 
     @Test
@@ -31,7 +33,7 @@ class LocalStartupConfigurationContractTest {
                 .withProperty("APP_DB_RUNTIME_R2DBC_URL", "r2dbc:postgresql://postgres:5432/runtime")
                 .withProperty("APP_DB_RUNTIME_JDBC_URL", "jdbc:postgresql://postgres:5432/runtime")
                 .withProperty("APP_INTEGRATIONS_NEO4J_URI", "bolt://neo4j:7687")
-                .withProperty("APP_AGENT_WORKFLOW_ARTIFACT_STORE_PATH", "/app/runtime-artifacts");
+                .withProperty("APP_AGENT_WORKFLOW_ARTIFACT_STORE_DATABASE_TIMEOUT_SECONDS", "45");
         new YamlPropertySourceLoader().load("application", new ClassPathResource("application.yml"))
                 .forEach(environment.getPropertySources()::addLast);
 
@@ -42,6 +44,8 @@ class LocalStartupConfigurationContractTest {
         assertThat(environment.getProperty("app.integrations.neo4j.uri"))
                 .isEqualTo("bolt://neo4j:7687");
         assertThat(environment.getProperty("app.agent-workflow.artifact-store.path"))
-                .isEqualTo("/app/runtime-artifacts");
+                .isNull();
+        assertThat(environment.getProperty("app.agent-workflow.artifact-store.database-timeout-seconds"))
+                .isEqualTo("45");
     }
 }

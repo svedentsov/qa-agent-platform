@@ -832,6 +832,32 @@ class IamProvisioningPostgresTest {
         assertThat(legacyEvents).isEqualTo(2L);
     }
 
+    @Test
+    @Order(7)
+    void projectPermissionMigrationBackfillsExistingDefaultRoleWithoutDelete() {
+        Set<String> userProjectPermissions = databaseClient.sql("""
+                        SELECT p.code
+                          FROM iam_role_permissions rp
+                          JOIN iam_roles r ON r.id = rp.role_id
+                          JOIN iam_permissions p ON p.id = rp.permission_id
+                         WHERE r.code = 'USER'
+                           AND p.code LIKE 'PROJECT_%'
+                        """)
+                .map((row, metadata) -> row.get("code", String.class))
+                .all()
+                .collect(java.util.stream.Collectors.toSet())
+                .block();
+
+        assertThat(userProjectPermissions)
+                .containsExactlyInAnyOrder(
+                        "PROJECT_VIEW",
+                        "PROJECT_CREATE",
+                        "PROJECT_EDIT",
+                        "PROJECT_ARCHIVE"
+                )
+                .doesNotContain("PROJECT_DELETE");
+    }
+
     private static void installRejectingAuditTrigger() throws Exception {
         try (Connection connection = postgres.createConnection(""); Statement statement = connection.createStatement()) {
             statement.execute("""

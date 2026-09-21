@@ -37,6 +37,7 @@ public interface PushMetricQueryPort {
 
     Mono<RowsPage> findRows(
         SnapshotSelection selection,
+        String blockingEvaluatorCode,
         int page,
         int size
     );
@@ -51,16 +52,7 @@ public interface PushMetricQueryPort {
         UUID projectId,
         String profileReference,
         Instant from,
-        Instant to
-    );
-
-    default Mono<List<SnapshotSource>> loadTrendSources(
-        UUID projectId,
-        String profileReference,
-        Instant from,
         Instant to,
         String auditApiVersion
-    ) {
-        return loadTrendSources(projectId, profileReference, from, to);
-    }
+    );
 }

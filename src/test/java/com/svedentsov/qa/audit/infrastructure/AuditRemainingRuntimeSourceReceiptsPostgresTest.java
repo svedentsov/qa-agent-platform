@@ -148,8 +148,8 @@ class AuditRemainingRuntimeSourceReceiptsPostgresTest {
 
         assertThat(snapshot).isNotNull();
         assertThat(snapshot.breadthComplete()).isTrue();
-        assertThat(snapshot.instrumentedEventTypes()).isEqualTo(58);
-        assertThat(snapshot.catalogEventTypes()).isEqualTo(58);
+        assertThat(snapshot.instrumentedEventTypes()).isEqualTo(75);
+        assertThat(snapshot.catalogEventTypes()).isEqualTo(75);
         assertThat(snapshot.expectedEvents()).isEqualTo(receipts.size());
         assertThat(snapshot.actualEvents()).isEqualTo(receipts.size());
         assertThat(snapshot.hasMeasuredViolation()).isFalse();

@@ -1,28 +1,24 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
-import com.svedentsov.qa.pushquality.application.port.audit.PushExportAuditPort;
 import com.svedentsov.qa.pushquality.application.PushExportPorts.ExportRepository;
 import com.svedentsov.qa.pushquality.application.PushExportPorts.ExportSourceUnavailableException;
 import com.svedentsov.qa.pushquality.application.PushExportPorts.ExportTokenCodec;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
-import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportJob;
-import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportSelection;
-import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportStatus;
-import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportType;
+import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
+import com.svedentsov.qa.pushquality.application.port.audit.PushExportAuditPort;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
+import com.svedentsov.qa.pushquality.domain.PushExportContracts.*;
+import com.svedentsov.qa.pushquality.domain.PushMetricContracts.SnapshotSelection;
 import com.svedentsov.qa.pushquality.domain.PushOperationContracts.ExportScope;
 import com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationIdentity;
-import com.svedentsov.qa.pushquality.domain.PushMetricContracts.SnapshotSelection;
 import com.svedentsov.qa.pushquality.domain.PushReportFingerprint;
 import com.svedentsov.qa.shared.exception.NotFoundException;
-import com.svedentsov.qa.shared.security.RequestIdentity;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferFactory;
 import org.springframework.stereotype.Service;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -33,13 +29,12 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationKind.CORRECTED_EXPORT_CREATE;
-import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.identity;
-
 import static com.svedentsov.qa.pushquality.domain.PushExportContracts.ANNOTATED_CSV_SCHEMA_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushExportContracts.EVALUATOR_RESULTS_CSV_SCHEMA_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushExportContracts.FORMULA_ESCAPE_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushExportContracts.MANIFEST_SCHEMA_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationKind.CORRECTED_EXPORT_CREATE;
+import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.identity;
 
 @Service
 public final class PushEvaluationExportService {
@@ -311,12 +306,7 @@ public final class PushEvaluationExportService {
                                                     idempotencyHash
                                                 );
                                             Mono<ExportJob> created =
-                                                operation.generation() == 0L
-                                                    ? repository.createOrReplay(
-                                                    draft,
-                                                    validated
-                                                )
-                                                    : repository.createOrReplay(
+                                                repository.createOrReplay(
                                                     draft,
                                                     validated,
                                                     operation.generation()
@@ -495,8 +485,7 @@ public final class PushEvaluationExportService {
                         snapshot,
                         output
                     );
-                    case EVALUATOR_RESULTS_CSV ->
-                        csvWriter.writeEvaluatorResults(snapshot, output);
+                    case EVALUATOR_RESULTS_CSV -> csvWriter.writeEvaluatorResults(snapshot, output);
                     case SUMMARY_TEXT -> summaryWriter.writeHumanSummary(
                         snapshot,
                         fingerprint,
@@ -606,8 +595,7 @@ public final class PushEvaluationExportService {
     private static String schemaVersion(ExportType type) {
         return switch (type) {
             case ANNOTATED_CSV -> ANNOTATED_CSV_SCHEMA_VERSION;
-            case EVALUATOR_RESULTS_CSV ->
-                EVALUATOR_RESULTS_CSV_SCHEMA_VERSION;
+            case EVALUATOR_RESULTS_CSV -> EVALUATOR_RESULTS_CSV_SCHEMA_VERSION;
             case SUMMARY_TEXT -> com.svedentsov.qa.pushquality.domain
                 .PushExportContracts
                 .SUMMARY_TEXT_SCHEMA_VERSION;
@@ -630,8 +618,7 @@ public final class PushEvaluationExportService {
     private static String filename(UUID runId, ExportType type) {
         return switch (type) {
             case ANNOTATED_CSV -> "push-quality-" + runId + "-annotated.csv";
-            case EVALUATOR_RESULTS_CSV ->
-                "push-quality-" + runId + "-evaluator-results.csv";
+            case EVALUATOR_RESULTS_CSV -> "push-quality-" + runId + "-evaluator-results.csv";
             case SUMMARY_TEXT -> "push-quality-" + runId + "-summary.txt";
             case CORRECTED_CSV -> "push-quality-" + runId + "-corrected.csv";
         };
@@ -753,9 +740,9 @@ public final class PushEvaluationExportService {
         return value.trim();
     }
 
-    private static String requester(RequestIdentity identity) {
+    private static String requester(PushActor identity) {
         String value = identity.userId() == null
-            ? identity.username()
+            ? identity.username().orElse(null)
             : identity.userId();
         if (value == null || value.isBlank()) {
             throw new PushQualityFailure(

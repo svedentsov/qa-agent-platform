@@ -1,19 +1,14 @@
 package com.svedentsov.qa.monitoring.domain;
 
-import com.svedentsov.qa.chat.domain.ChatMessageRepository;
-import com.svedentsov.qa.chat.domain.ChatSessionService;
-import com.svedentsov.qa.chat.domain.model.MessageRole;
 import com.svedentsov.qa.monitoring.api.dto.FeedbackRequest;
 import com.svedentsov.qa.monitoring.model.FeedbackLog;
-import com.svedentsov.qa.shared.exception.AccessDeniedException;
+import com.svedentsov.qa.shared.exception.ProcessingException;
 import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
-
-import java.util.UUID;
 
 @Slf4j
 @Service
@@ -23,12 +18,13 @@ public class FeedbackService {
     private final FeedbackLogRepository feedbackLogRepository;
     private final RagAuditLogRepository auditLogRepository;
     private final FeedbackHandlerService feedbackHandlerService;
-    private final ChatMessageRepository chatMessageRepository;
-    private final ChatSessionService chatSessionService;
 
     @Transactional
     public Mono<Void> processFeedback(FeedbackRequest request) {
-        return feedbackTargetExists(request.requestId())
+        if (request == null || request.projectId() == null) {
+            return Mono.error(new ProcessingException("RAG_FEEDBACK_PROJECT_SCOPE_REQUIRED"));
+        }
+        return feedbackTargetExists(request.requestId(), request.projectId())
                 .flatMap(exists -> {
                     if (!exists) {
                         return Mono.error(new ResourceNotFoundException(
@@ -37,10 +33,11 @@ public class FeedbackService {
                     }
 
                     FeedbackLog feedbackLog = FeedbackLog.builder()
-                            .requestId(request.requestId())
-                            .isHelpful(request.isHelpful())
-                            .userComment(request.comment())
-                            .build();
+                        .requestId(request.requestId())
+                        .projectId(request.projectId())
+                        .isHelpful(request.isHelpful())
+                        .userComment(request.comment())
+                        .build();
 
                     return feedbackLogRepository.save(feedbackLog)
                             .doOnNext(savedFeedback ->
@@ -53,24 +50,7 @@ public class FeedbackService {
                 .then();
     }
 
-    private Mono<Boolean> feedbackTargetExists(String requestId) {
-        return auditLogRepository.existsByRequestId(requestId)
-                .flatMap(exists -> exists ? Mono.just(true) : ownedAssistantMessageExists(requestId));
-    }
-
-    private Mono<Boolean> ownedAssistantMessageExists(String requestId) {
-        final UUID messageId;
-        try {
-            messageId = UUID.fromString(requestId);
-        } catch (IllegalArgumentException ignored) {
-            return Mono.just(false);
-        }
-        return chatMessageRepository.findById(messageId)
-                .filter(message -> message.getRole() == MessageRole.ASSISTANT)
-                .flatMap(message -> chatSessionService.findAndVerifyOwnership(message.getSessionId())
-                        .thenReturn(true))
-                .defaultIfEmpty(false)
-                .onErrorResume(AccessDeniedException.class, ignored -> Mono.just(false))
-                .onErrorResume(ResourceNotFoundException.class, ignored -> Mono.just(false));
+    private Mono<Boolean> feedbackTargetExists(String requestId, java.util.UUID projectId) {
+        return auditLogRepository.existsByRequestIdAndProjectId(requestId, projectId);
     }
 }

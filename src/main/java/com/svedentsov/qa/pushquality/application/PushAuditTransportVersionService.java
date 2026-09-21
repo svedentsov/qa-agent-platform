@@ -99,17 +99,8 @@ public final class PushAuditTransportVersionService {
     private Mono<ApiVersion> version(Run run) {
         return runs.findAuditApiVersion(run.projectId(), run.id())
             .map(PushAuditTransportVersionService::parseVersion)
-            .switchIfEmpty(inferLegacyVersion(run));
-    }
-
-    private Mono<ApiVersion> inferLegacyVersion(Run run) {
-        if (run.profileId() == null) {
-            return Mono.just(ApiVersion.V1);
-        }
-        return runs.findPublishedProfile(run.projectId(), run.profileId())
-            .map(ignored -> ApiVersion.V1)
-            .switchIfEmpty(Mono.error(new NotFoundException(
-                RUN_NOT_FOUND
+            .switchIfEmpty(Mono.error(new PushQualityFailure(CONFLICT,
+                "PUSH_AUDIT_API_VERSION_UNAVAILABLE"
             )));
     }
 

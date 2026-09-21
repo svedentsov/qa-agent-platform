@@ -1,6 +1,8 @@
 package com.svedentsov.qa.agentops.application.service;
 
+import com.svedentsov.qa.iam.domain.IamPermissionCatalog;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
+import com.svedentsov.qa.projects.application.ProjectAccessPolicy;
 import com.svedentsov.qa.shared.exception.NotFoundException;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
@@ -27,9 +29,8 @@ class AgentOpsProjectScopeAuthorizerTest {
             mock(PermissionDecisionService.class);
     private final AgentOpsProjectScopeAuthorizer authorizer =
             new AgentOpsProjectScopeAuthorizer(
-                    new SecurityContextAccessor(""),
-                    projectRepository,
-                    permissionDecisions
+                    new ProjectAccessPolicy(new SecurityContextAccessor(""),
+                            projectRepository, permissionDecisions)
             );
 
     @Test
@@ -43,7 +44,7 @@ class AgentOpsProjectScopeAuthorizerTest {
                                 "member",
                                 "member-id",
                                 List.of("ROLE_USER"),
-                                List.of(),
+                                List.of(IamPermissionCatalog.PROJECT_VIEW),
                                 List.of(projectId.toString()),
                                 List.of()
                         ),

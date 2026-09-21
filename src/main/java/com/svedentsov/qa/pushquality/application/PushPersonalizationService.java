@@ -4,39 +4,12 @@ import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.ActionMetadata;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.BanditPolicy;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.BanditPolicyPayload;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.BanditReadiness;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.BanditReadinessStatus;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.Experiment;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.ExperimentPayload;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.ExperimentSummary;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.IncrementalLiftReport;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.OfflinePolicyEvaluationReport;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.OfflinePolicyEvaluationRequest;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.OutcomeEvent;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.OutcomeType;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.PersonalizationAction;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.PersonalizationActionSummary;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.PersonalizationDecision;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.PublishBanditPolicyCommand;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.PublishExperimentCommand;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.PublishUserContextCommand;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.RecordOutcomeCommand;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.RecordSendEventCommand;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.RegisterActionCommand;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.SendEvent;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.SendEventType;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.ShuffleTestReport;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.UserContextPayload;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.UserContextSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.UserContextSummary;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
 import com.svedentsov.qa.pushquality.domain.PushOperationContracts.DecisionScope;
 import com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationIdentity;
 import com.svedentsov.qa.pushquality.domain.PushOperationContracts.PersonalizationDecisionScope;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.*;
 import com.svedentsov.qa.shared.exception.NotFoundException;
-import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -47,19 +20,11 @@ import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Collection;
-import java.util.HexFormat;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.stream.Collectors;
 
+import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationKind.*;
 import static com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.NO_SEND_ACTION_REF;
-import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationKind.PERSONALIZATION_DECISION;
-import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationKind.PERSONALIZATION_OUTCOME;
-import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationKind.PERSONALIZATION_SEND;
 import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.framedFingerprint;
 import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.identity;
 
@@ -330,9 +295,7 @@ public final class PushPersonalizationService {
                             clock.instant()
                         );
                     Mono<PersonalizationDecision> saved =
-                        operation.generation() == 0L
-                            ? persistence.saveDecision(decision)
-                            : persistence.saveDecision(
+                        persistence.saveDecision(
                             decision,
                             operation.generation(),
                             operation.requestFingerprint()
@@ -877,14 +840,14 @@ public final class PushPersonalizationService {
         return limit;
     }
 
-    private static String actor(RequestIdentity identity) {
+    private static String actor(PushActor identity) {
         if (identity.userId() != null
             && !identity.userId().isBlank()) {
             return identity.userId().trim();
         }
-        if (identity.username() != null
-            && !identity.username().isBlank()) {
-            return identity.username().trim();
+        if (identity.username().orElse(null) != null
+            && !identity.username().orElse(null).isBlank()) {
+            return identity.username().orElse(null).trim();
         }
         return "unknown";
     }

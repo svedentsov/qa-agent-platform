@@ -21,13 +21,13 @@ public class AdaptiveRagOrchestrator {
     private final QueryProfilerAgent profilerAgent;
     private final RagApplicationService ragApplicationService;
 
-    public Mono<RagQueryResponse> processAdaptive(RagQueryRequest request, UUID taskId) {
+    public Mono<RagQueryResponse> processAdaptive(RagQueryRequest request, UUID projectId, UUID taskId) {
         return profilerAgent.execute(new AgentContext(Map.of("query", request.query())))
                 .flatMap(profilerResult -> {
                     QueryProfile profile = (QueryProfile) profilerResult.details().get("queryProfile");
                     RagQueryRequest adjustedRequest = adjustRequestBasedOnProfile(request, profile);
                     return ragApplicationService.processRagRequestAsync(
-                        adjustedRequest.toAssistantTurnRequest(), taskId);
+                        adjustedRequest.toAssistantTurnRequest(projectId), taskId);
                 });
     }
 

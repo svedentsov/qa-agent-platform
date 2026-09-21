@@ -117,6 +117,20 @@ class IamMigrationContractTest {
                 .contains("GRANT UPDATE (")
                 .doesNotContain("GRANT UPDATE, DELETE");
 
+        String projectPermissions = Files.readString(migrations.resolve(
+                "V884__Seed_project_permissions_and_backfill_existing_roles.sql"
+        ));
+        String projectRoleBackfill = projectPermissions.substring(
+                projectPermissions.indexOf("INSERT INTO iam_role_permissions")
+        );
+        assertThat(projectPermissions)
+                .contains("'PROJECT_VIEW'", "'PROJECT_CREATE'", "'PROJECT_EDIT'",
+                        "'PROJECT_ARCHIVE'", "'PROJECT_DELETE'")
+                .contains("platform_use.code = 'PLATFORM_USE'");
+        assertThat(projectRoleBackfill)
+                .contains("JOIN iam_role_permissions platform_use_grant")
+                .doesNotContain("role.code = 'USER'", "'PROJECT_DELETE'");
+
         String legacyReport = Files.readString(Path.of(
                 "scripts/postgres/maintenance/report-legacy-identities.sql"
         ));
