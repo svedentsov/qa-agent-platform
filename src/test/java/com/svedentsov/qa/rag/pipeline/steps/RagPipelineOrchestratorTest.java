@@ -79,12 +79,13 @@ class RagPipelineOrchestratorTest {
         when(responseProcessor.stabilizeFinalAnswerFromDocuments(eq("answer"), anyList(), eq("query")))
                 .thenReturn("answer");
         when(auditLoggingService.logInteraction(
-                any(), any(), any(), any(), anyList(), any(), any(), anyList()
+                any(), any(), any(), any(), any(), anyList(), any(), any(), anyList()
         )).thenReturn(Mono.error(auditFailure));
         when(agentOpsRuntimeRecorder.recordCompletedRun(any())).thenReturn(Mono.empty());
         RagPipelineOrchestrator orchestrator = orchestrator();
 
         StepVerifier.create(orchestrator.queryAsync(
+                        UUID.randomUUID(),
                         "query",
                         List.of(),
                         5,
@@ -114,11 +115,12 @@ class RagPipelineOrchestratorTest {
         when(responseProcessor.stabilizeFinalAnswerFromSources(eq("answer"), anyList(), eq("query")))
                 .thenReturn("answer");
         when(auditLoggingService.logInteraction(
-                any(), any(), any(), any(), anyList(), any(), any(), anyList()
+                any(), any(), any(), any(), any(), anyList(), any(), any(), anyList()
         )).thenReturn(Mono.error(auditFailure));
         when(agentOpsRuntimeRecorder.recordCompletedRun(any())).thenReturn(Mono.empty());
 
         StepVerifier.create(orchestrator().queryStream(
+                        UUID.randomUUID(),
                         "query",
                         List.of(),
                         5,
@@ -148,13 +150,13 @@ class RagPipelineOrchestratorTest {
         when(responseProcessor.stabilizeFinalAnswerFromSources(eq("answer"), anyList(), eq("query")))
                 .thenReturn("answer");
         when(auditLoggingService.logInteraction(
-                any(), any(), any(), any(), anyList(), any(), any(), anyList()
+                any(), any(), any(), any(), any(), anyList(), any(), any(), anyList()
         )).thenReturn(Mono.empty());
         when(agentOpsRuntimeRecorder.recordCompletedRun(any()))
                 .thenReturn(Mono.error(new IllegalStateException("analytics storage unavailable")));
 
         StepVerifier.create(orchestrator().queryStream(
-                        "query", List.of(), 5, 0.7, sessionId, taskId,
+                        UUID.randomUUID(), "query", List.of(), 5, 0.7, sessionId, taskId,
                         List.of(), List.of(), "test-model"))
                 .expectNext(content)
                 .verifyComplete();

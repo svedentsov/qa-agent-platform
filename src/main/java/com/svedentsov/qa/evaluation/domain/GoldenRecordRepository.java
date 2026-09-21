@@ -1,53 +1,72 @@
 package com.svedentsov.qa.evaluation.domain;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 import com.svedentsov.qa.evaluation.model.GoldenRecord;
+import io.r2dbc.spi.Row;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.ResourceLoader;
-import org.springframework.core.io.WritableResource;
+import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Arrays;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 
-@Slf4j
 @Repository
 @RequiredArgsConstructor
 public class GoldenRecordRepository {
 
-    private static final String GOLDEN_DATASET_PATH = "classpath:evaluation/golden-dataset.json";
-    private final ResourceLoader resourceLoader;
-    private final ObjectMapper objectMapper = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+    private static final String SELECT_BY_PROJECT = """
+            SELECT project_id, query_id, query_text, expected_document_ids
+              FROM rag_evaluation_golden_records
+             WHERE project_id = :projectId
+             ORDER BY query_id
+            """;
 
-    public synchronized void save(GoldenRecord newRecord) throws IOException {
-        Resource resource = resourceLoader.getResource(GOLDEN_DATASET_PATH);
-        List<GoldenRecord> records;
+    private final DatabaseClient databaseClient;
 
-        try (InputStream inputStream = resource.getInputStream()) {
-            records = objectMapper.readValue(inputStream, new TypeReference<>() {
-            });
-        } catch (IOException e) {
-            log.warn("Не удалось прочитать существующий golden-dataset.json, будет создан новый.", e);
-            records = new ArrayList<>();
-        }
+    public Flux<GoldenRecord> findAll(UUID projectId) {
+        Objects.requireNonNull(projectId, "projectId must not be null");
+        return databaseClient.sql(SELECT_BY_PROJECT)
+                .bind("projectId", projectId)
+                .map((row, metadata) -> map(row))
+                .all();
+    }
 
-        records.add(newRecord);
+    public Mono<Void> save(GoldenRecord newRecord) {
+        Objects.requireNonNull(newRecord, "newRecord must not be null");
+        Objects.requireNonNull(newRecord.projectId(), "newRecord.projectId must not be null");
+        Objects.requireNonNull(newRecord.queryId(), "newRecord.queryId must not be null");
+        Objects.requireNonNull(newRecord.queryText(), "newRecord.queryText must not be null");
+        Set<String> expectedDocumentIds = Objects.requireNonNull(
+                newRecord.expectedDocumentIds(), "newRecord.expectedDocumentIds must not be null");
 
-        if (resource instanceof WritableResource writableResource) {
-            try (OutputStream outputStream = writableResource.getOutputStream()) {
-                objectMapper.writeValue(outputStream, records);
-                log.info("Новая запись GoldenRecord с ID '{}' успешно добавлена в датасет.", newRecord.queryId());
-            }
-        } else {
-            log.error("Не удается записать в ресурс: {}. Убедитесь, что приложение запущено не из JAR-архива.", resource.getURI());
-            throw new IOException("Ресурс не является записываемым.");
-        }
+        return databaseClient.sql("""
+                INSERT INTO rag_evaluation_golden_records(
+                    project_id, query_id, query_text, expected_document_ids
+                ) VALUES (
+                    :projectId, :queryId, :queryText, CAST(:expectedDocumentIds AS text[])
+                )
+                """)
+                .bind("projectId", newRecord.projectId())
+                .bind("queryId", newRecord.queryId())
+                .bind("queryText", newRecord.queryText())
+                .bind("expectedDocumentIds", expectedDocumentIds.toArray(String[]::new))
+                .fetch()
+                .rowsUpdated()
+                .then();
+    }
+
+    private GoldenRecord map(Row row) {
+        String[] expectedDocumentIds = Objects.requireNonNull(
+                row.get("expected_document_ids", String[].class),
+                "Database returned NULL expected_document_ids");
+        return new GoldenRecord(
+                Objects.requireNonNull(row.get("project_id", UUID.class), "Database returned NULL project_id"),
+                Objects.requireNonNull(row.get("query_id", String.class), "Database returned NULL query_id"),
+                Objects.requireNonNull(row.get("query_text", String.class), "Database returned NULL query_text"),
+                Set.copyOf(Arrays.asList(expectedDocumentIds))
+        );
     }
 }

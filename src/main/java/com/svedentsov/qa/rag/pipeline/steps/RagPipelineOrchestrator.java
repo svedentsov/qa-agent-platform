@@ -27,6 +27,7 @@ import reactor.core.publisher.Mono;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -95,9 +96,10 @@ public class RagPipelineOrchestrator {
                 .toList();
     }
 
-    public Mono<RagAnswer> queryAsync(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId, List<UUID> fileIds, List<UUID> knowledgeIds, String modelName) {
-        return Mono.deferContextual(ctx -> {
-            String requestId = ctx.getOrDefault("requestId", UUID.randomUUID().toString());
+    public Mono<RagAnswer> queryAsync(UUID projectId, String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId, List<UUID> fileIds, List<UUID> knowledgeIds, String modelName) {
+        return Mono.defer(() -> {
+            Objects.requireNonNull(projectId, "projectId");
+            String requestId = UUID.randomUUID().toString();
             RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId, fileIds, knowledgeIds, modelName);
 
             // Передаем taskId для трекинга шагов
@@ -110,6 +112,7 @@ public class RagPipelineOrchestrator {
                                             requestId,
                                             taskId,
                                             sessionId,
+                                            projectId,
                                             finalContext.originalQuery(),
                                             finalContext.finalAnswer(),
                                             finalContext.allDocuments(),
@@ -155,9 +158,10 @@ public class RagPipelineOrchestrator {
                 .flatMap(mono -> mono);
     }
 
-    public Flux<StreamingResponsePart> queryStream(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId, List<UUID> fileIds, List<UUID> knowledgeIds, String modelName) {
-        return Flux.deferContextual(ctx -> {
-            String requestId = ctx.getOrDefault("requestId", UUID.randomUUID().toString());
+    public Flux<StreamingResponsePart> queryStream(UUID projectId, String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId, List<UUID> fileIds, List<UUID> knowledgeIds, String modelName) {
+        return Flux.defer(() -> {
+            Objects.requireNonNull(projectId, "projectId");
+            String requestId = UUID.randomUUID().toString();
             RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId, fileIds, knowledgeIds, modelName);
             AtomicReference<ResponseAccumulator> accumulatorRef = new AtomicReference<>(new ResponseAccumulator());
             if (!verboseTrace) {
@@ -178,7 +182,8 @@ public class RagPipelineOrchestrator {
                                     taskEventPort.emit(taskId, new AssistantStreamEvent.ThinkingThought(
                                             "Генерация ответа", AssistantStreamEvent.ThoughtStatus.COMPLETED));
                                     return finalizeStream(
-                                            accumulatorRef.get(), context, query, requestId, taskId, sessionId
+                                        accumulatorRef.get(), context, query, requestId, taskId, sessionId
+                                        , projectId
                                     ).then(Mono.<StreamingResponsePart>empty());
                                 }));
                     });
@@ -186,7 +191,8 @@ public class RagPipelineOrchestrator {
     }
 
     private Mono<Void> finalizeStream(ResponseAccumulator accumulator, RagFlowContext context,
-                                      String query, String requestId, UUID taskId, UUID sessionId) {
+                                      String query, String requestId, UUID taskId, UUID sessionId,
+                                      UUID projectId) {
         String rawAnswer = accumulator.getFullText();
         String cleanAnswer = responseProcessor.extractFinalAnswer(rawAnswer);
         cleanAnswer = responseProcessor.stabilizeFinalAnswerFromSources(cleanAnswer, accumulator.getCitations(), query);
@@ -204,7 +210,7 @@ public class RagPipelineOrchestrator {
                 accumulator.getModelName()
         );
         return triggerPostProcessing(
-                requestId, taskId, sessionId, query, finalAnswer, context.allDocuments(), finalPrompt);
+                requestId, taskId, sessionId, projectId, query, finalAnswer, context.allDocuments(), finalPrompt);
     }
 
     private RagAnswer stabilizeAnswer(RagFlowContext context) {
@@ -227,12 +233,13 @@ public class RagPipelineOrchestrator {
         );
     }
 
-    private Mono<Void> triggerPostProcessing(String requestId, UUID taskId, UUID sessionId, String query,
+    private Mono<Void> triggerPostProcessing(String requestId, UUID taskId, UUID sessionId, UUID projectId, String query,
                                              RagAnswer answer, List<org.springframework.ai.document.Document> documents,
                                              String promptContent) {
         return Mono.defer(() -> {
             postProcessingOrchestrator.process(new RagProcessingContext(
                     requestId,
+                    projectId,
                     query,
                     documents,
                     new org.springframework.ai.chat.prompt.Prompt(promptContent),
@@ -241,6 +248,7 @@ public class RagPipelineOrchestrator {
             ));
 
             Mono<Void> auditWrite = auditLoggingService.logInteraction(
+                            projectId,
                             requestId,
                             taskId,
                             sessionId,

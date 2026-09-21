@@ -76,8 +76,8 @@ public record RagQueryRequest(
                 promptUsages, modelName, null);
     }
 
-    public AssistantTurnRequest toAssistantTurnRequest() {
-        AssistantRagOptions ragOptions = new AssistantRagOptions(this.topK, this.similarityThreshold);
+    public AssistantTurnRequest toAssistantTurnRequest(UUID projectId) {
+        AssistantRagOptions ragOptions = new AssistantRagOptions(projectId, this.topK, this.similarityThreshold);
         return new AssistantTurnRequest(
                 this.query, this.sessionId, this.parentMessageId, null, null, ragOptions,
                 null,

@@ -4,6 +4,7 @@ import com.svedentsov.qa.assistant.contract.AssistantStreamEvent;
 import com.svedentsov.qa.assistant.contract.AssistantTurnPort;
 import com.svedentsov.qa.iam.domain.IamPermissionCatalog;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
+import com.svedentsov.qa.projects.application.ProjectAccessPolicy;
 import com.svedentsov.qa.rag.api.dto.RagQueryRequest;
 import com.svedentsov.qa.rag.cache.SemanticCacheService;
 import com.svedentsov.qa.shared.task.TaskSubmissionResponse;
@@ -19,6 +20,8 @@ import reactor.adapter.JdkFlowAdapter;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.util.UUID;
+
 @RestController
 @RequestMapping("/api/v1/rag")
 @RequiredArgsConstructor
@@ -28,21 +31,30 @@ public class RagController {
     private final AssistantTurnPort assistantTurnPort;
     private final SemanticCacheService semanticCacheService;
     private final PermissionDecisionService permissionDecisionService;
+    private final ProjectAccessPolicy projectAccessPolicy;
 
     @PostMapping("/query")
     @Operation(summary = "Задать вопрос к базе знаний (асинхронный запуск)")
-    public Mono<ResponseEntity<TaskSubmissionResponse>> query(@Valid @RequestBody RagQueryRequest request) {
-        return Mono.from(JdkFlowAdapter.flowPublisherToFlux(
-                        assistantTurnPort.submit(request.toAssistantTurnRequest())))
+    public Mono<ResponseEntity<TaskSubmissionResponse>> query(
+            @RequestParam UUID projectId,
+            @Valid @RequestBody RagQueryRequest request
+    ) {
+        return projectAccessPolicy.requireProjectAccess(projectId, "RAG_QUERY")
+                .then(Mono.defer(() -> Mono.from(JdkFlowAdapter.flowPublisherToFlux(
+                        assistantTurnPort.submit(request.toAssistantTurnRequest(projectId)))))
                 .map(submission -> new TaskSubmissionResponse(submission.taskId()))
-                .map(response -> new ResponseEntity<>(response, HttpStatus.ACCEPTED));
+                .map(response -> new ResponseEntity<>(response, HttpStatus.ACCEPTED)));
     }
 
     @PostMapping(value = "/query/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "Задать вопрос к базе знаний (потоковый ответ)")
-    public Flux<AssistantStreamEvent> queryStream(@Valid @RequestBody RagQueryRequest request) {
-        return JdkFlowAdapter.flowPublisherToFlux(
-                assistantTurnPort.stream(request.toAssistantTurnRequest()));
+    public Flux<AssistantStreamEvent> queryStream(
+            @RequestParam UUID projectId,
+            @Valid @RequestBody RagQueryRequest request
+    ) {
+        return projectAccessPolicy.requireProjectAccess(projectId, "RAG_QUERY")
+                .thenMany(Flux.defer(() -> JdkFlowAdapter.flowPublisherToFlux(
+                        assistantTurnPort.stream(request.toAssistantTurnRequest(projectId)))));
     }
 
     @DeleteMapping("/cache")

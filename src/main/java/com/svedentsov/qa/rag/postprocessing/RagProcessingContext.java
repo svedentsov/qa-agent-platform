@@ -9,6 +9,7 @@ import java.util.UUID;
 
 public record RagProcessingContext(
         String requestId,
+        UUID projectId,
         String originalQuery,
         List<Document> documents,
         Prompt prompt,
