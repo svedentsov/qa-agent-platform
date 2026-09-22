@@ -112,6 +112,28 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
         return rowsInternal(input, mapping);
     }
 
+    @Override
+    public Flux<CsvTokenRow> tokenRows(Publisher<DataBuffer> input) {
+        if (input == null) {
+            return Flux.error(new IllegalArgumentException(
+                "CSV input is required"
+            ));
+        }
+        return Flux.using(
+                () -> new ReactiveCursor(
+                    DataBufferUtils.subscriberInputStream(
+                        input,
+                        REACTIVE_BUFFER_DEMAND
+                    ),
+                    null,
+                    true
+                ),
+                cursor -> Flux.<CsvTokenRow>generate(cursor::nextToken),
+                ReactiveCursor::close
+            )
+            .subscribeOn(Schedulers.boundedElastic());
+    }
+
     private Flux<CsvRow> rowsInternal(
         Publisher<DataBuffer> input,
         ColumnMapping mapping
@@ -132,7 +154,8 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
                         input,
                         REACTIVE_BUFFER_DEMAND
                     ),
-                    mapping
+                    mapping,
+                    false
                 ),
                 cursor -> Flux.<CsvRow>generate(cursor::next),
                 ReactiveCursor::close
@@ -160,8 +183,7 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
             if (requireCompleteMapping) {
                 validateMapping(headers, mapping);
             }
-            boolean validateCandidates = requireCompleteMapping
-                || mapping.complete();
+            boolean validateCandidates = requireCompleteMapping;
             ResolvedHeaders resolvedHeaders = validateCandidates
                 ? resolveHeaders(mapping)
                 : null;
@@ -500,6 +522,8 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
         private final CSVParser parser;
         private final Iterator<CSVRecord> records;
         private final ResolvedHeaders resolvedHeaders;
+        private final List<String> headers;
+        private final boolean tokenOnly;
         private final Map<String, Long> duplicateRows = new HashMap<>();
         private final int expectedWidth;
         private int rowCount;
@@ -507,7 +531,8 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
 
         private ReactiveCursor(
             InputStream input,
-            ColumnMapping mapping
+            ColumnMapping mapping,
+            boolean tokenOnly
         ) throws IOException {
             Reader openedReader = null;
             CSVParser openedParser = null;
@@ -518,14 +543,20 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
                     openedParser.getHeaderNames()
                 );
                 validateHeaders(headers);
-                ColumnMapping effectiveMapping = mapping == null
-                    ? propose(headers)
-                    : mapping;
-                validateMapping(headers, effectiveMapping);
                 this.reader = openedReader;
                 this.parser = openedParser;
                 this.records = openedParser.iterator();
-                this.resolvedHeaders = resolveHeaders(effectiveMapping);
+                this.headers = headers;
+                this.tokenOnly = tokenOnly;
+                if (tokenOnly) {
+                    this.resolvedHeaders = null;
+                } else {
+                    ColumnMapping effectiveMapping = mapping == null
+                        ? propose(headers)
+                        : mapping;
+                    validateMapping(headers, effectiveMapping);
+                    this.resolvedHeaders = resolveHeaders(effectiveMapping);
+                }
                 this.expectedWidth = headers.size();
             } catch (PushCsvContractException error) {
                 closeSetup(openedParser, openedReader, input);
@@ -592,6 +623,57 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
                     resolvedHeaders,
                     duplicateRows
                 ));
+            } catch (PushCsvContractException error) {
+                terminal = true;
+                sink.error(error);
+            } catch (UncheckedIOException error) {
+                terminal = true;
+                sink.error(contract(
+                    "CSV_MALFORMED",
+                    "CSV structure is invalid",
+                    error
+                ));
+            } catch (RuntimeException error) {
+                terminal = true;
+                sink.error(contract(
+                    "CSV_MALFORMED",
+                    "CSV structure is invalid",
+                    error
+                ));
+            }
+        }
+
+        private void nextToken(SynchronousSink<CsvTokenRow> sink) {
+            if (terminal) {
+                sink.complete();
+                return;
+            }
+            try {
+                if (!records.hasNext()) {
+                    if (rowCount == 0) {
+                        sink.error(contract(
+                            "CSV_EMPTY",
+                            "CSV must contain at least one data record"
+                        ));
+                    } else {
+                        sink.complete();
+                    }
+                    return;
+                }
+                CSVRecord record = records.next();
+                rowCount++;
+                if (rowCount > MAX_ROWS) {
+                    throw contract(
+                        "CSV_ROW_LIMIT",
+                        "CSV contains more than " + MAX_ROWS + " records"
+                    );
+                }
+                validateRecord(record, expectedWidth);
+                List<String> values = new ArrayList<>(expectedWidth);
+                for (int index = 0; index < expectedWidth; index++) {
+                    values.add(record.get(index));
+                }
+                sink.next(new CsvTokenRow(rowCount, headers, values));
             } catch (PushCsvContractException error) {
                 terminal = true;
                 sink.error(error);

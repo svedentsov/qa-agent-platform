@@ -30,13 +30,14 @@ export const compareTableSortValues = (
   valueA: TableSortableValue,
   valueB: TableSortableValue,
   desc = false,
+  missingLast = false,
 ): number => {
   const valueAMissing = isMissingTableSortValue(valueA);
   const valueBMissing = isMissingTableSortValue(valueB);
 
   if (valueAMissing && valueBMissing) return 0;
-  if (valueAMissing) return desc ? 1 : -1;
-  if (valueBMissing) return desc ? -1 : 1;
+  if (valueAMissing) return missingLast || desc ? 1 : -1;
+  if (valueBMissing) return missingLast || desc ? -1 : 1;
 
   let comparison: number;
   if (typeof valueA === 'number' && typeof valueB === 'number') {
@@ -58,6 +59,7 @@ type OrderTableDataOptions<T> = {
   data: readonly T[];
   sortStates: readonly SortState[];
   getSortValue: (item: T, field: string) => TableSortableValue;
+  sortMissingLastFields?: ReadonlySet<string>;
   grouping?: DataTableGroupingOptions<T>;
 };
 
@@ -71,6 +73,7 @@ export const orderTableData = <T>({
   data,
   sortStates,
   getSortValue,
+  sortMissingLastFields,
   grouping,
 }: OrderTableDataOptions<T>): T[] => {
   const compareItems = (itemA: T, itemB: T): number => {
@@ -79,6 +82,7 @@ export const orderTableData = <T>({
         getSortValue(itemA, state.field),
         getSortValue(itemB, state.field),
         state.desc,
+        sortMissingLastFields?.has(state.field),
       );
       if (comparison !== 0) return comparison;
     }
@@ -120,6 +124,7 @@ export const orderTableData = <T>({
             groupAValue,
             groupBValue,
             state.desc,
+            sortMissingLastFields?.has(state.field),
           );
           if (comparison !== 0) return comparison;
           continue;
@@ -128,6 +133,7 @@ export const orderTableData = <T>({
           getSortValue(groupA.items[0], state.field),
           getSortValue(groupB.items[0], state.field),
           state.desc,
+          sortMissingLastFields?.has(state.field),
         );
         if (comparison !== 0) return comparison;
       }

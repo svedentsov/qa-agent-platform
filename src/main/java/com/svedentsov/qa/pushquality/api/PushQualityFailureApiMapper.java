@@ -41,12 +41,13 @@ public final class PushQualityFailureApiMapper implements WebFilter {
             case PRECONDITION_REQUIRED -> HttpStatus.PRECONDITION_REQUIRED;
             case PRECONDITION_FAILED -> HttpStatus.PRECONDITION_FAILED;
             case TOO_MANY_REQUESTS -> HttpStatus.TOO_MANY_REQUESTS;
+            case PAYLOAD_TOO_LARGE -> HttpStatus.PAYLOAD_TOO_LARGE;
             case UNPROCESSABLE_ENTITY -> HttpStatus.UNPROCESSABLE_ENTITY;
             case SERVICE_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
         };
         return new ResponseStatusException(
             status,
-            failure.code(),
+            failure.stablePublicErrorCode(),
             failure
         );
     }

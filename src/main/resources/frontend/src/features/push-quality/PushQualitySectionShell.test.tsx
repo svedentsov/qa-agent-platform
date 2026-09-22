@@ -305,6 +305,28 @@ describe('PushQualitySectionShell breadcrumbs', () => {
 });
 
 describe('PushQualitySectionShell route geometry', () => {
+  it('keeps the same section tabs after navigating from overview to audits', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/ai-agent-testing/push-quality?projectId=project-1',
+    );
+    renderShell('standard', 'overview');
+
+    const navigation = screen.getByRole('navigation', {
+      name: 'Разделы аудита push-контента',
+    });
+    const labels = within(navigation).getAllByRole('tab')
+      .map(tab => tab.textContent);
+
+    fireEvent.click(within(navigation).getByRole('tab', { name: 'Аудиты' }));
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/ai-agent-testing/push-quality/audits');
+    });
+    expect(within(navigation).getAllByRole('tab').map(tab => tab.textContent))
+      .toEqual(labels);
+  });
+
   it('places dictionaries immediately after evaluators in section navigation', () => {
     renderShell('standard', 'overview');
 
@@ -322,6 +344,24 @@ describe('PushQualitySectionShell route geometry', () => {
         'Источники истины',
         'Персонализация',
       ]);
+  });
+
+  it('keeps datasets in its canonical slot and marks the active route', () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/ai-agent-testing/push-quality/datasets?projectId=project-1',
+    );
+    renderShell('standard', 'datasets');
+
+    const navigation = screen.getByRole('navigation', {
+      name: 'Разделы аудита push-контента',
+    });
+    const datasets = within(navigation).getByRole('tab', { name: 'Датасеты' });
+
+    expect(datasets.getAttribute('href'))
+      .toBe('/ai-agent-testing/push-quality/datasets?projectId=project-1');
+    expect(datasets.getAttribute('aria-current')).toBe('location');
   });
 
   it('routes vertical wheel movement past the navigation row without shifting its tabs', () => {

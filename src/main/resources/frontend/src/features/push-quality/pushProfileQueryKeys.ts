@@ -20,6 +20,9 @@ export const pushProfileKeys = {
   versions: (projectId: string, familyId: string) => (
     ['push-profile-v1', projectId, 'family', familyId, 'versions'] as const
   ),
+  audits: (projectId: string, familyId: string, page: number, size: number) => (
+    ['push-profile-v1', projectId, 'family', familyId, 'audits', page, size] as const
+  ),
   version: (projectId: string, familyId: string, version: number) => (
     ['push-profile-v1', projectId, 'family', familyId, 'version', version] as const
   ),

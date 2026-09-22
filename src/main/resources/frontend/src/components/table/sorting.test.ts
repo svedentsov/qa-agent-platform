@@ -36,6 +36,29 @@ describe('shared table sorting', () => {
     ))).toEqual([30, 10, 'N/A', null, '—']);
   });
 
+  it('keeps unavailable scores after numbers in both directions before pagination', () => {
+    const rows = [
+      { score: null, id: 'missing-a' },
+      ...Array.from({ length: 11 }, (_, index) => ({
+        score: index + 1,
+        id: `score-${index + 1}`,
+      })),
+      { score: null, id: 'missing-b' },
+    ];
+    for (const desc of [false, true]) {
+      const sorted = orderTableData({
+        data: rows,
+        sortStates: [{ field: 'score', desc }],
+        getSortValue: row => row.score,
+        sortMissingLastFields: new Set(['score']),
+      });
+      expect(sorted.slice(0, 10).every(row => row.score !== null)).toBe(true);
+      expect(sorted.slice(-2).map(row => row.id))
+        .toEqual(['missing-a', 'missing-b']);
+      expect(sorted[0].score).toBe(desc ? 11 : 1);
+    }
+  });
+
   it('does not interpret ordinary titles ending in numbers as dates', () => {
     expect(compareTableSortValues(
       'Запись 049',

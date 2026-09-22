@@ -1,37 +1,15 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.AbstainReason;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ClaimType;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ItemResultStatus;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.LanguageDimension;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.LanguageRuleCode;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.RationaleCode;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.SemanticContentField;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ToneCategory;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorOutcome;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRationaleCode;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorReasonCode;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.OutputConfiguration;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.VerificationDecision;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.VerificationReason;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.*;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
-import com.svedentsov.qa.shared.llm.JsonSchemaResponseFormat;
 import org.springframework.stereotype.Component;
 
 import java.security.MessageDigest;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.EnumMap;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 
 @Component
 public final class PushSemanticOutputSchemaRegistry {
@@ -166,18 +144,18 @@ public final class PushSemanticOutputSchemaRegistry {
         )
             + (numeric ? "_score_v2" : "_v2");
         return new ScopedOutputSchema(
-            new JsonSchemaResponseFormat(name, immutable, true),
+            new PushSemanticResponseFormat(name, immutable, true),
             digest(immutable)
         );
     }
 
     public record ScopedOutputSchema(
-        JsonSchemaResponseFormat responseFormat,
+        PushSemanticResponseFormat responseFormat,
         String schemaDigest
     ) {
 
         public ScopedOutputSchema {
-            JsonSchemaResponseFormat required = Objects.requireNonNull(
+            PushSemanticResponseFormat required = Objects.requireNonNull(
                 responseFormat,
                 "responseFormat"
             );
@@ -200,7 +178,7 @@ public final class PushSemanticOutputSchemaRegistry {
         String schemaName,
         String schemaDigest,
         Map<String, Object> schema,
-        JsonSchemaResponseFormat responseFormat
+        PushSemanticResponseFormat responseFormat
     ) {
 
         public OutputSchemaDefinition {
@@ -224,7 +202,7 @@ public final class PushSemanticOutputSchemaRegistry {
                     "schemaDigest does not match the immutable schema"
                 );
             }
-            JsonSchemaResponseFormat suppliedFormat =
+            PushSemanticResponseFormat suppliedFormat =
                 Objects.requireNonNull(
                     responseFormat,
                     "responseFormat"
@@ -236,7 +214,7 @@ public final class PushSemanticOutputSchemaRegistry {
                     "structured response format must use the exact strict schema"
                 );
             }
-            responseFormat = new JsonSchemaResponseFormat(
+            responseFormat = new PushSemanticResponseFormat(
                 schemaName,
                 schema,
                 true
@@ -257,7 +235,7 @@ public final class PushSemanticOutputSchemaRegistry {
             name,
             digest(immutable),
             immutable,
-            new JsonSchemaResponseFormat(name, immutable, true)
+            new PushSemanticResponseFormat(name, immutable, true)
         );
     }
 
@@ -583,7 +561,8 @@ public final class PushSemanticOutputSchemaRegistry {
                         scale,
                         input.runtimeConfiguration().output()
                             .evidenceRequired(),
-                        evidenceFields
+                        evidenceFields,
+                        item.ruleCode().name()
                     ))
                     .toList())
             ),
@@ -594,26 +573,53 @@ public final class PushSemanticOutputSchemaRegistry {
     private static Map<String, Object> compactConfigurableEvaluatorScoreResult(
         com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale scale,
         boolean evidenceRequired,
-        List<SemanticContentField> evidenceFields
+        List<SemanticContentField> evidenceFields,
+        String ruleCode
     ) {
         Map<String, Object> score = scale.continuous()
             ? boundedScore()
             : decimalEnum(scale.allowedValues());
-        /*
-         * Keep one provider grammar regardless of the eventual score.  A
-         * oneOf(perfect, non-perfect) makes Ollama choose the score branch
-         * before it emits reason/evidence even though score is the last JSON
-         * field.  That produced contradictory responses such as “the text is
-         * generic” with score=1.  Cross-field evidence invariants remain
-         * fail-closed in PushSemanticTaskOutputDecoder and the output
-         * validator, where a rejected first response is retried with the
-         * explicit correction prompt.
-         */
+        if (scale.continuous()
+            && evidenceRequired
+            && "TOV_MESSAGE_NOVELTY".equals(ruleCode)) {
+            return noveltyScoreResultWithEvidenceContract(
+                evidenceFields,
+                russianReasonForRule(ruleCode)
+            );
+        }
         return configurableEvaluatorScoreResultVariant(
             score,
             0,
             4,
-            evidenceFields
+            evidenceFields,
+            russianReasonForRule(ruleCode)
+        );
+    }
+
+    private static Map<String, Object>
+    noveltyScoreResultWithEvidenceContract(
+        List<SemanticContentField> evidenceFields,
+        Map<String, Object> reason
+    ) {
+        // Score precedes evidence so Ollama can choose the low-score branch
+        // before the branch makes non-empty evidence mandatory.
+        return variants(
+            configurableEvaluatorScoreResultVariant(
+                constant(1),
+                0,
+                4,
+                evidenceFields,
+                reason,
+                true
+            ),
+            configurableEvaluatorScoreResultVariant(
+                nonPerfectScore(),
+                1,
+                4,
+                evidenceFields,
+                reason,
+                true
+            )
         );
     }
 
@@ -622,25 +628,43 @@ public final class PushSemanticOutputSchemaRegistry {
         Map<String, Object> score,
         int minimumEvidence,
         int maximumEvidence,
-        List<SemanticContentField> evidenceFields
+        List<SemanticContentField> evidenceFields,
+        Map<String, Object> reason
+    ) {
+        return configurableEvaluatorScoreResultVariant(
+            score,
+            minimumEvidence,
+            maximumEvidence,
+            evidenceFields,
+            reason,
+            false
+        );
+    }
+
+    private static Map<String, Object>
+    configurableEvaluatorScoreResultVariant(
+        Map<String, Object> score,
+        int minimumEvidence,
+        int maximumEvidence,
+        List<SemanticContentField> evidenceFields,
+        Map<String, Object> reason,
+        boolean scoreBeforeEvidence
     ) {
         Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("reason", russianReason());
-        properties.put(
-            "evidence",
-            array(
-                scoreEvidence(evidenceFields),
-                minimumEvidence,
-                maximumEvidence
-            )
+        properties.put("reason", reason);
+        Map<String, Object> evidence = array(
+            scoreEvidence(evidenceFields),
+            minimumEvidence,
+            maximumEvidence
         );
+        if (scoreBeforeEvidence) {
+            properties.put("score", score);
+            properties.put("evidence", evidence);
+            return object(properties, "reason", "score", "evidence");
+        }
+        properties.put("evidence", evidence);
         properties.put("score", score);
-        return object(
-            properties,
-            "reason",
-            "evidence",
-            "score"
-        );
+        return object(properties, "reason", "evidence", "score");
     }
 
     /**
@@ -1022,6 +1046,32 @@ public final class PushSemanticOutputSchemaRegistry {
         );
     }
 
+    private static Map<String, Object> russianReasonForRule(String ruleCode) {
+        return switch (ruleCode) {
+            case "TOV_FORMAT_FIT" -> russianReason(
+                PushEvaluatorReasonLanguagePolicy.FORMAT_FIT_JSON_SCHEMA_PATTERN
+            );
+            case "TOV_PART_COHERENCE" -> russianReason(
+                PushEvaluatorReasonLanguagePolicy.PART_COHERENCE_JSON_SCHEMA_PATTERN
+            );
+            case "TOV_MESSAGE_NOVELTY" -> russianReason(
+                PushEvaluatorReasonLanguagePolicy.NOVELTY_JSON_SCHEMA_PATTERN
+            );
+            default -> russianReason();
+        };
+    }
+
+    private static Map<String, Object> russianReason(String pattern) {
+        return Map.of(
+            "type", "string",
+            "minLength", 16,
+            "maxLength", 1_000,
+            "pattern", pattern,
+            "description",
+            PushEvaluatorReasonLanguagePolicy.JSON_SCHEMA_DESCRIPTION
+        );
+    }
+
     private static Map<String, Object> machineCode(int maximum) {
         return Map.of(
             "type", "string",
@@ -1052,6 +1102,15 @@ public final class PushSemanticOutputSchemaRegistry {
             "type", "number",
             "minimum", 0,
             "maximum", 1,
+            "multipleOf", new java.math.BigDecimal("0.0001")
+        );
+    }
+
+    private static Map<String, Object> nonPerfectScore() {
+        return Map.of(
+            "type", "number",
+            "minimum", 0,
+            "exclusiveMaximum", 1,
             "multipleOf", new java.math.BigDecimal("0.0001")
         );
     }

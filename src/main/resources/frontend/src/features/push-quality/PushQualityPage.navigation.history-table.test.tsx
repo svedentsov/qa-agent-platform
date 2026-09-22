@@ -4,7 +4,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { PushEvaluationHistoryItem } from './types';
 import { PUSH_QUALITY_PAGE_LIMITS } from './pushQualityApiContract.generated';
 import {
   getPushApi,
@@ -16,6 +17,44 @@ import {
 const pushApi = getPushApi();
 
 describe('PushQualityPage history table navigation', () => {
+  it.each([
+    { sourceState: 'EXPIRED', sourceFilename: null, sourceSha256: null, label: 'Аудит 20000000…0099' },
+    { sourceState: 'DELETED', sourceFilename: '  ', sourceSha256: null, label: 'Аудит 20000000…0099' },
+    { sourceState: 'EXPIRED', sourceFilename: 'audit.csv', sourceSha256: null, label: 'audit.csv' },
+    { sourceState: 'AVAILABLE', sourceFilename: null, sourceSha256: 'f'.repeat(64), label: 'ffffffffffff…' },
+  ])('renders audit title and searches history with $sourceState source metadata ($label)', async ({ label: _label, ...source }) => {
+    vi.mocked(pushApi.listPushEvaluationHistory).mockResolvedValue({
+      projectId: project.id,
+      page: 0,
+      size: 50,
+      totalItems: 1,
+      totalPages: 1,
+      items: [{ ...historyItem, ...source }],
+    });
+    renderPage();
+
+    const label = historyItem.auditName;
+    const link = await screen.findByRole('link', { name: new RegExp(label) });
+    expect(link.textContent).toContain(label);
+    if (source.sourceFilename?.trim()) {
+      expect(link.textContent).toContain(source.sourceFilename.trim());
+    }
+    expect(link.getAttribute('href')).toBe(
+      `/ai-agent-testing/push-quality/${historyItem.runId}?projectId=${project.id}`,
+    );
+    expect(link.getAttribute('title')).not.toContain('null');
+    if (!source.sourceFilename?.trim() && !source.sourceSha256) {
+      expect(link.getAttribute('title')).toContain('Исходный файл недоступен');
+    }
+    const search = screen.getByLabelText('Поиск по аудитам на текущей странице');
+    fireEvent.change(search, { target: { value: 'несуществующее имя' } });
+    await waitFor(() => expect(screen.queryByRole('link', { name: new RegExp(label) })).toBeNull());
+    fireEvent.change(search, { target: { value: label } });
+    expect(await screen.findByRole('link', { name: new RegExp(label) })).toBeTruthy();
+    fireEvent.change(search, { target: { value: '' } });
+    expect(await screen.findByRole('link', { name: new RegExp(label) })).toBeTruthy();
+  });
+
   it('shows prior project checks and opens a persisted result', async () => {
     localStorage.setItem('table-settings-push-quality-history', JSON.stringify({
       columns: [
@@ -44,9 +83,12 @@ describe('PushQualityPage history table navigation', () => {
     expect(await screen.findByText(
       'push-quality-3fc25d05-26ab-441e-becb-5269cec696da-annotated.csv',
     )).toBeTruthy();
-    expect(screen.getByRole('link', {
-      name: 'push-quality-3fc25d05-26ab-441e-becb-5269cec696da-annotated.csv',
-    })).toBeTruthy();
+    const savedAuditLink = screen.getByRole('link', {
+      name: /Проверка push-контента/,
+    });
+    expect(savedAuditLink.textContent).toContain(
+      'push-quality-3fc25d05-26ab-441e-becb-5269cec696da-annotated.csv',
+    );
     const tokensHeader = screen.getByRole('columnheader', {
       name: 'Токены',
     });
@@ -312,5 +354,73 @@ describe('PushQualityPage history table navigation', () => {
       '/ai-agent-testing/push-quality/'
       + '20000000-0000-0000-0000-000000000099',
     ));
+  });
+
+  it('shows audit actions in the shared table context menu', async () => {
+    renderPage();
+
+    await screen.findByText(
+      'push-quality-3fc25d05-26ab-441e-becb-5269cec696da-annotated.csv',
+    );
+    const historyRow = document.querySelector(
+      `[data-table-row="true"][data-row-id="${historyItem.runId}"]`,
+    );
+    expect(historyRow).toBeTruthy();
+
+    fireEvent.contextMenu(historyRow as HTMLElement, {
+      clientX: 240,
+      clientY: 180,
+    });
+
+    expect(screen.getByRole('menuitem', { name: 'Аудит' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', {
+      name: 'Повторный аудит',
+    })).toBeTruthy();
+    expect(screen.getByRole('menuitem', {
+      name: 'Скачать исходный CSV',
+    })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Удалить' })).toBeTruthy();
+    expect(screen.queryByRole('button', {
+      name: `Действия запуска ${historyItem.runId}`,
+    })).toBeNull();
+  });
+
+  it('hides repeat audit when the uploaded file was never audited', async () => {
+    const neverStartedItem: PushEvaluationHistoryItem = {
+      ...historyItem,
+      status: 'UPLOADED',
+      startedAt: null,
+      completedAt: null,
+      durationMillis: 0,
+    };
+    vi.mocked(pushApi.listPushEvaluationHistory).mockResolvedValue({
+      projectId: project.id,
+      page: 0,
+      size: 50,
+      totalItems: 1,
+      totalPages: 1,
+      items: [neverStartedItem],
+    });
+
+    renderPage();
+
+    await screen.findByText(
+      'push-quality-3fc25d05-26ab-441e-becb-5269cec696da-annotated.csv',
+    );
+    const historyRow = document.querySelector(
+      `[data-table-row="true"][data-row-id="${neverStartedItem.runId}"]`,
+    );
+    expect(historyRow).toBeTruthy();
+    expect(historyRow?.querySelector('[data-column-key="durationMillis"]')
+      ?.textContent).toBe('—');
+    fireEvent.contextMenu(historyRow as HTMLElement, {
+      clientX: 240,
+      clientY: 180,
+    });
+
+    expect(screen.getByRole('menuitem', { name: 'Аудит' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', {
+      name: 'Повторный аудит',
+    })).toBeNull();
   });
 });

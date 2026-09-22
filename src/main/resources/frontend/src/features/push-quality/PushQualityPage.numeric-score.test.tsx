@@ -91,9 +91,12 @@ describe('PushQualityPage numeric score explanation', () => {
     expect(await screen.findByText('75%')).toBeTruthy();
     expect(screen.getByText('Строк с оценкой').nextElementSibling?.textContent)
       .toBe('1');
+    expect(screen.getByText('Покрытие расчёта')).toBeTruthy();
     expect(screen.getByText('Качество содержания')).toBeTruthy();
     expect(screen.getByText('68,5 / 100')).toBeTruthy();
-    expect(screen.getByText(/не подменяются оценкой 0/i)).toBeTruthy();
+    expect(screen.getByText(
+      /технически незавершённых проверок.*не означает низкое качество текста/i,
+    )).toBeTruthy();
     expect(screen.getByText('push-weighted-group-score-v1')).toBeTruthy();
     expect(screen.getByText('EXCLUDE_WITH_COVERAGE')).toBeTruthy();
     expect(screen.getAllByText('80.00K').length).toBeGreaterThan(0);

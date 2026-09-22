@@ -5,7 +5,7 @@ import {
   getPushProfileDraft,
   getPushProfileVersion,
   listPushProfileFamilies,
-  listPushProfileVersions,
+  listAllPushProfileVersions,
   listPushProjectDictionaries,
   listPushProjectDictionaryVersions,
   type PushProjectDictionaryType,
@@ -44,7 +44,13 @@ export const usePushProfileDraftResources = (
     queryFn: () => getPushProfileDraft(projectId, draftId),
     enabled: enabledProject(projectId) && Boolean(draftId),
   });
-  return { draft };
+  const familyId = draft.data?.resource.profileFamilyId ?? '';
+  const versions = useQuery({
+    queryKey: pushProfileKeys.versions(projectId, familyId),
+    queryFn: ({ signal }) => listAllPushProfileVersions(projectId, familyId, signal),
+    enabled: enabledProject(projectId) && Boolean(familyId),
+  });
+  return { draft, versions };
 };
 
 export const usePushProfileVersionResources = (
@@ -59,7 +65,7 @@ export const usePushProfileVersionResources = (
   });
   const versions = useQuery({
     queryKey: pushProfileKeys.versions(projectId, familyId),
-    queryFn: () => listPushProfileVersions(projectId, familyId),
+    queryFn: ({ signal }) => listAllPushProfileVersions(projectId, familyId, signal),
     enabled: enabledProject(projectId) && Boolean(familyId),
   });
   return { detail, versions };

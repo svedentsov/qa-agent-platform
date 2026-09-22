@@ -66,6 +66,7 @@ describe('PushMetricPresentationRegistry', () => {
       metric('total_rows'),
       unknown,
     ])).toEqual({
+      coverageType: 'PRESENTATION',
       registered: 2,
       presented: 2,
       unknown: ['future_metric'],

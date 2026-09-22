@@ -217,6 +217,20 @@
   font-weight: 600;
 }
 
+.compactNavigationPreview {
+  width: 260px;
+  max-width: 100%;
+  margin-top: 8px;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--background));
+}
+
+.compactNavigationPanel {
+  padding: 8px;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-sm);
+}
+
 .sidebarGallery {
   display: grid;
   grid-template-columns: repeat(4, minmax(205px, 1fr));

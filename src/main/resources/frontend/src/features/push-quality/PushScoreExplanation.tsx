@@ -79,6 +79,32 @@ const verdictTone = (verdict: string): PushStatusTone => {
   return 'neutral';
 };
 
+const hasIncompleteExecution = (explanation: {
+  partialFailureCount: number;
+  numericScore: { scoreState: string } | null;
+}): boolean => (
+  explanation.partialFailureCount > 0
+  || (explanation.numericScore != null
+    && explanation.numericScore.scoreState !== 'COMPLETE')
+);
+
+const incompleteExecutionMessage = (partialFailureCount: number): string => {
+  const count = Math.max(0, Math.trunc(partialFailureCount));
+  const affectedRows = count > 0
+    ? ` для ${count.toLocaleString('ru-RU')} строк`
+    : '';
+  return `Итог неполный из-за технически незавершённых проверок${affectedRows}. `
+    + 'Доступная оценка не подменяет отсутствующие результаты; неполнота сама по себе не означает низкое качество текста.';
+};
+
+const scoreStateForDisplay = (explanation: {
+  partialFailureCount: number;
+  numericScore: { scoreState: string } | null;
+  runStatus: string;
+}): string => hasIncompleteExecution(explanation)
+  ? 'INCOMPLETE'
+  : explanation.numericScore?.scoreState ?? explanation.runStatus;
+
 export const PushScoreExplanation: React.FC<Props> = ({
   runId,
   sectionId,
@@ -139,7 +165,7 @@ export const PushScoreExplanation: React.FC<Props> = ({
 
             <dl className={styles.runSummaryFacts}>
               <div>
-                <dt>Покрытие</dt>
+                <dt>Покрытие расчёта</dt>
                 <dd>{explanation.numericScore
                   ? percentageText(explanation.numericScore.coverage)
                   : `${explanation.includedRowCount.toLocaleString('ru-RU')} строк`}</dd>
@@ -153,18 +179,14 @@ export const PushScoreExplanation: React.FC<Props> = ({
               </div>
               <div>
                 <dt>Состояние расчёта</dt>
-                <dd>{scoreStateLabel(
-                  explanation.numericScore?.scoreState ?? explanation.runStatus,
-                )}</dd>
+                <dd>{scoreStateLabel(scoreStateForDisplay(explanation))}</dd>
               </div>
             </dl>
 
-            {explanation.numericScore
-              && explanation.numericScore.scoreState !== 'COMPLETE' && (
+            {hasIncompleteExecution(explanation) && (
               <PushFeedbackBanner intent="warning">
                 <PushFeedbackBody>
-                  Итог неполный: незавершённые проверки уменьшают покрытие,
-                  но не подменяются оценкой 0.
+                  {incompleteExecutionMessage(explanation.partialFailureCount)}
                 </PushFeedbackBody>
               </PushFeedbackBanner>
             )}
@@ -261,36 +283,6 @@ export const PushScoreExplanation: React.FC<Props> = ({
               </PushFeedbackBanner>
             )}
 
-            <details className={styles.scoreRailTechnical}>
-              <summary>Версии и округление</summary>
-              <dl className={styles.scoreVersions}>
-                <div>
-                  <dt>Определение</dt>
-                  <dd><code>{explanation.scoreDefinitionVersion}</code></dd>
-                </div>
-                <div>
-                  <dt>Пороги</dt>
-                  <dd><code>{explanation.thresholdVersion}</code></dd>
-                </div>
-                <div>
-                  <dt>Округление</dt>
-                  <dd>{explanation.roundingScale} знака ·{' '}
-                    <code>{explanation.roundingMode}</code></dd>
-                </div>
-                {explanation.numericScore && (
-                  <>
-                    <div>
-                      <dt>Движок</dt>
-                      <dd><code>{explanation.numericScore.engineVersion}</code></dd>
-                    </div>
-                    <div>
-                      <dt>Неполные данные</dt>
-                      <dd><code>{explanation.numericScore.missingResultPolicy}</code></dd>
-                    </div>
-                  </>
-                )}
-              </dl>
-            </details>
           </>
         )}
       </section>
@@ -379,7 +371,7 @@ export const PushScoreExplanation: React.FC<Props> = ({
                 <div className={styles.scoreFormulaEquation}>
                   <div>
                     <strong>{percentageText(explanation.numericScore.coverage)}</strong>
-                    <span>покрытие</span>
+                    <span>покрытие расчёта</span>
                   </div>
                   <span className={styles.scoreFormulaEquals}>·</span>
                   <div>
@@ -416,14 +408,15 @@ export const PushScoreExplanation: React.FC<Props> = ({
               )}
             </div>
 
-            {explanation.numericScore
-              && explanation.numericScore.scoreState !== 'COMPLETE' && (
+            {hasIncompleteExecution(explanation) && (
               <PushFeedbackBanner intent="warning">
                 <PushFeedbackBody>
-                  Итог неполный: технически не завершённые проверки снижают
-                  покрытие, но не подменяются оценкой 0. Минимум профиля —{' '}
-                  {(explanation.numericScore.minimumCoverage * 100)
-                    .toLocaleString('ru-RU')}%.
+                  {incompleteExecutionMessage(explanation.partialFailureCount)}
+                  {explanation.numericScore && (
+                    <> Минимум профиля —{' '}
+                      {(explanation.numericScore.minimumCoverage * 100)
+                        .toLocaleString('ru-RU')}%.</>
+                  )}
                 </PushFeedbackBody>
               </PushFeedbackBanner>
             )}

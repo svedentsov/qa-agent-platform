@@ -1,12 +1,15 @@
 package com.svedentsov.qa.pushquality.application;
 
+import com.svedentsov.qa.shared.exception.StablePublicErrorCode;
+
 import java.util.Objects;
 
 /**
  * Typed application failure whose transport representation is selected by
  * the API adapter.
  */
-public final class PushQualityFailure extends RuntimeException {
+public final class PushQualityFailure extends RuntimeException
+    implements StablePublicErrorCode {
 
     private static final String GENERIC_CODE = "PUSH_QUALITY_REQUEST_FAILED";
 
@@ -36,6 +39,11 @@ public final class PushQualityFailure extends RuntimeException {
      * diagnostic context, but RFC 7807 clients must never have to parse it.
      */
     public String code() {
+        return code;
+    }
+
+    @Override
+    public String stablePublicErrorCode() {
         return code;
     }
 
@@ -75,6 +83,7 @@ public final class PushQualityFailure extends RuntimeException {
         PRECONDITION_REQUIRED,
         PRECONDITION_FAILED,
         TOO_MANY_REQUESTS,
+        PAYLOAD_TOO_LARGE,
         UNPROCESSABLE_ENTITY,
         SERVICE_UNAVAILABLE
     }

@@ -93,7 +93,7 @@ const definitions: PushMetricPresentationDefinition[] = [
   },
   {
     metricKey: 'quality_dimension_summary',
-    label: 'Измерения качества',
+    label: 'Вклад групп',
     group: 'quality',
     presentation: 'CHART',
   },
@@ -233,6 +233,7 @@ export const isPushMetricVisible = (
 export const pushMetricPresentationCoverage = (
   metrics: PushMetricResult[],
 ): {
+  coverageType: 'PRESENTATION';
   registered: number;
   presented: number;
   unknown: string[];
@@ -241,6 +242,7 @@ export const pushMetricPresentationCoverage = (
     .filter((metric) => !registry.has(metric.metricKey))
     .map((metric) => metric.metricKey);
   return {
+    coverageType: 'PRESENTATION',
     registered: metrics.length,
     presented: metrics.length,
     unknown,
