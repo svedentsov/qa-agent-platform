@@ -10,6 +10,7 @@ import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.DraftStatu
 import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ProfileDraft;
 import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ValidationState;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.EvaluatorSelection;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ConfigurableProfileForm;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.EvaluatorVersionBinding;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.PolicyBinding;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.PublicationSnapshot;
@@ -19,6 +20,7 @@ import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFor
 import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaDefinition;
 import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreDecisionPolicy;
 import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreDecisionPolicySnapshot;
+import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFloorScope;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.RuleMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.ReferenceVersions;
 import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.RuntimeProfile;
@@ -51,6 +53,7 @@ import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.F
 import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.FORMULA_SNAPSHOT_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.DECISION_POLICY_SCHEMA_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.DECISION_POLICY_SNAPSHOT_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.assignUnassignedEvaluators;
 
 /**
  * Produces one canonical raw-text-free profile publication snapshot.
@@ -117,7 +120,9 @@ public final class PushProfilePublicationCompiler {
                 "PROFILE_DRAFT_VALIDATION_REQUIRED"
             );
         }
-        ScoreBinding score = score(required);
+        ConfigurableProfileForm publicationForm = publicationForm(required.form());
+        String publicationFingerprint = validator.fingerprint(publicationForm);
+        ScoreBinding score = score(publicationForm);
         Map<String, EvaluatorVersionBinding> exactEvaluatorVersions =
             Map.copyOf(Objects.requireNonNull(
                 evaluatorVersions,
@@ -128,7 +133,7 @@ public final class PushProfilePublicationCompiler {
         );
         PushEvaluatorSelectionResolver.Resolution selection =
             PushEvaluatorSelectionResolver.resolve(
-                required.form()
+                publicationForm
             );
         List<ResolvedEvaluator> resolvedEvaluators = resolvedEvaluators(
             policyBinding,
@@ -144,8 +149,8 @@ public final class PushProfilePublicationCompiler {
         unsigned.put("snapshotVersion", SNAPSHOT_VERSION);
         unsigned.put("formSchemaVersion", FORM_SCHEMA_VERSION);
         unsigned.put("profileSchemaVersion", PROFILE_SCHEMA_VERSION);
-        unsigned.put("form", required.form());
-        unsigned.put("formFingerprint", required.configFingerprint());
+        unsigned.put("form", publicationForm);
+        unsigned.put("formFingerprint", publicationFingerprint);
         unsigned.put("policy", policyBinding);
         unsigned.put("score", score);
         unsigned.put("resolvedEvaluators", resolvedEvaluators);
@@ -156,8 +161,8 @@ public final class PushProfilePublicationCompiler {
             SNAPSHOT_VERSION,
             FORM_SCHEMA_VERSION,
             PROFILE_SCHEMA_VERSION,
-            required.form(),
-            required.configFingerprint(),
+            publicationForm,
+            publicationFingerprint,
             policyBinding,
             score,
             resolvedEvaluators,
@@ -197,9 +202,8 @@ public final class PushProfilePublicationCompiler {
 
     /**
      * Verifies the exact persisted JSON before mapping it to the current
-     * domain shape. This preserves append-only historical snapshots whose
-     * signed payload contains fields retired from the current record, while
-     * still rejecting any modified byte-level JSON meaning.
+     * domain shape. The migration removes retired profile fields before this
+     * reader is allowed to consume the active snapshot store.
      */
     public boolean validStoredSnapshot(JsonNode storedSnapshot) {
         return storedSnapshotValidationFailure(storedSnapshot) == null;
@@ -277,15 +281,81 @@ public final class PushProfilePublicationCompiler {
                 || !snapshotFingerprintNode.isTextual()) {
                 return "REQUIRED_FIELDS_MISSING";
             }
-            var form = canonicalMapper.treeToValue(
+            // The snapshot fingerprint covers the exact persisted form. The
+            // separate form fingerprint predates several additive numeric
+            // fields and therefore cannot be recomputed with today's domain
+            // defaults for every historical publication. Still deserialize
+            // the form through the current contract so malformed data is
+            // rejected, but treat its persisted fingerprint as an opaque,
+            // versioned historical value.
+            ConfigurableProfileForm form = canonicalMapper.treeToValue(
                 formNode,
                 com.svedentsov.qa.pushquality.domain
                     .PushProfileCatalogContracts.ConfigurableProfileForm.class
             );
-            if (!validator.fingerprint(form).equals(
-                formFingerprintNode.textValue()
-            )) {
-                return "FORM_FINGERPRINT_MISMATCH";
+            if (!formFingerprintNode.textValue().matches("[0-9a-f]{64}")) {
+                return "FORM_FINGERPRINT_INVALID";
+            }
+            JsonNode scoreNode = storedSnapshot.get("score");
+            if (scoreNode == null || !scoreNode.isObject()) {
+                return "SCORE_MISSING";
+            }
+            JsonNode scoreFormulaNode = scoreNode.get("scoreFormula");
+            ScoreFormulaSnapshot scoreFormula = scoreFormulaNode == null
+                || scoreFormulaNode.isNull()
+                ? null
+                : canonicalMapper.treeToValue(
+                    scoreFormulaNode,
+                    ScoreFormulaSnapshot.class
+                );
+            if ((form.scoreFormula() != null) != (scoreFormula != null)
+                || form.scoreFormula() != null
+                && !form.scoreFormula().equals(scoreFormula.definition())) {
+                return "FORMULA_LINEAGE_MISMATCH";
+            }
+            if (scoreFormula != null) {
+                if (!Objects.equals(
+                    scoreNode.path("definitionVersion").textValue(),
+                    scoreFormula.definition().schemaVersion()
+                ) || !Objects.equals(
+                    scoreNode.path("definitionDigest").textValue(),
+                    scoreFormula.formulaDigest()
+                ) || !Objects.equals(
+                    scoreNode.path("reducerVersion").textValue(),
+                    scoreFormula.engineVersion()
+                ) || !digest(scoreFormula.definition()).equals(
+                    scoreFormula.formulaDigest()
+                )) {
+                    return "FORMULA_BINDING_MISMATCH";
+                }
+            }
+            JsonNode decisionPolicyNode = scoreNode.get("decisionPolicy");
+            ScoreDecisionPolicySnapshot decisionPolicy =
+                decisionPolicyNode == null || decisionPolicyNode.isNull()
+                    ? null
+                    : canonicalMapper.treeToValue(
+                        decisionPolicyNode,
+                        ScoreDecisionPolicySnapshot.class
+                    );
+            if ((form.decisionPolicy() != null)
+                != (decisionPolicy != null)
+                || form.decisionPolicy() != null
+                && !form.decisionPolicy().equals(
+                    decisionPolicy.definition()
+                )) {
+                return "DECISION_POLICY_LINEAGE_MISMATCH";
+            }
+            if (decisionPolicy != null && (
+                !Objects.equals(
+                    scoreNode.path("scorePolicyVersion").textValue(),
+                    decisionPolicy.definition().schemaVersion()
+                ) || !Objects.equals(
+                    scoreNode.path("scorePolicyDigest").textValue(),
+                    decisionPolicy.policyDigest()
+                ) || !digest(decisionPolicy.definition()).equals(
+                    decisionPolicy.policyDigest()
+                ))) {
+                return "DECISION_POLICY_BINDING_MISMATCH";
             }
             ObjectNode unsigned = ((ObjectNode) storedSnapshot).deepCopy();
             unsigned.remove("snapshotFingerprint");
@@ -298,13 +368,10 @@ public final class PushProfilePublicationCompiler {
         }
     }
 
-    public Map<String, Object> profileOptions(
+    public Map<String, Object> profileMetadata(
         PublicationSnapshot snapshot
     ) {
-        return Map.of(
-            "allowances", snapshot.form().allowances(),
-            "formSchemaVersion", snapshot.formSchemaVersion()
-        );
+        return Map.of("formSchemaVersion", snapshot.formSchemaVersion());
     }
 
     public Map<String, Object> brandPolicy(PublicationSnapshot snapshot) {
@@ -507,13 +574,49 @@ public final class PushProfilePublicationCompiler {
         return Map.copyOf(value);
     }
 
-    private ScoreBinding score(ProfileDraft draft) {
-        if (draft.form().scoreFormula() != null) {
+    private ConfigurableProfileForm publicationForm(
+        ConfigurableProfileForm source
+    ) {
+        ConfigurableProfileForm required = Objects.requireNonNull(
+            source,
+            "source"
+        );
+        if (required.scoreFormula() == null) {
+            return required;
+        }
+        Set<String> excludedEvaluatorCodes = required.decisionPolicy() == null
+            ? Set.of()
+            : required.decisionPolicy().floorRules().stream()
+                .filter(rule -> rule.scope() == ScoreFloorScope.EVALUATOR)
+                .filter(rule -> rule.allowAdvisory())
+                .flatMap(rule -> rule.targets().stream())
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        ScoreFormulaDefinition effectiveFormula = assignUnassignedEvaluators(
+            required.scoreFormula(),
+            required.evaluatorBindings(),
+            excludedEvaluatorCodes
+        );
+        if (effectiveFormula == required.scoreFormula()) {
+            return required;
+        }
+        return new ConfigurableProfileForm(
+            required.schemaVersion(),
+            required.name(),
+            required.description(),
+            required.preset(),
+            required.evaluatorBindings(),
+            effectiveFormula,
+            required.decisionPolicy()
+        );
+    }
+
+    private ScoreBinding score(ConfigurableProfileForm form) {
+        if (form.scoreFormula() != null) {
             ScoreFormulaSnapshot formula = compileScoreFormula(
-                draft.form().scoreFormula()
+                form.scoreFormula()
             );
             ScoreDecisionPolicy decisionPolicyDefinition =
-                draft.form().decisionPolicy();
+                form.decisionPolicy();
             if (decisionPolicyDefinition == null) {
                 throw new PushQualityFailure(
                     PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY,
@@ -521,15 +624,15 @@ public final class PushProfilePublicationCompiler {
                 );
             }
             decisionPolicyDefinition.validateAgainst(
-                draft.form().scoreFormula(),
-                draft.form().evaluatorBindings().stream()
+                form.scoreFormula(),
+                form.evaluatorBindings().stream()
                     .map(EvaluatorSelection::evaluatorCode)
                     .collect(java.util.stream.Collectors.toUnmodifiableSet())
             );
             ScoreDecisionPolicySnapshot decisionPolicy =
                 compileDecisionPolicy(decisionPolicyDefinition);
             String formulaDigest = formula.formulaDigest();
-            Map<String, Integer> weights = draft.form().scoreFormula()
+            Map<String, Integer> weights = form.scoreFormula()
                 .evaluatorWeights().stream()
                 .collect(java.util.stream.Collectors.toMap(
                     com.svedentsov.qa.pushquality.domain
@@ -555,7 +658,7 @@ public final class PushProfilePublicationCompiler {
                 decisionPolicy
             );
         }
-        Map<String, Integer> weights = draft.form().evaluatorBindings()
+        Map<String, Integer> weights = form.evaluatorBindings()
             .stream()
             .collect(java.util.stream.Collectors.toMap(
                 EvaluatorSelection::evaluatorCode,

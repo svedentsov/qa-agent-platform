@@ -1,5 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
+import com.svedentsov.qa.pushquality.application.scoring.PushNumericRowScoreCalculator;
+
 import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
     .BatchDecisionProvenance;
 import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
@@ -8,6 +10,8 @@ import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
     .FloorEvaluationState;
 import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
     .RowDecisionProvenance;
+import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
+    .ZoneEvaluation;
 import com.svedentsov.qa.pushquality.domain.PushDecisionPolicyRuntimeContracts
     .PolicyPreview;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts
@@ -20,28 +24,20 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts
     .EvaluatorExecutionStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts
     .EvaluatorResultEnvelope;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .AuditScoreSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .EvaluatorContribution;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .GroupScore;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .RowScoreSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .RowVerdictBand;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .ScoreDecisionPolicySnapshot;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .ScoreDecisionVerdict;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .ScoreFloorRule;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .ScoreFloorScope;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .ScoreFormulaSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts
-    .ScoreState;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.AuditScoreSnapshot;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.EvaluatorContribution;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.GroupScore;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.RowScoreSnapshot;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.RowVerdictBand;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.ScoreDecisionPolicySnapshot;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.ScoreDecisionVerdict;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.ScoreFloorRule;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.ScoreFloorScope;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.ScoreFormulaSnapshot;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.ScoreQualityZone;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.ScoreState;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.ScoreZoneAction;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.ScoreZoneRule;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -51,9 +47,9 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Pure interpreter for a frozen, typed score decision policy. It never emits
- * BLOCK; the aggregator combines its result with platform deterministic hard
- * gates as a separate authority.
+ * Pure interpreter for a frozen, typed score decision policy. Profile-owned
+ * hard-gate floors are evaluated here; platform deterministic hard gates are
+ * still combined by the aggregator as a separate authority.
  */
 public final class PushProfileDecisionPolicyEvaluator {
 
@@ -76,7 +72,7 @@ public final class PushProfileDecisionPolicyEvaluator {
         List<EvaluatorResultEnvelope> results = List.copyOf(
             Objects.requireNonNull(evaluatorResults, "evaluatorResults")
         );
-        RowScoreSnapshot score = PushNumericScoreFormulaEngine.calculate(
+        RowScoreSnapshot score = PushNumericRowScoreCalculator.calculate(
             Objects.requireNonNull(formula, "formula"),
             results
         );
@@ -131,8 +127,15 @@ public final class PushProfileDecisionPolicyEvaluator {
 
         List<FloorEvaluation> floors = policySnapshot.definition()
             .floorRules().stream()
-            .flatMap(rule -> rule.targets().stream().map(target ->
-                evaluateFloor(
+            .flatMap(rule -> rule.targets().stream()
+                // A selected check outside the numeric formula remains
+                // executable, but it has no decision effect until its
+                // blocking rule is enabled. A scoring target always keeps its
+                // normal floor behaviour, even if it shares the technical flag.
+                .filter(target -> !rule.allowAdvisory()
+                    || rule.hardGate()
+                    || contributions.containsKey(target))
+                .map(target -> evaluateFloor(
                     rule,
                     target,
                     contributions,
@@ -141,18 +144,179 @@ public final class PushProfileDecisionPolicyEvaluator {
                 )))
             .toList();
         if (floors.stream().anyMatch(value ->
+            value.state() == FloorEvaluationState.BREACHED
+                && value.hardGate())) {
+            policyVerdict = Verdict.BLOCK;
+        } else if (floors.stream().anyMatch(value ->
             value.state().appliesReviewAction())) {
             policyVerdict = Verdict.worst(policyVerdict, Verdict.REVIEW);
         }
-        return new RowDecisionProvenance(
+        List<ZoneEvaluation> zones = evaluateZones(
+            policySnapshot.definition().zoneRules(),
+            score
+        );
+        for (ZoneEvaluation zone : zones) {
+            policyVerdict = Verdict.worst(
+                policyVerdict,
+                zoneVerdict(zone.action())
+            );
+        }
+        return RowDecisionProvenance.fromPolicyEvaluation(
             policySnapshot.snapshotVersion(),
             policySnapshot.policyDigest(),
             score.score(),
             scoreBandVerdict,
             policyVerdict,
             incomplete,
-            floors
+            floors,
+            zones
         );
+    }
+
+    private static List<ZoneEvaluation> evaluateZones(
+        List<ScoreZoneRule> rules,
+        RowScoreSnapshot score
+    ) {
+        if (rules.isEmpty()) {
+            return List.of();
+        }
+        List<ZoneEvaluation> evaluations = new java.util.ArrayList<>();
+        for (ScoreZoneRule rule : rules) {
+            switch (rule.scope()) {
+                case ROW -> addIfMatching(
+                    evaluations,
+                    rule,
+                    rowZoneObservation(score)
+                );
+                case GROUP -> score.groups().stream()
+                    .map(group -> groupZoneObservation(score, group))
+                    .forEach(observation -> addIfMatching(
+                        evaluations,
+                        rule,
+                        observation
+                    ));
+                case EVALUATOR -> score.evaluatorContributions().stream()
+                    .map(contribution -> evaluatorZoneObservation(
+                        score,
+                        contribution
+                    ))
+                    .forEach(observation -> addIfMatching(
+                        evaluations,
+                        rule,
+                        observation
+                    ));
+            }
+        }
+        return List.copyOf(evaluations);
+    }
+
+    private static void addIfMatching(
+        List<ZoneEvaluation> evaluations,
+        ScoreZoneRule rule,
+        ZoneObservation observation
+    ) {
+        if (observation != null && observation.zone() == rule.zone()) {
+            evaluations.add(new ZoneEvaluation(
+                rule.scope(),
+                observation.target(),
+                observation.zone(),
+                observation.observedScore(),
+                rule.action()
+            ));
+        }
+    }
+
+    private static ZoneObservation rowZoneObservation(RowScoreSnapshot score) {
+        if (score.state() != ScoreState.COMPLETE || score.score() == null) {
+            return null;
+        }
+        return observation(
+            "ROW",
+            score.score(),
+            score.bandCode(),
+            "row score"
+        );
+    }
+
+    private static ZoneObservation groupZoneObservation(
+        RowScoreSnapshot score,
+        GroupScore group
+    ) {
+        if (group.score() == null
+            || group.applicableWeight().signum() == 0
+            || group.completedWeight().signum() == 0
+            || score.evaluatorContributions().stream().noneMatch(
+                contribution -> group.groupId().equals(contribution.groupId())
+                    && Boolean.TRUE.equals(
+                        contribution.participatesInCalculation()
+                    )
+            )) {
+            return null;
+        }
+        return observation(
+            group.groupId(),
+            group.score(),
+            score.localBandCodes().get("GROUP:" + group.groupId()),
+            "group score band"
+        );
+    }
+
+    private static ZoneObservation evaluatorZoneObservation(
+        RowScoreSnapshot score,
+        EvaluatorContribution contribution
+    ) {
+        if (!Boolean.TRUE.equals(contribution.participatesInCalculation())
+            || contribution.applicability()
+                != EvaluatorApplicability.APPLICABLE
+            || contribution.executionStatus()
+                != EvaluatorExecutionStatus.COMPLETED
+            || contribution.rawScore() == null) {
+            return null;
+        }
+        return observation(
+            contribution.evaluatorCode(),
+            contribution.rawScore(),
+            score.localBandCodes().get(
+                "EVALUATOR:" + contribution.evaluatorCode()
+            ),
+            "evaluator score band"
+        );
+    }
+
+    private static ZoneObservation observation(
+        String target,
+        BigDecimal observedScore,
+        String bandCode,
+        String bandName
+    ) {
+        if (bandCode == null) {
+            throw new IllegalArgumentException(
+                bandName + " is missing for an applicable score"
+            );
+        }
+        return new ZoneObservation(
+            target,
+            observedScore,
+            zone(bandCode)
+        );
+    }
+
+    private static ScoreQualityZone zone(String bandCode) {
+        try {
+            return ScoreQualityZone.valueOf(bandCode);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(
+                "score band does not use a standard quality zone",
+                exception
+            );
+        }
+    }
+
+    private record ZoneObservation(
+        String target,
+        BigDecimal observedScore,
+        ScoreQualityZone zone
+    ) {
     }
 
     public static BatchDecisionProvenance evaluateBatch(
@@ -186,13 +350,19 @@ public final class PushProfileDecisionPolicyEvaluator {
         boolean incompleteApplied = audit.state() != ScoreState.COMPLETE
             || audit.incompleteRowCount() > 0
             || audit.unavailableRowCount() > 0;
-        BigDecimal minimum = policySnapshot.definition().batchPolicy()
-            .minimumScore();
+        var batchPolicy = policySnapshot.definition().batchPolicy();
+        BigDecimal minimum = batchPolicy.minimumScore();
         boolean belowMinimum = audit.score() != null
             && audit.score().compareTo(minimum) < 0;
         Verdict verdict = inheritedWorst;
-        if (partialApplied || incompleteApplied || belowMinimum) {
-            verdict = Verdict.worst(verdict, Verdict.REVIEW);
+        if (partialApplied) {
+            verdict = Verdict.worst(verdict, batchPolicy.partialFailureAction());
+        }
+        if (incompleteApplied) {
+            verdict = Verdict.worst(verdict, batchPolicy.incompleteAuditAction());
+        }
+        if (belowMinimum) {
+            verdict = Verdict.worst(verdict, batchPolicy.belowMinimumAction());
         }
         return new BatchDecisionProvenance(
             policySnapshot.snapshotVersion(),
@@ -233,6 +403,13 @@ public final class PushProfileDecisionPolicyEvaluator {
 
         EvaluatorContribution contribution = contributions.get(target);
         if (contribution != null) {
+            if (!Boolean.TRUE.equals(
+                contribution.participatesInCalculation()
+            )) {
+                return floor(rule, target, contribution.evaluatorVersionId(),
+                    null,
+                    FloorEvaluationState.NOT_APPLICABLE, false);
+            }
             if (contribution.applicability()
                 == EvaluatorApplicability.NOT_APPLICABLE) {
                 return floor(rule, target, contribution.evaluatorVersionId(),
@@ -291,11 +468,12 @@ public final class PushProfileDecisionPolicyEvaluator {
         BigDecimal observed,
         boolean advisory
     ) {
-        FloorEvaluationState state = observed.compareTo(
+        FloorEvaluationState state = rule.operator().matches(
+            observed,
             rule.minimumScore()
-        ) < 0
-            ? FloorEvaluationState.BREACHED
-            : FloorEvaluationState.SATISFIED;
+        )
+            ? FloorEvaluationState.SATISFIED
+            : FloorEvaluationState.BREACHED;
         return floor(
             rule,
             target,
@@ -319,10 +497,12 @@ public final class PushProfileDecisionPolicyEvaluator {
             target,
             evaluatorVersionId,
             rule.minimumScore(),
+            rule.operator(),
             observed,
             rule.onBreach(),
             state,
-            advisory
+            advisory,
+            rule.hardGate()
         );
     }
 
@@ -355,6 +535,14 @@ public final class PushProfileDecisionPolicyEvaluator {
             case REVIEW -> Verdict.REVIEW;
             case WARN -> Verdict.WARN;
             case PASS -> Verdict.PASS;
+        };
+    }
+
+    private static Verdict zoneVerdict(ScoreZoneAction action) {
+        return switch (Objects.requireNonNull(action, "action")) {
+            case WARN -> Verdict.WARN;
+            case REVIEW -> Verdict.REVIEW;
+            case BLOCK -> Verdict.BLOCK;
         };
     }
 

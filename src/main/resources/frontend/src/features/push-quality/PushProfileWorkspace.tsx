@@ -28,6 +28,7 @@ import { ApiError } from '../../api';
 import { confirmAction } from '@/components/confirmation/confirmAction';
 import { Button, Checkbox } from '../../components/elements';
 import type { ContextMenuItem } from '../../components/menu';
+import { Popover } from '../../components/Popover';
 import { Tooltip } from '../../components/Tooltip';
 import { useUserStore } from '../../state/useUserStore';
 import {
@@ -68,7 +69,6 @@ import {
   listPushProjectDictionaryVersions,
   makeDefaultPushProfileVersion,
   publishPushProfileDraft,
-  previewPushProfileScoreFormula,
   reopenPushProfileAbandonedDraft,
   retirePushProfileVersion,
   updatePushProfileDraft,
@@ -96,7 +96,6 @@ import {
   pushProfileErrorMessage,
   pushProfileFormErrors,
   pushProfileFormValidation,
-  pushScoreFormulaErrors,
   pushProfileWithProject,
 } from './pushProfileModel';
 import { pushProfileKeys } from './pushProfileQueryKeys';
@@ -104,13 +103,12 @@ import { PUSH_QUALITY_COLUMN_LABELS } from './pushQualityLabels';
 import { pushIdentityQuery, pushQualityKeys } from './pushQualityQueryKeys';
 import { PushDataTable } from './PushDataTable';
 import { PushEvaluatorDetailsDrawer } from './PushEvaluatorDetailsDrawer';
+import { PushProfileGroupDetailsDrawer } from './PushProfileGroupDetailsDrawer';
 import { PushQualityNavigationLink } from './PushQualityNavigationLink';
 import { PushQualityResizableRailLayout } from './PushQualityResizableRailLayout';
 import { PushQualitySectionShell } from './PushQualitySectionShell';
 import { PushDecisionPolicyBuilder } from './PushDecisionPolicyBuilder';
 import { PushScoreCalculationSettings } from './PushScoreCalculationSettings';
-import { PushProfileReleasePolicySelect } from './PushProfileReleasePolicySelect';
-import { PushProfileReleaseControlPanel } from './PushProfileReleaseControlPanel';
 import {
   defaultPushScoreDecisionPolicy,
   DEFAULT_PUSH_SCORE_THRESHOLD_OPERATOR,
@@ -124,9 +122,7 @@ import {
 import {
   appendPushScoreFormulaGroup,
   buildPushWeightRebalanceProposal,
-  canEqualizePushScoreFormulaWeights,
   defaultPushScoreFormula,
-  equalizePushScoreFormulaWeights,
   PUSH_SCORE_GROUP_LIMIT,
   normalizePushProfileFormForScoring as normalizePushProfileFormForScoringModel,
   pushScoreBandValuesFor,
@@ -134,6 +130,7 @@ import {
   type PushScoreBandBoundaryValues,
   pushScoreFormulaWeightCapacityIssues,
   reconcilePushScoreFormulaPreservingWeights,
+  removePushScoreFormulaMemberPreservingWeights,
 } from './pushProfileScoreFormula';
 import {
   usePushProfileDraftResources,
@@ -146,12 +143,12 @@ import styles from './PushProfileWorkspace.module.css';
 type ProfileCapabilityCode = PushProfileCapabilities['operations'][number]['code'];
 
 const PUSH_PROFILE_DRAFT_ACTIONS_ID = 'push-profile-draft-navigation-actions';
+const PUSH_PROFILE_AUTOSAVE_DELAY_MS = 600;
 
 const PUSH_PROFILE_DRAFT_SECTIONS = [
   { id: 'identity', label: 'Обзор', panelId: 'profile-draft-section-identity' },
-  { id: 'evaluators', label: 'Проверки', panelId: 'profile-draft-section-evaluators' },
+  { id: 'evaluators', label: 'Параметры расчёта', panelId: 'profile-draft-section-evaluators' },
   { id: 'formula', label: 'Расчёт оценки', panelId: 'profile-draft-section-formula' },
-  { id: 'publication', label: 'Проверка и публикация', panelId: 'profile-draft-section-publication' },
 ] as const;
 
 const EVALUATOR_TABLE_DESCRIPTION =
@@ -160,16 +157,15 @@ const EVALUATOR_TABLE_DESCRIPTION =
 const PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS = {
   groupLabel: 162,
   description: 240,
-  familyCode: 117,
-  status: 83,
+  enabled: 86,
   participation: 96,
+  accountingMode: 150,
+  groupAccountingMode: 110,
   weight: 68,
   groupWeightSum: 68,
   aggregation: 88,
   hardGate: 120,
   boundaries: 120,
-  version: 52,
-  releasePolicy: 122,
 } as const;
 
 // Text columns use a content-first layout: the title grows only until its
@@ -179,6 +175,10 @@ const PROFILE_GROUP_NAME_COLUMN_WIDTH = 'minmax(162px, max-content)';
 const PROFILE_GROUP_DESCRIPTION_COLUMN_WIDTH = 'minmax(240px, 1fr)';
 const PROFILE_EVALUATOR_NAME_COLUMN_WIDTH = 'minmax(240px, max-content)';
 const PROFILE_EVALUATOR_DESCRIPTION_COLUMN_WIDTH = 'minmax(240px, 1fr)';
+// The evaluator ranges are fixed two-decimal labels. Keep this track close to
+// their intrinsic content width so the compact table does not carry a second
+// empty gutter after the green range.
+const PROFILE_EVALUATOR_BOUNDARIES_COLUMN_WIDTH = 166;
 
 const PUSH_SCORE_THRESHOLD_OPERATOR_OPTIONS: InlineEditableSelectOption[] =
   PUSH_SCORE_THRESHOLD_OPERATORS.map(operator => ({
@@ -209,6 +209,10 @@ const formatPushScoreThreshold = (value: number): string => (
   })
 );
 
+const formatPushScoreThresholdInputValue = (value: number): string => (
+  formatPushScoreThreshold(value).replace(',', '.')
+);
+
 const parsePushScoreThreshold = (value: string): number | null => {
   const normalized = value.trim().replace(/\s/g, '').replace(',', '.');
   if (!normalized || normalized === '.') return null;
@@ -232,14 +236,15 @@ const DEFAULT_PUSH_SCORE_BAND_BOUNDARIES: PushScoreBandBoundaryValues = {
 
 const formatPushScoreWeight = (value: number): string => {
   const safeValue = Math.min(100, Math.max(0, Number.isFinite(value) ? value : 0));
-  return `${safeValue === 100
-    ? safeValue.toLocaleString('ru-RU', { maximumFractionDigits: 0, useGrouping: false })
-    : safeValue.toLocaleString('ru-RU', {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-      useGrouping: false,
-    })}%`;
+  return `${Math.round(safeValue).toLocaleString('ru-RU', {
+    maximumFractionDigits: 0,
+    useGrouping: false,
+  })}%`;
 };
+
+const formatPushScoreWeightInputValue = (value: number): string => (
+  formatPushScoreWeight(value).replace('%', '').replace(',', '.')
+);
 
 const parsePushScoreWeight = (value: string): number | null => {
   const normalized = value
@@ -249,36 +254,59 @@ const parsePushScoreWeight = (value: string): number | null => {
     .replace(',', '.');
   if (!normalized || normalized === '.') return null;
   const parsed = Number(normalized);
-  return Number.isFinite(parsed)
-    ? Math.min(100, Math.max(0, parsed))
-    : null;
+  if (!Number.isFinite(parsed) || !Number.isInteger(parsed)) return null;
+  return Math.min(100, Math.max(0, parsed));
 };
 
+export const formatPushEvaluatorCount = (count: number): string => {
+  const normalized = Math.max(0, Math.trunc(count));
+  const tens = normalized % 100;
+  const units = normalized % 10;
+  const label = tens >= 11 && tens <= 14
+    ? 'проверок'
+    : units === 1
+      ? 'проверка'
+      : units >= 2 && units <= 4
+        ? 'проверки'
+        : 'проверок';
+  return `${normalized} ${label}`;
+};
+
+const formatPushScoreGroupParticipationLabel = (participatesInCalculation: boolean): string => (
+  participatesInCalculation ? 'Учитывается' : 'Не учитывается'
+);
+
+/**
+ * The tables route ordinary wheel gestures to the page when their viewport is
+ * scrollable. Intercept a focused numeric editor during the capture phase so
+ * the configured numeric step wins before the table can consume the gesture.
+ */
 const nextPushScoreWheelValue = (
   event: React.WheelEvent<HTMLInputElement>,
-  value: number,
-  step: number,
   minimum: number,
   maximum: number,
-  isFocused: boolean,
+  step: number,
 ): number | null => {
+  const input = event.currentTarget;
   if (
-    event.currentTarget.disabled
-    || !isFocused
+    input.disabled
+    || input.ownerDocument.activeElement !== input
+    || event.ctrlKey
+    || event.metaKey
+    || event.shiftKey
     || event.deltaY === 0
-    || !Number.isFinite(value)
+    || Math.abs(event.deltaX) > Math.abs(event.deltaY)
   ) return null;
 
   event.preventDefault();
-  const direction = event.deltaY < 0 ? 1 : -1;
-  const precision = Math.max(0, String(step).split('.')[1]?.length ?? 0);
-  return Math.min(
-    maximum,
-    Math.max(
-      minimum,
-      Number((value + direction * step).toFixed(precision)),
-    ),
-  );
+  event.stopPropagation();
+
+  const current = Number(input.value);
+  if (!Number.isFinite(current)) return null;
+
+  const candidate = current + (event.deltaY < 0 ? step : -step);
+  const clamped = Math.min(maximum, Math.max(minimum, candidate));
+  return Math.round(clamped * 1_000_000) / 1_000_000;
 };
 
 const PushScoreThresholdCell = ({
@@ -339,25 +367,28 @@ const PushScoreThresholdCell = ({
       <PushInput
         className={styles.thresholdCellInput}
         size="small"
-        type="text"
-        inputMode="decimal"
+        type={isEditing ? 'number' : 'text'}
+        inputMode="numeric"
+        min={0}
+        max={1}
+        step={0.01}
         aria-label={thresholdAriaLabel}
         value={draftValue}
         disabled={disabled}
-        onFocus={() => setIsEditing(true)}
+        onFocus={() => {
+          setIsEditing(true);
+          setDraftValue(formatPushScoreThresholdInputValue(minimumScore));
+        }}
+        onWheelCapture={event => {
+          const next = nextPushScoreWheelValue(event, 0, 1, 0.01);
+          if (next === null) return;
+          setDraftValue(formatPushScoreThresholdInputValue(next));
+          onMinimumScoreChange(next);
+        }}
         onChange={(_, data) => {
           setDraftValue(data.value);
           const parsed = parsePushScoreThreshold(data.value);
           if (parsed !== null) onMinimumScoreChange(parsed);
-        }}
-        onWheel={event => {
-          const parsed = parsePushScoreThreshold(draftValue);
-          const next = parsed === null
-            ? null
-            : nextPushScoreWheelValue(event, parsed, 0.01, 0, 1, isEditing);
-          if (next === null) return;
-          setDraftValue(formatPushScoreThreshold(next));
-          onMinimumScoreChange(next);
         }}
         onBlur={() => {
           setIsEditing(false);
@@ -419,7 +450,64 @@ const PushScoreBlockingCell = ({
   </div>
 );
 
+const PushScoreEnabledCell = ({
+  enabled,
+  ariaLabel,
+  title,
+  onEnabledChange,
+}: {
+  enabled: boolean;
+  ariaLabel: string;
+  title: string;
+  onEnabledChange: (enabled: boolean) => void;
+}) => (
+  <div
+    className={`${styles.blockingCell} ${styles.enabledStatusCell}`}
+    data-table-cell-control="true"
+    title={title}
+  >
+    <button
+      type="button"
+      className={styles.tableStatusTextToggle}
+      aria-label={ariaLabel}
+      aria-pressed={enabled}
+      title={title}
+      onClick={event => {
+        event.stopPropagation();
+        onEnabledChange(!enabled);
+      }}
+    >
+      <TableStatusBadge
+        tone={enabled ? 'info' : 'neutral'}
+        title={enabled ? 'Включена' : 'Выключена'}
+      >
+        {enabled ? 'Включена' : 'Выключена'}
+      </TableStatusBadge>
+    </button>
+  </div>
+);
+
 type PushScoreBoundaryField = keyof PushScoreBandBoundaryValues;
+type PushScoreTransitionBoundaryField = Exclude<
+  PushScoreBoundaryField,
+  'redLowerInclusive'
+>;
+
+const formatPushScoreBoundaryRange = (
+  values: PushScoreBandBoundaryValues,
+  field: PushScoreBoundaryField,
+): string => {
+  switch (field) {
+    case 'redLowerInclusive':
+      return values.redLowerInclusive === 0
+        ? `<${formatPushScoreThreshold(values.yellowLowerInclusive)}`
+        : `${formatPushScoreThreshold(values.redLowerInclusive)}-${formatPushScoreThreshold(values.yellowLowerInclusive)}`;
+    case 'yellowLowerInclusive':
+      return `${formatPushScoreThreshold(values.yellowLowerInclusive)}-${formatPushScoreThreshold(values.greenLowerInclusive)}`;
+    case 'greenLowerInclusive':
+      return `≥ ${formatPushScoreThreshold(values.greenLowerInclusive)}`;
+  }
+};
 
 const PUSH_SCORE_BOUNDARY_FIELDS: Array<{
   key: PushScoreBoundaryField;
@@ -443,11 +531,28 @@ const PUSH_SCORE_BOUNDARY_FIELDS: Array<{
   },
 ];
 
+const PUSH_SCORE_TRANSITION_BOUNDARY_FIELDS: Array<{
+  key: PushScoreTransitionBoundaryField;
+  tone: Extract<TableStatusTone, 'success' | 'warning'>;
+  label: string;
+}> = [
+  {
+    key: 'yellowLowerInclusive',
+    tone: 'warning',
+    label: 'Граница жёлтой зоны',
+  },
+  {
+    key: 'greenLowerInclusive',
+    tone: 'success',
+    label: 'Граница зелёной зоны',
+  },
+];
+
 const isValidPushScoreBoundaryValues = (
   values: PushScoreBandBoundaryValues,
 ): boolean => values.redLowerInclusive >= 0
-  && values.redLowerInclusive <= values.yellowLowerInclusive
-  && values.yellowLowerInclusive <= values.greenLowerInclusive
+  && values.redLowerInclusive < values.yellowLowerInclusive
+  && values.yellowLowerInclusive < values.greenLowerInclusive
   && values.greenLowerInclusive < 1;
 
 const PushScoreBoundariesCell = ({
@@ -455,12 +560,16 @@ const PushScoreBoundariesCell = ({
   disabled = false,
   label,
   title,
+  displayRanges = false,
+  twoBoundaryEditor = false,
   onChange,
 }: {
   values: PushScoreBandBoundaryValues;
   disabled?: boolean;
   label: string;
   title?: string;
+  displayRanges?: boolean;
+  twoBoundaryEditor?: boolean;
   onChange: (values: PushScoreBandBoundaryValues) => void;
 }) => {
   const [draftValues, setDraftValues] = useState(() => ({
@@ -469,15 +578,17 @@ const PushScoreBoundariesCell = ({
     greenLowerInclusive: formatPushScoreThreshold(values.greenLowerInclusive),
   }));
   const [editingField, setEditingField] = useState<PushScoreBoundaryField | null>(null);
+  const [twoBoundaryEditorOpen, setTwoBoundaryEditorOpen] = useState(false);
+  const twoBoundaryEditorTriggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (editingField !== null) return;
+    if (editingField !== null || twoBoundaryEditorOpen) return;
     setDraftValues({
       redLowerInclusive: formatPushScoreThreshold(values.redLowerInclusive),
       yellowLowerInclusive: formatPushScoreThreshold(values.yellowLowerInclusive),
       greenLowerInclusive: formatPushScoreThreshold(values.greenLowerInclusive),
     });
-  }, [editingField, values]);
+  }, [editingField, twoBoundaryEditorOpen, values]);
 
   const resetDraft = () => setDraftValues({
     redLowerInclusive: formatPushScoreThreshold(values.redLowerInclusive),
@@ -503,36 +614,159 @@ const PushScoreBoundariesCell = ({
     }));
   };
 
-  const updateFieldFromWheel = (
-    event: React.WheelEvent<HTMLInputElement>,
-    field: PushScoreBoundaryField,
-  ) => {
+  const openTwoBoundaryEditor = () => {
+    if (disabled) return;
+    setDraftValues({
+      redLowerInclusive: formatPushScoreThresholdInputValue(0),
+      yellowLowerInclusive: formatPushScoreThresholdInputValue(values.yellowLowerInclusive),
+      greenLowerInclusive: formatPushScoreThresholdInputValue(values.greenLowerInclusive),
+    });
+    setTwoBoundaryEditorOpen(true);
+  };
+
+  const closeTwoBoundaryEditor = () => {
+    setTwoBoundaryEditorOpen(false);
+  };
+
+  const resetTwoBoundaryDraft = () => setDraftValues({
+    redLowerInclusive: formatPushScoreThresholdInputValue(0),
+    yellowLowerInclusive: formatPushScoreThresholdInputValue(values.yellowLowerInclusive),
+    greenLowerInclusive: formatPushScoreThresholdInputValue(values.greenLowerInclusive),
+  });
+
+  const twoBoundaryLimits = (field: PushScoreTransitionBoundaryField) => ({
+    minimum: field === 'yellowLowerInclusive' ? 0 : values.yellowLowerInclusive,
+    maximum: field === 'yellowLowerInclusive' ? values.greenLowerInclusive : 0.99,
+  });
+
+  const nextTwoBoundaryValues = (
+    field: PushScoreTransitionBoundaryField,
+    value: number,
+  ): PushScoreBandBoundaryValues => ({
+    ...values,
+    redLowerInclusive: 0,
+    [field]: value,
+  });
+
+  const commitTwoBoundaryField = (field: PushScoreTransitionBoundaryField) => {
     const parsed = parsePushScoreThreshold(draftValues[field]);
-    if (parsed === null) return;
-    const fieldIndex = PUSH_SCORE_BOUNDARY_FIELDS.findIndex(candidate => candidate.key === field);
-    const minimum = fieldIndex === 0
-      ? 0
-      : values[PUSH_SCORE_BOUNDARY_FIELDS[fieldIndex - 1].key];
-    const maximum = fieldIndex === PUSH_SCORE_BOUNDARY_FIELDS.length - 1
-      ? 0.99
-      : values[PUSH_SCORE_BOUNDARY_FIELDS[fieldIndex + 1].key];
-    const nextValue = nextPushScoreWheelValue(
-      event,
-      parsed,
-      0.01,
-      minimum,
-      maximum,
-      editingField === field,
-    );
-    if (nextValue === null) return;
-    const next = { ...values, [field]: nextValue };
-    if (!isValidPushScoreBoundaryValues(next)) return;
+    if (parsed === null) {
+      resetTwoBoundaryDraft();
+      return;
+    }
+    const next = nextTwoBoundaryValues(field, parsed);
+    if (!isValidPushScoreBoundaryValues(next)) {
+      resetTwoBoundaryDraft();
+      return;
+    }
+    onChange(next);
     setDraftValues(current => ({
       ...current,
-      [field]: formatPushScoreThreshold(nextValue),
+      [field]: formatPushScoreThresholdInputValue(parsed),
     }));
-    onChange(next);
   };
+
+  if (twoBoundaryEditor) {
+    return (
+      <div
+        className={styles.boundariesCell}
+        data-table-cell-control="true"
+        title={title}
+        aria-label={label}
+      >
+        <Popover
+          triggerRef={twoBoundaryEditorTriggerRef}
+          isOpen={twoBoundaryEditorOpen}
+          onClose={closeTwoBoundaryEditor}
+          position="bottom-start"
+          ariaLabel={`Настройка ${label}`}
+          trigger={(
+            <button
+              ref={twoBoundaryEditorTriggerRef}
+              className={styles.boundariesRangeTrigger}
+              type="button"
+              disabled={disabled}
+              aria-label={`Настроить ${label}`}
+              onClick={event => {
+                event.stopPropagation();
+                openTwoBoundaryEditor();
+              }}
+            >
+              {PUSH_SCORE_BOUNDARY_FIELDS.map(field => (
+                <TableStatusBadge
+                  key={field.key}
+                  tone={field.tone}
+                  className={styles.boundaryBadge}
+                  data-boundary-tone={field.tone}
+                >
+                  <span className={styles.boundaryRangeValue}>
+                    {formatPushScoreBoundaryRange(values, field.key)}
+                  </span>
+                </TableStatusBadge>
+              ))}
+            </button>
+          )}
+        >
+          <div className={styles.boundariesEditor}>
+            {PUSH_SCORE_TRANSITION_BOUNDARY_FIELDS.map(field => {
+              const { minimum, maximum } = twoBoundaryLimits(field.key);
+              return (
+                <label className={styles.boundariesEditorField} key={field.key}>
+                  <span>{field.label}</span>
+                  <PushInput
+                    className={styles.boundariesEditorInput}
+                    size="small"
+                    type="number"
+                    inputMode="decimal"
+                    min={minimum}
+                    max={maximum}
+                    step={0.01}
+                    aria-label={`${field.label} ${label}`}
+                    value={draftValues[field.key]}
+                    disabled={disabled}
+                    onWheelCapture={event => {
+                      const nextValue = nextPushScoreWheelValue(
+                        event,
+                        minimum,
+                        maximum,
+                        0.01,
+                      );
+                      if (nextValue === null) return;
+                      const next = nextTwoBoundaryValues(field.key, nextValue);
+                      if (!isValidPushScoreBoundaryValues(next)) return;
+                      setDraftValues(current => ({
+                        ...current,
+                        [field.key]: formatPushScoreThresholdInputValue(nextValue),
+                      }));
+                      onChange(next);
+                    }}
+                    onChange={(_, data) => {
+                      const parsed = parsePushScoreThreshold(data.value);
+                      if (parsed === null) {
+                        setDraftValues(current => ({ ...current, [field.key]: data.value }));
+                        return;
+                      }
+                      const next = nextTwoBoundaryValues(field.key, parsed);
+                      if (!isValidPushScoreBoundaryValues(next)) {
+                        setDraftValues(current => ({
+                          ...current,
+                          [field.key]: formatPushScoreThresholdInputValue(values[field.key]),
+                        }));
+                        return;
+                      }
+                      setDraftValues(current => ({ ...current, [field.key]: data.value }));
+                      onChange(next);
+                    }}
+                    onBlur={() => commitTwoBoundaryField(field.key)}
+                  />
+                </label>
+              );
+            })}
+          </div>
+        </Popover>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -541,38 +775,84 @@ const PushScoreBoundariesCell = ({
       title={title}
       aria-label={label}
     >
-      {PUSH_SCORE_BOUNDARY_FIELDS.map(field => (
-        <div className={styles.boundaryItem} key={field.key}>
-          <TableStatusBadge
-            tone={field.tone}
-            className={styles.boundaryBadge}
-            data-boundary-tone={field.tone}
-          >
-            <PushInput
-              className={styles.boundaryInput}
-              size="small"
-              type="text"
-              inputMode="decimal"
-              aria-label={`${field.label} ${label}`}
-              value={draftValues[field.key]}
-              disabled={disabled}
-              onFocus={() => setEditingField(field.key)}
-              onChange={(_, data) => {
-                setDraftValues(current => ({ ...current, [field.key]: data.value }));
-                const parsed = parsePushScoreThreshold(data.value);
-                if (parsed === null) return;
-                const next = { ...values, [field.key]: parsed };
-                if (isValidPushScoreBoundaryValues(next)) onChange(next);
-              }}
-              onWheel={event => updateFieldFromWheel(event, field.key)}
-              onBlur={() => {
-                commitField(field.key);
-                setEditingField(null);
-              }}
-            />
-          </TableStatusBadge>
-        </div>
-      ))}
+      {PUSH_SCORE_BOUNDARY_FIELDS.map((field, fieldIndex) => {
+        const minimum = fieldIndex === 0
+          ? 0
+          : values[PUSH_SCORE_BOUNDARY_FIELDS[fieldIndex - 1].key];
+        const maximum = fieldIndex === PUSH_SCORE_BOUNDARY_FIELDS.length - 1
+          ? 0.99
+          : values[PUSH_SCORE_BOUNDARY_FIELDS[fieldIndex + 1].key];
+        const displayValue = displayRanges && editingField === null
+          ? formatPushScoreBoundaryRange(values, field.key)
+          : draftValues[field.key];
+
+        return (
+          <div className={styles.boundaryItem} key={field.key}>
+            <TableStatusBadge
+              tone={field.tone}
+              className={styles.boundaryBadge}
+              data-boundary-tone={field.tone}
+            >
+              <PushInput
+                className={styles.boundaryInput}
+                size="small"
+                type={editingField === field.key ? 'number' : 'text'}
+                inputMode="decimal"
+                min={minimum}
+                max={maximum}
+                step={0.01}
+                aria-label={`${field.label} ${label}`}
+                value={displayValue}
+                disabled={disabled}
+                onFocus={() => {
+                  setEditingField(field.key);
+                  setDraftValues(current => ({
+                    ...current,
+                    [field.key]: formatPushScoreThresholdInputValue(values[field.key]),
+                  }));
+                }}
+                onWheelCapture={event => {
+                  const nextValue = nextPushScoreWheelValue(
+                    event,
+                    minimum,
+                    maximum,
+                    0.01,
+                  );
+                  if (nextValue === null) return;
+                  const next = { ...values, [field.key]: nextValue };
+                  if (!isValidPushScoreBoundaryValues(next)) return;
+                  setDraftValues(current => ({
+                    ...current,
+                    [field.key]: formatPushScoreThresholdInputValue(nextValue),
+                  }));
+                  onChange(next);
+                }}
+                onChange={(_, data) => {
+                  const parsed = parsePushScoreThreshold(data.value);
+                  if (parsed === null) {
+                    setDraftValues(current => ({ ...current, [field.key]: data.value }));
+                    return;
+                  }
+                  const next = { ...values, [field.key]: parsed };
+                  if (!isValidPushScoreBoundaryValues(next)) {
+                    setDraftValues(current => ({
+                      ...current,
+                      [field.key]: formatPushScoreThresholdInputValue(values[field.key]),
+                    }));
+                    return;
+                  }
+                  setDraftValues(current => ({ ...current, [field.key]: data.value }));
+                  onChange(next);
+                }}
+                onBlur={() => {
+                  commitField(field.key);
+                  setEditingField(null);
+                }}
+              />
+            </TableStatusBadge>
+          </div>
+        );
+      })}
     </div>
   );
 };
@@ -608,12 +888,14 @@ const PushScoreReadOnlyBlockingCell = ({
 const PushScoreWeightCell = ({
   value,
   disabled = false,
+  tone,
   ariaLabel,
   title,
   onChange,
 }: {
   value: number;
   disabled?: boolean;
+  tone?: 'success' | 'danger';
   ariaLabel: string;
   title?: string;
   onChange: (weight: number) => void;
@@ -642,31 +924,32 @@ const PushScoreWeightCell = ({
       title={title}
     >
       <PushInput
-        className={styles.weightCellInput}
+        className={`${styles.weightCellInput} ${styles.weightTone}`}
+        data-tone={tone}
         size="small"
-        type="text"
+        type={isEditing ? 'number' : 'text'}
         inputMode="decimal"
+        min={0}
+        max={100}
+        step={1}
         aria-label={ariaLabel}
         value={draftValue}
         disabled={disabled}
         onFocus={event => {
           setIsEditing(true);
-          setDraftValue(String(value));
+          setDraftValue(formatPushScoreWeightInputValue(value));
           event.currentTarget.select();
+        }}
+        onWheelCapture={event => {
+          const next = nextPushScoreWheelValue(event, 0, 100, 1);
+          if (next === null) return;
+          setDraftValue(formatPushScoreWeightInputValue(next));
+          onChange(next);
         }}
         onChange={(_, data) => {
           setDraftValue(data.value);
           const parsed = parsePushScoreWeight(data.value);
           if (parsed !== null) onChange(parsed);
-        }}
-        onWheel={event => {
-          const parsed = parsePushScoreWeight(draftValue);
-          const next = parsed === null
-            ? null
-            : nextPushScoreWheelValue(event, parsed, 1, 0, 100, isEditing);
-          if (next === null) return;
-          setDraftValue(formatPushScoreWeight(next));
-          onChange(next);
         }}
         onBlur={() => {
           setIsEditing(false);
@@ -706,7 +989,12 @@ const scrollProfileDraftSection = (
   const target = document.getElementById(panelId);
   if (!target) return;
 
-  const rail = target.closest<HTMLElement>('aside[aria-label="Сводка профиля"]');
+  const workspace = target.closest<HTMLElement>(
+    '[data-push-profile-v1-ui][data-push-quality-scroll-container="true"]',
+  ) ?? target.closest<HTMLElement>('[data-push-profile-v1-ui]');
+  const rail = target.closest<HTMLElement>(
+    '[data-push-quality-scroll-region="summary"]',
+  );
   const railOwnsScroll = Boolean(
     rail
     && (
@@ -714,9 +1002,7 @@ const scrollProfileDraftSection = (
       || rail.scrollHeight > rail.clientHeight + 1
     ),
   );
-  const container = railOwnsScroll
-    ? rail
-    : target.closest<HTMLElement>('[data-push-profile-v1-ui]');
+  const container = railOwnsScroll ? rail : workspace;
   if (!container) return;
 
   const containerBounds = container.getBoundingClientRect();
@@ -754,8 +1040,23 @@ const displayVersionNumber = (value: string): string => (
 );
 
 type EvaluatorGroupingMode = 'none' | 'family' | 'selection';
-type EvaluatorFilterKey = 'selection' | 'group' | 'references';
+type EvaluatorFilterKey = 'selection' | 'accountingMode' | 'references';
 type EvaluatorReferenceFilter = 'REQUIRED' | 'NOT_REQUIRED';
+
+const PUSH_SCORE_ACCOUNTING_MODE = {
+  EXCLUDED: '__push-score-excluded__',
+  STANDALONE: '__push-score-standalone__',
+} as const;
+
+const formatPushScoreAccountingModeLabel = (
+  value: string,
+  scoreGroupLabels: ReadonlyMap<string, string>,
+): string => {
+  if (value === PUSH_SCORE_ACCOUNTING_MODE.EXCLUDED) return 'Не учитывается';
+  if (value === PUSH_SCORE_ACCOUNTING_MODE.STANDALONE) return 'Учитывается';
+  const groupLabel = scoreGroupLabels.get(value);
+  return groupLabel ? `${groupLabel} (группа)` : value;
+};
 
 const PROFILE_EVALUATORS_GROUPING_STORAGE_KEY =
   'push-profile-draft-evaluators-grouping';
@@ -765,12 +1066,12 @@ EvaluatorFilterKey,
 boolean
 > = {
   selection: true,
-  group: true,
+  accountingMode: true,
   references: true,
 };
 
 const isEvaluatorFilterKey = (key: string): key is EvaluatorFilterKey => (
-  key === 'selection' || key === 'group' || key === 'references'
+  key === 'selection' || key === 'accountingMode' || key === 'references'
 );
 
 const initialEvaluatorGroupingMode = (): EvaluatorGroupingMode => {
@@ -821,20 +1122,6 @@ const tableStatusTone = (status: string): TableStatusTone => {
   return tone;
 };
 
-const validationFieldLabel = (fieldPath: string): string => {
-  const labels: Array<[string, string]> = [
-    ['evaluatorBindings', 'Проверки'],
-    ['scoreFormula', 'Расчёт оценки'],
-    ['description', 'Описание'],
-    ['name', 'Название профиля'],
-  ];
-  return labels.find(([path]) => (
-    fieldPath === path
-    || fieldPath.startsWith(`${path}.`)
-    || fieldPath.startsWith(`${path}[`)
-  ))?.[1] ?? 'Настройки профиля';
-};
-
 const ProfileLoading = ({ label = 'Загружаем профили…' }) => (
   <PushPageState kind="loading" title={label} />
 );
@@ -867,7 +1154,8 @@ const PushProfileCatalogView = ({
     field: 'name',
     desc: false,
   });
-  const [deletingFamilyId, setDeletingFamilyId] = useState<string | null>(null);
+  const [deletingFamilyIds, setDeletingFamilyIds] = useState<Set<string>>(new Set());
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [resumingFamilyId, setResumingFamilyId] = useState<string | null>(null);
   const [resumeError, setResumeError] = useState<string | null>(null);
@@ -923,16 +1211,63 @@ const PushProfileCatalogView = ({
     const href = familyHref(family);
     if (href) window.open(href, '_blank', 'noopener,noreferrer');
   };
-  const deleteFamily = async (family: PushProfileFamily) => {
-    if (!canDeleteFamily(family) || deletingFamilyId) return;
-
+  const deleteFamilyResources = async (family: PushProfileFamily) => {
     const isDraft = family.status === 'DRAFT';
     const removesFamilyFromCatalog = family.status === 'ABANDONED'
       || family.status === 'RETIRED'
       || (isDraft && family.latestVersion === null);
+    if (isDraft && family.draftId) {
+      const currentDraft = await getPushProfileDraft(projectId, family.draftId);
+      if (currentDraft.resource.status !== 'DRAFT') {
+        throw new Error('Черновик уже недоступен для удаления. Обновите список профилей.');
+      }
+      await abandonPushProfileDraft(
+        projectId,
+        family.draftId,
+        currentDraft.etag,
+        createPushProfileIdempotencyKey('delete-draft'),
+      );
+      if (removesFamilyFromCatalog) {
+        await deletePushProfileFamily(
+          projectId,
+          family.profileFamilyId,
+          createPushProfileIdempotencyKey('delete-family'),
+        );
+      }
+    } else if (family.status === 'PUBLISHED' && family.latestVersion !== null) {
+      await retirePushProfileVersion(
+        projectId,
+        family.profileFamilyId,
+        family.latestVersion,
+        'REMOVED_BY_USER',
+        createPushProfileIdempotencyKey('delete-profile'),
+      );
+    } else if (removesFamilyFromCatalog) {
+      await deletePushProfileFamily(
+        projectId,
+        family.profileFamilyId,
+        createPushProfileIdempotencyKey('delete-family'),
+      );
+    }
+  };
+  const deleteFamilies = async (familiesToDelete: PushProfileFamily[]) => {
+    if (deletingFamilyIds.size > 0 || resumingFamilyId || familiesToDelete.length === 0) return;
+    if (familiesToDelete.some(family => !canDeleteFamily(family))) return;
+
+    const isBulk = familiesToDelete.length > 1;
+    const familyIds = new Set(familiesToDelete.map(family => family.profileFamilyId));
+    const familyNames = familiesToDelete.map(family => `«${family.name}»`).join(', ');
+    const family = familiesToDelete[0];
+    const isDraft = family.status === 'DRAFT';
     const removesAlreadyClosedFamily = family.status === 'ABANDONED'
       || family.status === 'RETIRED';
-    const confirmed = await confirmAction({
+    const confirmed = await confirmAction(isBulk ? {
+      title: `Удалить выбранные профили (${familiesToDelete.length})?`,
+      message: `Будут обработаны выбранные профили: ${familyNames}. Для каждого профиля выполнится действие удаления согласно его статусу, история сохранится.`,
+      confirmLabel: `Удалить ${familiesToDelete.length}`,
+      cancelLabel: 'Отмена',
+      tone: 'danger',
+    } : {
       title: removesAlreadyClosedFamily
         ? 'Удалить профиль из списка?'
         : isDraft ? 'Удалить черновик профиля?' : 'Удалить профиль?',
@@ -949,51 +1284,36 @@ const PushProfileCatalogView = ({
     });
     if (!confirmed) return;
 
-    setDeletingFamilyId(family.profileFamilyId);
+    setDeletingFamilyIds(familyIds);
     setDeleteError(null);
+    let completedCount = 0;
     try {
-      if (isDraft && family.draftId) {
-        const currentDraft = await getPushProfileDraft(projectId, family.draftId);
-        if (currentDraft.resource.status !== 'DRAFT') {
-          throw new Error('Черновик уже недоступен для удаления. Обновите список профилей.');
-        }
-        await abandonPushProfileDraft(
-          projectId,
-          family.draftId,
-          currentDraft.etag,
-          createPushProfileIdempotencyKey('delete-draft'),
-        );
-        if (removesFamilyFromCatalog) {
-          await deletePushProfileFamily(
-            projectId,
-            family.profileFamilyId,
-            createPushProfileIdempotencyKey('delete-family'),
-          );
-        }
-      } else if (family.status === 'PUBLISHED' && family.latestVersion !== null) {
-        await retirePushProfileVersion(
-          projectId,
-          family.profileFamilyId,
-          family.latestVersion,
-          'REMOVED_BY_USER',
-          createPushProfileIdempotencyKey('delete-profile'),
-        );
-      } else if (removesFamilyFromCatalog) {
-        await deletePushProfileFamily(
-          projectId,
-          family.profileFamilyId,
-          createPushProfileIdempotencyKey('delete-family'),
-        );
+      for (const familyToDelete of familiesToDelete) {
+        await deleteFamilyResources(familyToDelete);
+        completedCount += 1;
       }
-      await families.refetch();
+      setSelectedIds(current => {
+        const next = new Set(current);
+        familyIds.forEach(id => next.delete(id));
+        return next;
+      });
     } catch (error) {
-      setDeleteError(pushProfileErrorMessage(error));
+      const prefix = isBulk && completedCount > 0
+        ? `Удалено ${completedCount} из ${familiesToDelete.length} выбранных профилей. `
+        : '';
+      setDeleteError(`${prefix}${pushProfileErrorMessage(error)}`);
+      setSelectedIds(current => {
+        const next = new Set(current);
+        familiesToDelete.slice(0, completedCount).forEach(item => next.delete(item.profileFamilyId));
+        return next;
+      });
     } finally {
-      setDeletingFamilyId(null);
+      await families.refetch();
+      setDeletingFamilyIds(new Set());
     }
   };
   const continueProfileWork = async (family: PushProfileFamily) => {
-    if (!canContinueFamily(family) || deletingFamilyId || resumingFamilyId) return;
+    if (!canContinueFamily(family) || deletingFamilyIds.size > 0 || resumingFamilyId) return;
 
     if (family.status === 'DRAFT') {
       openFamilyInNewTab(family);
@@ -1052,23 +1372,30 @@ const PushProfileCatalogView = ({
       setResumingFamilyId(null);
     }
   };
-  const getProfileContextMenuItems = (family: PushProfileFamily): ContextMenuItem[] => {
-    const actionBusy = deletingFamilyId !== null || resumingFamilyId !== null;
+  const getProfileContextMenuItems = (
+    family: PushProfileFamily,
+    actionItems: PushProfileFamily[],
+  ): ContextMenuItem[] => {
+    const actionBusy = deletingFamilyIds.size > 0 || resumingFamilyId !== null;
+    const hasMultipleSelection = actionItems.length > 1;
+    const allSelectedFamiliesCanBeDeleted = actionItems.every(canDeleteFamily);
     return [
       {
         key: 'continue',
         label: 'Продолжить работу',
         icon: <Pencil size={16} aria-hidden="true" />,
-        disabled: !canContinueFamily(family) || actionBusy,
+        disabled: hasMultipleSelection || !canContinueFamily(family) || actionBusy,
         onClick: () => { void continueProfileWork(family); },
       },
       {
         key: 'delete',
-        label: 'Удалить',
+        label: hasMultipleSelection
+          ? `Удалить выбранные (${actionItems.length})`
+          : 'Удалить',
         icon: <Trash2 size={16} aria-hidden="true" />,
         variant: 'danger',
-        disabled: !canDeleteFamily(family) || actionBusy,
-        onClick: () => { void deleteFamily(family); },
+        disabled: !allSelectedFamiliesCanBeDeleted || actionBusy,
+        onClick: () => { void deleteFamilies(actionItems); },
       },
     ];
   };
@@ -1226,8 +1553,10 @@ const PushProfileCatalogView = ({
         getItemId={(family) => family.profileFamilyId}
         getRowLabel={(family) => family.name}
         getAdditionalContextMenuItems={canEdit ? getProfileContextMenuItems : undefined}
-        processingIds={deletingFamilyId || resumingFamilyId
-          ? new Set([deletingFamilyId, resumingFamilyId].filter(
+        selectedIds={selectedIds}
+        onSelectIds={setSelectedIds}
+        processingIds={deletingFamilyIds.size > 0 || resumingFamilyId
+          ? new Set([...deletingFamilyIds, resumingFamilyId].filter(
             (id): id is string => Boolean(id),
           ))
           : undefined}
@@ -1283,35 +1612,14 @@ type FormUpdater = (update: (current: PushProfileForm) => PushProfileForm) => vo
 type DraftNotice = { intent: 'success' | 'warning'; message: string };
 type VersionProfileTitle = { routeKey: string; name: string };
 
-const PushScoreWeightSummary = ({ formula }: {
-  formula: PushScoreFormulaDefinition;
-}) => {
-  const groupWeightTotal = formula.groups.reduce((sum, group) => sum + group.weight, 0);
-  const standaloneWeightTotal = formula.evaluatorWeights
-    .filter(member => member.groupId === null)
-    .reduce((sum, member) => sum + member.weight, 0);
-  const topLevelWeightTotal = groupWeightTotal + standaloneWeightTotal;
-
-  return (
-    <div
-      className={styles.weightSummary}
-      data-valid={topLevelWeightTotal === 100}
-      data-weight-summary="true"
-      role="status"
-      aria-live="polite"
-    >
-      <strong>{topLevelWeightTotal}%</strong>
-      <span>Сумма весов групп и самостоятельных проверок должна быть 100%</span>
-    </div>
-  );
-};
-
 const PushScoreWeightRepairNotice = ({
   formula,
   update,
+  evaluatorLabels,
 }: {
   formula: PushScoreFormulaDefinition;
   update: FormUpdater;
+  evaluatorLabels?: ReadonlyMap<string, string>;
 }) => {
   const weightCapacityIssues = useMemo(
     () => pushScoreFormulaWeightCapacityIssues(formula),
@@ -1322,7 +1630,24 @@ const PushScoreWeightRepairNotice = ({
     [formula],
   );
 
-  if (weightCapacityIssues.length > 0 || !rebalanceProposal) return null;
+  if (weightCapacityIssues.length > 0) {
+    return (
+      <PushFeedbackBanner
+        intent="error"
+        title="Невозможно распределить положительные веса"
+      >
+        <PushFeedbackBody>
+          {weightCapacityIssues.map(issue => (
+            <p key={issue.groupId}>
+              В группе «{issue.groupLabel}» {issue.memberCount} проверок. Максимум —{' '}
+              {issue.maximumMembers}; распределите проверки между группами.
+            </p>
+          ))}
+        </PushFeedbackBody>
+      </PushFeedbackBanner>
+    );
+  }
+  if (!rebalanceProposal) return null;
 
   return (
     <div
@@ -1340,16 +1665,20 @@ const PushScoreWeightRepairNotice = ({
       </div>
       <ul className={styles.weightRepairDiff} aria-label="Изменения весов">
         {rebalanceProposal.changes.map((change) => {
-          const groupLabel = change.groupId
-            ? formula.groups.find(group => group.groupId === change.groupId)?.label
-              ?? 'Группа'
-            : 'Самостоятельная проверка';
+          const groupId = change.scope === 'GROUP' ? change.id : change.groupId;
+          const groupLabel = groupId
+            ? formula.groups.find(group => group.groupId === groupId)?.label
+              ?? 'Без названия'
+            : null;
+          const changeLabel = change.scope === 'GROUP'
+            ? `Группа ${groupLabel}`
+            : `${evaluatorLabels?.get(change.id) ?? 'Проверка'}${groupLabel
+              ? ` (${groupLabel})`
+              : ''}`;
           return (
             <li key={`${change.scope}:${change.groupId ?? ''}:${change.id}`}>
-              <code>{change.scope === 'GROUP'
-                ? `Группа ${change.id}`
-                : `${change.id} · ${groupLabel}`}</code>
-              <span>{change.from}% → {change.to}%</span>
+              <span className={styles.weightRepairChangeLabel}>{changeLabel}</span>
+              <span className={styles.weightRepairChangeValue}>{change.from}% → {change.to}%</span>
             </li>
           );
         })}
@@ -1361,7 +1690,7 @@ const PushScoreWeightRepairNotice = ({
           scoreFormula: rebalanceProposal.formula,
         }))}
       >
-        Применить это перераспределение
+        Применить все
       </Button>
     </div>
   );
@@ -1470,7 +1799,7 @@ const DraftEvaluatorVersionSelect = ({
           version.evaluatorVersionId === currentValue
         ));
         const label = selectedVersion
-          ? displayVersionNumber(selectedVersion.policyVersion)
+          ? `v${displayVersionNumber(selectedVersion.policyVersion)}`
           : currentValue ? 'Сохранённая версия' : 'Выберите версию';
         return <TableStatusBadge tone={currentValue ? 'info' : 'neutral'}>{label}</TableStatusBadge>;
       }}
@@ -1480,6 +1809,13 @@ const DraftEvaluatorVersionSelect = ({
 
 type FormulaGroup = PushScoreFormulaDefinition['groups'][number];
 type FormulaMember = PushScoreFormulaDefinition['evaluatorWeights'][number];
+
+const sortFormulaGroupsByLabel = (groups: readonly FormulaGroup[]): FormulaGroup[] => (
+  [...groups].sort((left, right) => (
+    left.label.localeCompare(right.label, 'ru-RU', { sensitivity: 'base' })
+      || left.groupId.localeCompare(right.groupId)
+  ))
+);
 
 type GroupTableFilterKey = 'enabled' | 'hardGate';
 type GroupTableFilterValue = 'ALL' | 'ENABLED' | 'DISABLED';
@@ -1555,7 +1891,9 @@ const PushProfileGroupsTable = ({
   onGroupChange,
   onBoundariesChange,
   onGroupCountClick,
+  onGroupClick,
   onDeleteGroup,
+  paginationTarget,
 }: {
   formula: PushScoreFormulaDefinition;
   groups: FormulaGroup[];
@@ -1571,7 +1909,9 @@ const PushProfileGroupsTable = ({
     values: PushScoreBandBoundaryValues,
   ) => void;
   onGroupCountClick: (groupId: string) => void;
+  onGroupClick: (group: GroupTableRow) => void;
   onDeleteGroup: (group: GroupTableRow) => void;
+  paginationTarget?: HTMLElement | null;
 }) => {
   const [search, setSearch] = useState('');
   const [enabledFilter, setEnabledFilter] = useState<GroupTableFilterValue>('ALL');
@@ -1584,7 +1924,6 @@ const PushProfileGroupsTable = ({
     field: 'label',
     desc: false,
   }]);
-  const groupNameInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const sortState = sortStates[0] ?? { field: 'label', desc: false };
   const evaluatorWeightSumsByGroup = useMemo(() => {
     const sums = new Map<string, number>();
@@ -1594,6 +1933,10 @@ const PushProfileGroupsTable = ({
     });
     return sums;
   }, [formula.evaluatorWeights]);
+  const topLevelWeightTotal = groups.reduce((sum, group) => sum + group.weight, 0)
+    + formula.evaluatorWeights
+      .filter(member => member.groupId === null)
+      .reduce((sum, member) => sum + member.weight, 0);
   const rows = useMemo<GroupTableRow[]>(() => groups.map(group => ({
     ...group,
     aggregation: group.aggregation ?? 'AVERAGE',
@@ -1624,11 +1967,6 @@ const PushProfileGroupsTable = ({
       return matchesSearch && matchesEnabled && matchesHardGate;
     });
   }, [enabledFilter, hardGateFilter, rows, search]);
-  const focusGroupName = (row: GroupTableRow) => {
-    const input = groupNameInputRefs.current[row.groupId];
-    input?.focus();
-    input?.select();
-  };
   const enabledFilterOptions = useMemo(() => ([
     {
       value: 'ENABLED',
@@ -1703,16 +2041,9 @@ const PushProfileGroupsTable = ({
       order: 1,
       sortValue: row => row.label,
       render: row => (
-        <PushInput
-          className={styles.groupTableInput}
-          size="small"
-          ref={input => {
-            groupNameInputRefs.current[row.groupId] = input;
-          }}
-          aria-label={`Название группы в таблице «${row.label}»`}
-          value={row.label}
-          onChange={(_, data) => onGroupChange(row.groupId, { label: data.value })}
-        />
+        <span className={styles.profileNameStatic} title={row.label}>
+          {row.label}
+        </span>
       ),
     },
     {
@@ -1727,15 +2058,9 @@ const PushProfileGroupsTable = ({
       order: 2,
       sortValue: row => row.description,
       render: row => (
-        <PushInput
-          className={styles.groupTableInput}
-          size="small"
-          aria-label={`Описание группы в таблице «${row.label}»`}
-          value={row.description}
-          onChange={(_, data) => onSettingsChange(row.groupId, {
-            description: data.value,
-          })}
-        />
+        <span className={styles.profileDescription} title={row.description}>
+          {row.description}
+        </span>
       ),
     },
     {
@@ -1752,20 +2077,21 @@ const PushProfileGroupsTable = ({
       sortValue: row => evaluatorCountsByGroup.get(row.groupId) ?? 0,
       render: row => {
         const count = evaluatorCountsByGroup.get(row.groupId) ?? 0;
+        const countLabel = formatPushEvaluatorCount(count);
         return (
           <button
             type="button"
             className={styles.groupTableCountLink}
             data-table-cell-control="true"
             data-button-height="auto"
-            aria-label={`Показать проверки группы «${row.label}»: ${count}`}
-            title={`Показать проверки группы «${row.label}»`}
+            aria-label={`Показать проверки группы «${row.label}»: ${countLabel}`}
+            title={`Показать проверки группы «${row.label}»: ${countLabel}`}
             onClick={event => {
               event.stopPropagation();
               onGroupCountClick(row.groupId);
             }}
           >
-            {count}
+            {countLabel}
           </button>
         );
       },
@@ -1773,72 +2099,73 @@ const PushProfileGroupsTable = ({
     {
       key: 'status',
       label: 'Статус',
-      headerTooltip: 'Активность группы. Неактивная группа не участвует в настройке расчёта, но сохраняет свои параметры.',
+      headerTooltip: 'Включает или выключает группу. Выключенная группа не участвует в настройке расчёта, но сохраняет свои параметры.',
       ...TABLE_STATUS_COLUMN_PRESET,
-      width: `${PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.status}px`,
-      autoFitWidth: PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.status,
+      width: `${PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.enabled}px`,
+      autoFitWidth: PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.enabled,
       sortable: true,
       visible: true,
       order: 4,
       sortValue: row => Number(row.enabled),
       render: row => (
-        <button
-          type="button"
-          className={styles.tableStatusToggle}
-          aria-label={`Статус группы «${row.label}»: ${row.enabled ? 'активна' : 'неактивна'}`}
-          aria-pressed={row.enabled}
+        <PushScoreEnabledCell
+          enabled={row.enabled}
+          ariaLabel={`Статус — группа «${row.label}»: ${row.enabled ? 'Включена' : 'Выключена'}`}
           title={row.enabled ? 'Выключить группу' : 'Включить группу'}
-          onClick={event => {
-            event.stopPropagation();
-            onSettingsChange(row.groupId, { enabled: !row.enabled });
-          }}
-        >
-          <TableStatusBadge tone={row.enabled ? 'success' : 'danger'}>
-            {row.enabled ? 'Активна' : 'Неактивна'}
-          </TableStatusBadge>
-        </button>
+          onEnabledChange={enabled => onSettingsChange(row.groupId, { enabled })}
+        />
       ),
     },
     {
       key: 'participation',
-      label: 'В расчёте',
-      headerTooltip: 'Учитывать результаты группы в расчёте и решениях. Это не влияет на статус и запуск отдельных проверок; вес группы сохраняется.',
-      width: `${PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.participation}px`,
+      label: 'Способ учёта',
+      headerTooltip: 'Определяет, как группа влияет на аудит: учитывается как группа или не учитывается. Выключенная группа недоступна для выбора.',
+      width: `${PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.groupAccountingMode}px`,
       stretch: false,
-      autoFitWidth: PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.participation,
+      autoFitWidth: PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.groupAccountingMode,
       sortable: true,
       visible: true,
       order: 5,
-      sortValue: row => Number(row.participatesInCalculation),
+      sortValue: row => formatPushScoreGroupParticipationLabel(row.participatesInCalculation),
       render: row => {
-        const participatesInCalculation = row.participatesInCalculation;
+        const accountingModeLabel = formatPushScoreGroupParticipationLabel(
+          row.participatesInCalculation,
+        );
         return (
-          <button
-            type="button"
-            className={styles.tableStatusToggle}
-            aria-label={`В расчёте группы «${row.label}»: ${participatesInCalculation ? 'участвует' : 'не участвует'}`}
-            aria-pressed={participatesInCalculation}
-            title={participatesInCalculation
-              ? 'Исключить группу из расчёта'
-              : 'Включить группу в расчёт'}
-            onClick={event => {
-              event.stopPropagation();
-              onGroupChange(row.groupId, {
-                participatesInCalculation: !participatesInCalculation,
-              });
-            }}
+          <div
+            className={styles.tableAccountingModeValue}
+            data-table-cell-control="true"
           >
-            <TableStatusBadge tone={participatesInCalculation ? 'success' : 'danger'}>
-              {participatesInCalculation ? 'Участвует' : 'Не участвует'}
-            </TableStatusBadge>
-          </button>
+            <button
+              type="button"
+              className={styles.tableStatusTextToggle}
+              aria-label={`Способ учёта группы «${row.label}»: ${accountingModeLabel.toLocaleLowerCase('ru')}`}
+              aria-pressed={row.participatesInCalculation}
+              disabled={!row.enabled}
+              title={!row.enabled
+                ? 'Включите группу, чтобы выбрать способ учёта.'
+                : row.participatesInCalculation
+                  ? 'Исключить группу из расчёта.'
+                  : 'Учитывать группу в расчёте.'}
+              onClick={event => {
+                event.stopPropagation();
+                onGroupChange(row.groupId, {
+                  participatesInCalculation: !row.participatesInCalculation,
+                });
+              }}
+            >
+              <TableStatusBadge tone={row.participatesInCalculation ? 'info' : 'neutral'}>
+                {accountingModeLabel}
+              </TableStatusBadge>
+            </button>
+          </div>
         );
       },
     },
     {
       key: 'weight',
       label: 'Вес',
-      headerTooltip: 'Доля итоговой оценки, выделенная группе. Самостоятельные проверки получают свою долю итоговой оценки отдельно от групп.',
+      headerTooltip: 'Доля итоговой оценки, выделенная группе. Самостоятельные проверки получают свою долю итоговой оценки отдельно от групп. Сумма весов групп и самостоятельных проверок должна быть 100%; при отклонении значение подсвечивается красным.',
       width: `${PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.weight}px`,
       stretch: false,
       autoFitWidth: PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.weight,
@@ -1847,17 +2174,21 @@ const PushProfileGroupsTable = ({
       order: 6,
       align: 'left',
       sortValue: row => row.weight,
-      render: row => (
-        <PushScoreWeightCell
-          value={row.weight}
-          ariaLabel={`Вес группы «${row.label}»`}
-          disabled={!row.enabled}
-          title={!row.enabled
-            ? 'Включите группу, чтобы настроить вес.'
-            : undefined}
-          onChange={weight => onGroupChange(row.groupId, { weight })}
-        />
-      ),
+      render: row => {
+        const tone = row.enabled ? (topLevelWeightTotal === 100 ? 'success' : 'danger') : undefined;
+        return (
+          <PushScoreWeightCell
+            value={row.weight}
+            tone={tone}
+            ariaLabel={`Вес группы «${row.label}»`}
+            disabled={!row.enabled}
+            title={!row.enabled
+              ? 'Включите группу, чтобы настроить вес.'
+              : undefined}
+            onChange={weight => onGroupChange(row.groupId, { weight })}
+          />
+        );
+      },
     },
     {
       key: 'evaluatorWeightSum',
@@ -1871,11 +2202,29 @@ const PushProfileGroupsTable = ({
       order: 7,
       align: 'left',
       sortValue: row => evaluatorWeightSumsByGroup.get(row.groupId) ?? 0,
-      render: row => (
-        <span className={styles.staticTableValue}>
-          {formatPushScoreWeight(evaluatorWeightSumsByGroup.get(row.groupId) ?? 0)}
-        </span>
-      ),
+      render: row => {
+        const weightSum = evaluatorWeightSumsByGroup.get(row.groupId) ?? 0;
+        const tone = row.enabled ? (weightSum === 100 ? 'success' : 'danger') : undefined;
+        const weightSumLabel = formatPushScoreWeight(weightSum);
+        return (
+          <button
+            type="button"
+            className={`${styles.groupTableCountLink} ${styles.groupWeightSum}`}
+            data-table-cell-control="true"
+            data-button-height="auto"
+            data-group-weight-sum="true"
+            data-tone={tone}
+            aria-label={`Показать проверки группы «${row.label}»: ${weightSumLabel}`}
+            title={`Показать проверки группы «${row.label}»: ${weightSumLabel}`}
+            onClick={event => {
+              event.stopPropagation();
+              onGroupCountClick(row.groupId);
+            }}
+          >
+            {weightSumLabel}
+          </button>
+        );
+      },
     },
     {
       key: 'aggregation',
@@ -1904,7 +2253,7 @@ const PushProfileGroupsTable = ({
             aggregation: option.value as FormulaGroup['aggregation'],
           })}
           renderValue={currentValue => (
-            <TableStatusBadge tone="neutral">
+            <TableStatusBadge tone="info">
               {GROUP_AGGREGATION_LABELS[currentValue as FormulaGroup['aggregation']]
                 ?? currentValue}
             </TableStatusBadge>
@@ -1914,8 +2263,8 @@ const PushProfileGroupsTable = ({
     },
     {
       key: 'boundaries',
-      label: 'Границы',
-      headerTooltip: 'Локальные нижние границы красного, жёлтого и зелёного диапазонов. Они переопределяют глобальные диапазоны качества только для этой группы.',
+      label: 'Пороги',
+      headerTooltip: 'Три порога задают локальные нижние границы:\nКритический (красный)\nПредупреждение (жёлтый)\nЦель (зелёный)\nОни переопределяют глобальные диапазоны качества только для этой группы.',
       width: `${PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.boundaries}px`,
       stretch: false,
       autoFitWidth: PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.boundaries,
@@ -1930,7 +2279,7 @@ const PushProfileGroupsTable = ({
           label={`Границы группы «${row.label}»`}
           title={!row.enabled
             ? 'Включите группу, чтобы настроить границы качества.'
-            : 'Красная, жёлтая и зелёная границы качества. Значения — нижние границы диапазонов.'}
+            : 'Нижние границы уровней «Критический», «Предупреждение» и «Цель»: красный, жёлтый и зелёный диапазоны слева направо.'}
           onChange={values => onBoundariesChange(row.groupId, values)}
         />
       ),
@@ -1938,7 +2287,7 @@ const PushProfileGroupsTable = ({
     {
       key: 'hardGate',
       label: 'Блокирующая',
-      headerTooltip: 'Переключатель блокировки, условие и значение от 0,00 до 1,00, с которыми сравнивается итоговая оценка группы.',
+      headerTooltip: 'Правило минимального порога: переключатель включает или выключает его, а число от 0,00 до 1,00 задаёт минимальный порог оценки для выбранного условия.',
       width: `${PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.hardGate}px`,
       stretch: false,
       autoFitWidth: PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.hardGate,
@@ -1985,10 +2334,11 @@ const PushProfileGroupsTable = ({
       getItemId={row => row.groupId}
       getRowLabel={row => row.label}
       selectOnRowClick={false}
-      onEdit={focusGroupName}
+      onRowClick={onGroupClick}
+      onEdit={onGroupClick}
       onDelete={onDeleteGroup}
       deleteDisabled={groups.length <= 1}
-      columnOrderRevision={10}
+      columnOrderRevision={13}
       selectedIds={selectedIds}
       onSelectIds={setSelectedIds}
       onSort={handleSort}
@@ -1998,10 +2348,20 @@ const PushProfileGroupsTable = ({
         initialPageSize: 10,
         pageSizeOptions: [10, 20, 50, 100],
         storageKey: 'push-profile-draft-groups-page-size-v1',
-        variant: 'compact',
-        placement: 'footer',
+         showSummaryLabel: false,
+         showNavigation: false,
+         variant: 'numbered',
+         placement: 'header',
+        splitSummary: true,
+        splitFooter: {
+          variant: 'compact',
+          showNavigation: true,
+          showSummaryLabel: true,
+          showSelectionSummary: true,
+        },
         showSelectionSummary: true,
       }}
+      paginationTarget={paginationTarget}
       emptyMessage={search || activeFilterCount > 0
         ? 'По этому запросу и фильтру группы не найдены. Измените условия поиска.'
         : 'Формула оценки ещё не содержит групп.'}
@@ -2328,282 +2688,6 @@ const FormulaStandaloneMembersTable = ({
   );
 };
 
-const ScoreFormulaBuilder = ({
-  projectId,
-  form,
-  update,
-  evaluatorParticipationDefaults = {},
-  sectionId,
-}: {
-  projectId: string;
-  form: PushProfileForm;
-  update: FormUpdater;
-  evaluatorParticipationDefaults?: Readonly<Record<string, boolean>>;
-  sectionId?: string;
-}) => {
-  const [exampleScores, setExampleScores] = useState<Record<string, number>>({});
-  const formula = form.scoreFormula;
-  const weightCapacityIssues = useMemo(
-    () => formula ? pushScoreFormulaWeightCapacityIssues(formula) : [],
-    [formula],
-  );
-  const formulaValidationErrors = useMemo(
-    () => pushScoreFormulaErrors(formula, form.evaluatorBindings),
-    [form.evaluatorBindings, formula],
-  );
-  const previewScores = Object.fromEntries((formula?.evaluatorWeights ?? []).map(
-    weight => [weight.evaluatorCode, exampleScores[weight.evaluatorCode] ?? 0.75],
-  ));
-  const previewInputValid = Boolean(formula)
-    && formulaValidationErrors.length === 0
-    && Object.values(previewScores).every(score => (
-      Number.isFinite(score) && score >= 0 && score <= 1
-    ));
-  const preview = useQuery({
-    queryKey: [
-      'push-profile-score-formula-preview',
-      projectId,
-      formula,
-      previewScores,
-    ],
-    queryFn: () => previewPushProfileScoreFormula(
-      projectId,
-      formula!,
-      previewScores,
-    ),
-    enabled: Boolean(projectId) && previewInputValid,
-    retry: false,
-    staleTime: 0,
-  });
-  if (!formula) {
-    return (
-      <section
-        id={sectionId}
-        className={styles.subPanel}
-        aria-labelledby="score-formula-title"
-      >
-        <h4 id="score-formula-title">Расчёт итоговой оценки</h4>
-        <p className={styles.muted}>
-          Объедините проверки в группы и задайте их влияние на итог.
-          Оценка рассчитывается по шкале от 0 до 1; объяснения и подтверждения сохраняются отдельно.
-        </p>
-        <div className={styles.formulaMembershipOnboarding}>
-          <strong>Добавьте проверки в расчёт</strong>
-          <p className={styles.muted}>
-            Все выбранные в профиле проверки участвуют в расчёте. После создания формулы
-            каждая проверка без явной группы станет самостоятельным участником верхнего
-            уровня и будет влиять на итоговую оценку без создания отдельной группы.
-          </p>
-        </div>
-        <Button
-          disabled={form.evaluatorBindings.length === 0}
-          onClick={() => update(current => {
-            const scoreFormula = defaultPushScoreFormula(
-              current.evaluatorBindings,
-              evaluatorParticipationDefaults,
-            );
-            return {
-              ...current,
-              scoreFormula,
-              decisionPolicy: defaultPushScoreDecisionPolicy({
-                scoreFormula,
-                evaluatorBindings: current.evaluatorBindings,
-              }),
-            };
-          })}
-        >
-          Настроить расчёт оценки
-        </Button>
-      </section>
-    );
-  }
-
-  const standaloneMembers = formula.evaluatorWeights.filter(member => member.groupId === null);
-  const groupWeightTotal = formula.groups.reduce((sum, group) => sum + group.weight, 0);
-  const topLevelWeightTotal = groupWeightTotal
-    + standaloneMembers.reduce((sum, member) => sum + member.weight, 0);
-  const previewBandLabel = preview.data
-    ? formula.displayBands.find(band => band.bandCode === preview.data?.bandCode)?.label
-      ?? preview.data.bandCode
-    : null;
-  return (
-    <section
-      id={sectionId}
-      className={`${styles.subPanel} ${styles.formulaLabBuilder}`}
-      aria-labelledby="score-formula-title"
-    >
-      <div className={styles.formulaHeading}>
-        <div>
-          <h4 id="score-formula-title">Расчёт итоговой оценки</h4>
-          <p className={styles.muted}>
-            Итог зависит от веса проверок внутри групп, веса групп и самостоятельных проверок.
-          </p>
-        </div>
-      </div>
-
-      {weightCapacityIssues.length > 0 && (
-        <PushFeedbackBanner
-          intent="error"
-          title="Невозможно распределить положительные веса"
-        >
-          <PushFeedbackBody>
-            {weightCapacityIssues.map(issue => (
-              <p key={issue.groupId}>
-                В группе «{issue.groupLabel}» {issue.memberCount} проверок. Максимум —{' '}
-                {issue.maximumMembers}; распределите проверки между группами.
-              </p>
-            ))}
-          </PushFeedbackBody>
-        </PushFeedbackBanner>
-      )}
-
-      <div className={styles.formulaOverview} aria-label="Сводка расчёта оценки">
-        <article>
-          <span>Групп</span>
-          <strong>{formula.groups.length}</strong>
-          <small>Суммарный вес групп {groupWeightTotal}%</small>
-        </article>
-        <article>
-          <span>Самостоятельных проверок</span>
-          <strong>{standaloneMembers.length}</strong>
-          <small>
-            Вклад в общий расчёт {standaloneMembers.reduce((sum, member) => sum + member.weight, 0)}%
-          </small>
-        </article>
-        <article>
-          <span>Проверок</span>
-          <strong>{formula.evaluatorWeights.length}</strong>
-          <small>
-            Все выбранные проверки включены в расчёт
-          </small>
-        </article>
-        <article>
-          <span>Минимальное покрытие</span>
-          <strong>{Math.round(formula.minimumCoverage * 100)}%</strong>
-          <small>Порог для расчёта итога</small>
-        </article>
-      </div>
-
-      <aside className={styles.formulaResultPanel} aria-label="Предпросмотр итоговой оценки">
-        <div className={styles.formulaResultScore}>
-          <span>Предпросмотр оценки</span>
-          <strong>{preview.data ? preview.data.displayScore : '—'}</strong>
-          <small>
-            {preview.data
-              ? `из 100 · ${previewBandLabel}`
-              : 'Настройте расчёт для предпросмотра'}
-          </small>
-        </div>
-        {preview.isFetching && <PushSpinner size="tiny" label="Пересчитываем оценку…" />}
-        {!previewInputValid && (
-          <PushText role="status">
-            Предпросмотр приостановлен: {formulaValidationErrors[0]
-              ?? 'проверьте тестовые значения от 0 до 1.'}
-          </PushText>
-        )}
-        {preview.isError && (
-          <PushFeedbackBanner intent="error" title="Не удалось пересчитать оценку">
-            <PushFeedbackBody>
-              {pushProfileErrorMessage(preview.error)} Измените настройки и попробуйте снова.
-            </PushFeedbackBody>
-          </PushFeedbackBanner>
-        )}
-        {preview.data?.evaluators.filter(evaluator => evaluator.groupId === null).map(evaluator => (
-          <div className={styles.formulaResultGroup} key={`standalone:${evaluator.evaluatorCode}`}>
-            <span>Самостоятельная проверка: {evaluator.evaluatorCode}</span>
-            <strong>{evaluator.rawScore === null ? '—' : Math.round(evaluator.rawScore * 100)}</strong>
-            <small>
-              Вклад в итог: {evaluator.weightedContribution === null
-                ? '—'
-                : (evaluator.weightedContribution * 100).toLocaleString('ru-RU', {
-                  maximumFractionDigits: formula.roundingPolicy.displayScale,
-                })}
-            </small>
-            {preview.data.localBandCodes?.[`EVALUATOR:${evaluator.evaluatorCode}`] && (
-              <small>
-                Диапазон: {PUSH_SCORE_BAND_LABELS[
-                  preview.data.localBandCodes[`EVALUATOR:${evaluator.evaluatorCode}`]
-                ] ?? preview.data.localBandCodes[`EVALUATOR:${evaluator.evaluatorCode}`]}
-              </small>
-            )}
-          </div>
-        ))}
-      </aside>
-
-      <details className={styles.formulaPreview}>
-        <summary>Проверка на примере и технические данные</summary>
-        <div className={styles.formulaExample}>
-          {formula.evaluatorWeights.map(weight => (
-            <PushField key={weight.evaluatorCode} label={`Оценка ${weight.evaluatorCode}, 0–1`}>
-              <PushInput
-                aria-label={`Пример оценки проверки ${weight.evaluatorCode}`}
-                type="number"
-                min={0}
-                max={1}
-                step={0.05}
-                value={String(exampleScores[weight.evaluatorCode] ?? 0.75)}
-                onChange={(_, data) => setExampleScores(current => ({
-                  ...current,
-                  [weight.evaluatorCode]: Number(data.value),
-                }))}
-              />
-            </PushField>
-          ))}
-          {!previewInputValid && (
-            <PushText role="status">
-              Предпросмотр приостановлен: {formulaValidationErrors[0]
-                ?? 'проверьте тестовые значения от 0 до 1.'}
-            </PushText>
-          )}
-          {preview.isFetching && (
-            <PushSpinner size="tiny" label="Рассчитываем пример…" />
-          )}
-          {preview.isError && (
-            <PushFeedbackBanner intent="error" title="Не удалось рассчитать пример">
-              <PushFeedbackBody>
-                {pushProfileErrorMessage(preview.error)} Проверьте настройки и попробуйте снова.
-              </PushFeedbackBody>
-            </PushFeedbackBanner>
-          )}
-          {preview.data && (
-            <div data-score-formula-server-preview="true">
-              <strong>Итоговая оценка: {preview.data.displayScore === null
-                ? 'недоступна'
-                : preview.data.displayScore}</strong>
-              <PushText>Диапазон: {previewBandLabel ?? 'нет'}</PushText>
-              {preview.data.groups.map(group => (
-                <PushText key={group.groupId}>
-                  {group.label}: {group.displayScore === null
-                    ? 'не участвует в расчёте'
-                    : `${group.displayScore} · вклад в итог ${group.weightedContribution === null
-                      ? '—'
-                      : (group.weightedContribution * 100).toLocaleString('ru-RU', {
-                        maximumFractionDigits: formula.roundingPolicy.displayScale,
-                      })}`}
-                </PushText>
-              ))}
-              {preview.data.evaluators.filter(evaluator => evaluator.groupId === null).map(evaluator => (
-                <PushText key={`standalone:${evaluator.evaluatorCode}`}>
-                  Самостоятельная проверка {evaluator.evaluatorCode}: {evaluator.rawScore === null
-                    ? 'нет результата'
-                    : `${Math.round(evaluator.rawScore * 100)} · вклад в итог ${evaluator.weightedContribution === null
-                      ? '—'
-                      : (evaluator.weightedContribution * 100).toLocaleString('ru-RU', {
-                        maximumFractionDigits: formula.roundingPolicy.displayScale,
-                      })}`}
-                </PushText>
-              ))}
-              <PushText size={100}>Версия расчёта: {preview.data.engineVersion}</PushText>
-              <PushText size={100}>Контрольная сумма: {preview.data.formulaDigest}</PushText>
-            </div>
-          )}
-        </div>
-        <pre>{JSON.stringify(formula, null, 2)}</pre>
-      </details>
-    </section>
-  );
-};
-
 /** The profile only selects exact evaluator versions. */
 const EvaluatorConfigurationPanel = ({
   projectId,
@@ -2611,6 +2695,7 @@ const EvaluatorConfigurationPanel = ({
   update,
   evaluatorParticipationDefaults = {},
   onEvaluatorParticipationDefaultChange,
+  onEvaluatorLabelsChange,
   onContentReady,
   formulaValidationMessages = [],
   validationMessages = [],
@@ -2620,6 +2705,7 @@ const EvaluatorConfigurationPanel = ({
   update: FormUpdater;
   evaluatorParticipationDefaults?: Readonly<Record<string, boolean>>;
   onEvaluatorParticipationDefaultChange?: (evaluatorCode: string, value?: boolean) => void;
+  onEvaluatorLabelsChange?: (labels: ReadonlyMap<string, string>) => void;
   onContentReady?: () => void;
   formulaValidationMessages?: string[];
   validationMessages?: string[];
@@ -2634,7 +2720,7 @@ const EvaluatorConfigurationPanel = ({
   const [evaluatorSelectionFilter, setEvaluatorSelectionFilter] = useState<
     'ALL' | 'SELECTED' | 'NOT_SELECTED'
   >('ALL');
-  const [evaluatorGroupFilter, setEvaluatorGroupFilter] = useState<string | null>(null);
+  const [evaluatorAccountingModeFilter, setEvaluatorAccountingModeFilter] = useState<string | null>(null);
   const [evaluatorReferenceFilter, setEvaluatorReferenceFilter] = useState<
     EvaluatorReferenceFilter | null
   >(null);
@@ -2650,6 +2736,9 @@ const EvaluatorConfigurationPanel = ({
   }]);
   const [evaluatorDetailsCode, setEvaluatorDetailsCode] = useState('');
   const [evaluatorDetailsVersionId, setEvaluatorDetailsVersionId] = useState('');
+  const [groupDetailsId, setGroupDetailsId] = useState('');
+  const [groupPaginationTarget, setGroupPaginationTarget] = useState<HTMLDivElement | null>(null);
+  const [evaluatorPaginationTarget, setEvaluatorPaginationTarget] = useState<HTMLDivElement | null>(null);
   const [groupSettings, setGroupSettings] = useState<
     Record<string, GroupTableSettings>
   >({});
@@ -2661,19 +2750,11 @@ const EvaluatorConfigurationPanel = ({
   >({});
   const evaluatorDetailsDirtyRef = useRef(false);
   const evaluatorDetailsConfirmationRef = useRef<Promise<boolean> | null>(null);
+  const groupDetailsTriggerIdRef = useRef('');
+  const groupDetailsDirtyRef = useRef(false);
+  const groupDetailsConfirmationRef = useRef<Promise<boolean> | null>(null);
   const sortState = sortStates[0] ?? { field: 'label', desc: false };
   const formulaGroups = form.scoreFormula?.groups ?? [];
-  const canEqualizeWeights = Boolean(
-    form.scoreFormula && canEqualizePushScoreFormulaWeights(form.scoreFormula),
-  );
-  const equalizeWeights = () => update(current => {
-    const scoreFormula = current.scoreFormula;
-    if (!scoreFormula) return current;
-    return {
-      ...current,
-      scoreFormula: equalizePushScoreFormulaWeights(scoreFormula),
-    };
-  });
   const groupFloorRules = form.decisionPolicy?.floorRules ?? [];
   const evaluators = useQuery({
     queryKey: pushQualityKeys.evaluatorCatalog(projectId, { limit: 100, lifecycle: 'ACTIVE' }),
@@ -2702,6 +2783,13 @@ const EvaluatorConfigurationPanel = ({
     if (evaluators.isLoading || referenceVersionsLoading) return;
     onContentReady?.();
   }, [evaluators.isLoading, onContentReady, referenceVersionsLoading]);
+
+  useEffect(() => {
+    if (!onEvaluatorLabelsChange || !evaluators.data?.items) return;
+    onEvaluatorLabelsChange(new Map(
+      evaluators.data.items.map(evaluator => [evaluator.evaluatorCode, evaluator.label]),
+    ));
+  }, [evaluators.data?.items, onEvaluatorLabelsChange]);
 
   useEffect(() => {
     setGroupSettings(current => {
@@ -2819,6 +2907,32 @@ const EvaluatorConfigurationPanel = ({
     ])),
     [form.scoreFormula?.evaluatorWeights],
   );
+  const evaluatorWeightSumsByGroup = useMemo(() => {
+    const sums = new Map<string, number>();
+    (form.scoreFormula?.evaluatorWeights ?? []).forEach(member => {
+      if (member.groupId === null) return;
+      sums.set(member.groupId, (sums.get(member.groupId) ?? 0) + member.weight);
+    });
+    return sums;
+  }, [form.scoreFormula?.evaluatorWeights]);
+  const topLevelWeightTotal = formulaGroups.reduce((sum, group) => sum + group.weight, 0)
+    + (form.scoreFormula?.evaluatorWeights ?? [])
+      .filter(member => member.groupId === null)
+      .reduce((sum, member) => sum + member.weight, 0);
+  const weightToneForEvaluator = (member: FormulaMember): 'success' | 'danger' | undefined => {
+    const groupEnabled = member.groupId === null
+      || (groupSettings[member.groupId]?.enabled ?? true);
+    if (!groupEnabled) return undefined;
+    const total = member.groupId === null
+      ? topLevelWeightTotal
+      : evaluatorWeightSumsByGroup.get(member.groupId) ?? 0;
+    return total === 100 ? 'success' : 'danger';
+  };
+  const evaluatorExcludedCodes = useMemo(() => new Set(
+    (form.decisionPolicy?.floorRules ?? []).flatMap(rule => (
+      rule.scope === 'EVALUATOR' && rule.allowAdvisory ? rule.targets : []
+    )),
+  ), [form.decisionPolicy?.floorRules]);
   const evaluatorMinimumScores = useMemo(() => {
     const scores = new Map<string, number>();
     (form.decisionPolicy?.floorRules ?? []).forEach(rule => {
@@ -2845,6 +2959,13 @@ const EvaluatorConfigurationPanel = ({
     ])),
     [evaluatorScoreMembers],
   );
+  const evaluatorAccountingModeForCode = (evaluatorCode: string): string => {
+    const member = evaluatorScoreMembers.get(evaluatorCode);
+    if (!member || !member.participatesInCalculation) {
+      return PUSH_SCORE_ACCOUNTING_MODE.EXCLUDED;
+    }
+    return member.groupId ?? PUSH_SCORE_ACCOUNTING_MODE.STANDALONE;
+  };
   const isEvaluatorActive = (evaluatorCode: string) => (
     evaluatorStatusSettings[evaluatorCode] ?? selected.has(evaluatorCode)
   );
@@ -2857,25 +2978,65 @@ const EvaluatorConfigurationPanel = ({
     });
     return counts;
   }, [evaluatorItems, evaluatorScoreGroupIds]);
-  const evaluatorGroupFilterOptions = useMemo(() => formulaGroups.map(group => ({
-    value: group.groupId,
-    label: group.label,
-    count: evaluatorCountsByGroup.get(group.groupId) ?? 0,
-    countTone: 'info' as const,
-  })), [evaluatorCountsByGroup, formulaGroups]);
+  const groupDetails = useMemo(() => {
+    const group = formulaGroups.find(item => item.groupId === groupDetailsId);
+    if (!group || !form.scoreFormula) return null;
+    const settings = groupSettings[group.groupId] ?? defaultGroupTableSettings(group);
+    return {
+      group: {
+        ...group,
+        aggregation: group.aggregation ?? 'AVERAGE',
+      },
+      description: settings.description,
+      enabled: settings.enabled,
+      evaluatorCount: evaluatorCountsByGroup.get(group.groupId) ?? 0,
+      participatesInCalculation: group.participatesInCalculation,
+      hardGate: settings.hardGate,
+      thresholdOperator: normalizePushScoreThresholdOperator(settings.thresholdOperator),
+      minimumScore: settings.minimumScore,
+      boundaries: pushScoreBandValuesFor(form.scoreFormula, 'GROUP', group.groupId),
+    };
+  }, [evaluatorCountsByGroup, form.scoreFormula, formulaGroups, groupDetailsId, groupSettings]);
+  const evaluatorAccountingModeFilterOptions = useMemo(() => {
+    const countByMode = new Map<string, number>();
+    evaluatorItems.forEach(evaluator => {
+      const mode = evaluatorAccountingModeForCode(evaluator.evaluatorCode);
+      countByMode.set(mode, (countByMode.get(mode) ?? 0) + 1);
+    });
+    return [
+      {
+        value: PUSH_SCORE_ACCOUNTING_MODE.EXCLUDED,
+        label: 'Не учитываются',
+        count: countByMode.get(PUSH_SCORE_ACCOUNTING_MODE.EXCLUDED) ?? 0,
+        countTone: 'neutral' as const,
+      },
+      {
+        value: PUSH_SCORE_ACCOUNTING_MODE.STANDALONE,
+        label: 'Самостоятельные',
+        count: countByMode.get(PUSH_SCORE_ACCOUNTING_MODE.STANDALONE) ?? 0,
+        countTone: 'info' as const,
+      },
+      ...formulaGroups.map(group => ({
+        value: group.groupId,
+        label: group.label,
+        count: countByMode.get(group.groupId) ?? 0,
+        countTone: 'info' as const,
+      })),
+    ];
+  }, [evaluatorExcludedCodes, evaluatorItems, evaluatorScoreMembers, formulaGroups]);
   useEffect(() => {
-    if (evaluatorGroupFilter && !formulaGroups.some(group => (
-      group.groupId === evaluatorGroupFilter
-    ))) {
-      setEvaluatorGroupFilter(null);
+    if (evaluatorAccountingModeFilter
+      && !evaluatorAccountingModeFilterOptions.some(option => (
+        option.value === evaluatorAccountingModeFilter
+      ))) {
+      setEvaluatorAccountingModeFilter(null);
     }
-  }, [evaluatorGroupFilter, formulaGroups]);
-  const scoreGroupLabelForEvaluator = (evaluator: PushEvaluatorSummaryV1): string => {
-    const member = evaluatorScoreMembers.get(evaluator.evaluatorCode);
-    if (!member) return 'Вне формулы';
-    return member.groupId
-      ? scoreGroupLabels.get(member.groupId) ?? member.groupId
-      : 'Самостоятельная проверка';
+  }, [evaluatorAccountingModeFilter, evaluatorAccountingModeFilterOptions]);
+  const accountingModeLabelForEvaluator = (evaluator: PushEvaluatorSummaryV1): string => {
+    return formatPushScoreAccountingModeLabel(
+      evaluatorAccountingModeForCode(evaluator.evaluatorCode),
+      scoreGroupLabels,
+    );
   };
   const evaluatorDetailsTriggerCodeRef = useRef('');
   const evaluatorDetailsEvaluator = useMemo(() => {
@@ -2913,8 +3074,31 @@ const EvaluatorConfigurationPanel = ({
     setEvaluatorDetailsVersionId('');
     return true;
   }, []);
+  const setGroupDetailsDirty = useCallback((dirty: boolean) => {
+    groupDetailsDirtyRef.current = dirty;
+  }, []);
+  const closeGroupDetails = useCallback(async () => {
+    if (groupDetailsDirtyRef.current) {
+      if (!groupDetailsConfirmationRef.current) {
+        groupDetailsConfirmationRef.current = confirmAction({
+          title: 'Закрыть без сохранения?',
+          message: 'В группе есть несохранённые изменения. Если закрыть панель, они будут потеряны.',
+          confirmLabel: 'Закрыть без сохранения',
+          cancelLabel: 'Продолжить редактирование',
+          tone: 'warning',
+        }).finally(() => {
+          groupDetailsConfirmationRef.current = null;
+        });
+      }
+      if (!await groupDetailsConfirmationRef.current) return false;
+    }
+    groupDetailsDirtyRef.current = false;
+    setGroupDetailsId('');
+    return true;
+  }, []);
   const openEvaluatorDetails = useCallback(async (evaluator: PushEvaluatorSummaryV1) => {
     if (evaluator.evaluatorCode === evaluatorDetailsCode
+      || !await closeGroupDetails()
       || !await closeEvaluatorDetails()) return;
     evaluatorDetailsTriggerCodeRef.current = evaluator.evaluatorCode;
     setEvaluatorDetailsVersionId(
@@ -2923,9 +3107,16 @@ const EvaluatorConfigurationPanel = ({
         ?? '',
     );
     setEvaluatorDetailsCode(evaluator.evaluatorCode);
-  }, [closeEvaluatorDetails, evaluatorDetailsCode, selected]);
+  }, [closeEvaluatorDetails, closeGroupDetails, evaluatorDetailsCode, selected]);
+  const openGroupDetails = useCallback(async (row: GroupTableRow) => {
+    if (row.groupId === groupDetailsId) return;
+    if (!await closeEvaluatorDetails() || !await closeGroupDetails()) return;
+    groupDetailsTriggerIdRef.current = row.groupId;
+    setGroupDetailsDirty(false);
+    setGroupDetailsId(row.groupId);
+  }, [closeEvaluatorDetails, closeGroupDetails, groupDetailsId, setGroupDetailsDirty]);
   useEffect(() => registerNavigationBlocker(async request => {
-    if (!evaluatorDetailsDirtyRef.current) return true;
+    if (!evaluatorDetailsDirtyRef.current && !groupDetailsDirtyRef.current) return true;
     const target = new URL(request.target, window.location.origin);
     const current = new URL(
       `${request.fromPathname}${request.fromSearch}`,
@@ -2934,8 +3125,9 @@ const EvaluatorConfigurationPanel = ({
     if (target.pathname === current.pathname && target.search === current.search) {
       return true;
     }
-    return closeEvaluatorDetails();
-  }), [closeEvaluatorDetails, registerNavigationBlocker]);
+    if (!await closeEvaluatorDetails()) return false;
+    return closeGroupDetails();
+  }), [closeEvaluatorDetails, closeGroupDetails, registerNavigationBlocker]);
   const openEvaluatorPage = useCallback(async (href: string) => {
     if (!await closeEvaluatorDetails()) return;
     navigate(href);
@@ -2944,6 +3136,14 @@ const EvaluatorConfigurationPanel = ({
     const selectedRow = Array.from(
       document.querySelectorAll<HTMLElement>('[data-table-row="true"]'),
     ).find(row => row.dataset.rowId === evaluatorDetailsTriggerCodeRef.current);
+    return selectedRow?.querySelector<HTMLElement>('[data-column-key="label"]')
+      ?? selectedRow
+      ?? null;
+  }, []);
+  const restoreGroupDetailsFocus = useCallback(() => {
+    const selectedRow = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-table-row="true"]'),
+    ).find(row => row.dataset.rowId === groupDetailsTriggerIdRef.current);
     return selectedRow?.querySelector<HTMLElement>('[data-column-key="label"]')
       ?? selectedRow
       ?? null;
@@ -3002,24 +3202,26 @@ const EvaluatorConfigurationPanel = ({
       const matchesSelection = evaluatorSelectionFilter === 'ALL'
         || (evaluatorSelectionFilter === 'SELECTED' && isSelected)
         || (evaluatorSelectionFilter === 'NOT_SELECTED' && !isSelected);
-      const matchesGroup = evaluatorGroupFilter === null
-        || evaluatorScoreGroupIds.get(evaluator.evaluatorCode) === evaluatorGroupFilter;
+      const matchesAccountingMode = evaluatorAccountingModeFilter === null
+        || evaluatorAccountingModeForCode(evaluator.evaluatorCode)
+          === evaluatorAccountingModeFilter;
       const hasReferences = (evaluator.requiredReferenceTypes ?? []).length > 0;
       const matchesReferences = evaluatorReferenceFilter === null
         || (evaluatorReferenceFilter === 'REQUIRED' && hasReferences)
         || (evaluatorReferenceFilter === 'NOT_REQUIRED' && !hasReferences);
       return matchesSearch
         && matchesSelection
-        && matchesGroup
+        && matchesAccountingMode
         && matchesReferences;
     });
   }, [
-    evaluatorGroupFilter,
+    evaluatorAccountingModeFilter,
+    evaluatorExcludedCodes,
     evaluatorItems,
     evaluatorReferenceFilter,
     evaluatorSearch,
     evaluatorSelectionFilter,
-    evaluatorScoreGroupIds,
+    evaluatorScoreMembers,
     tableSelectedIds,
   ]);
   const evaluatorsByCode = useMemo(() => new Map(
@@ -3056,23 +3258,38 @@ const EvaluatorConfigurationPanel = ({
         ? reconcilePushScoreFormulaPreservingWeights(
           current.scoreFormula,
           evaluatorBindings,
-          {
-            addEvaluatorCodes: newlyActiveEvaluatorCodes,
-            participatesInCalculation: false,
-            preserveEmptyGroups: true,
-          },
+          { preserveEmptyGroups: true },
         )
         : undefined;
+      const baseDecisionPolicy = scoreFormula
+        ? current.decisionPolicy ?? defaultPushScoreDecisionPolicy({
+          scoreFormula,
+          evaluatorBindings,
+        })
+        : undefined;
+      let decisionPolicy = baseDecisionPolicy && scoreFormula
+        ? reconcilePushScoreDecisionPolicy(baseDecisionPolicy, {
+          scoreFormula,
+          evaluatorBindings,
+        })
+        : undefined;
+      newlyActiveEvaluatorCodes.forEach(evaluatorCode => {
+        if (!decisionPolicy) return;
+        decisionPolicy = upsertPushScoreFloorRule(
+          decisionPolicy,
+          'EVALUATOR',
+          evaluatorCode,
+          0.75,
+          DEFAULT_PUSH_SCORE_THRESHOLD_OPERATOR,
+          false,
+          true,
+        );
+      });
       return {
         ...current,
         evaluatorBindings,
         scoreFormula,
-        decisionPolicy: scoreFormula && current.decisionPolicy
-          ? reconcilePushScoreDecisionPolicy(current.decisionPolicy, {
-            scoreFormula,
-            evaluatorBindings,
-          })
-          : undefined,
+        decisionPolicy,
       };
     });
   };
@@ -3096,6 +3313,122 @@ const EvaluatorConfigurationPanel = ({
       onEvaluatorParticipationDefaultChange?.(evaluatorCode, false);
     }
     if (!isSelected) setActiveEvaluatorIds(new Set([...selected.keys(), evaluatorCode]));
+  };
+  const setEvaluatorAccountingMode = (evaluatorCode: string, mode: string) => {
+    update(current => {
+      const scoreFormula = current.scoreFormula;
+      if (!scoreFormula) return current;
+      const existingBinding = current.evaluatorBindings.find(binding => (
+        binding.evaluatorCode === evaluatorCode
+      ));
+      const evaluator = evaluatorsByCode.get(evaluatorCode);
+      const evaluatorVersionId = existingBinding?.evaluatorVersionId
+        ?? evaluator?.versionRef.evaluatorVersionId;
+      if (!evaluatorVersionId) return current;
+      const evaluatorBindings = existingBinding
+        ? current.evaluatorBindings
+        : [
+          ...current.evaluatorBindings,
+          {
+            evaluatorCode,
+            evaluatorVersionId,
+            referenceBindings: Object.fromEntries(
+              (evaluator?.requiredReferenceTypes ?? []).flatMap(type => {
+                const latest = referenceVersions.get(type)?.[0];
+                return latest ? [[type, latest.id]] : [];
+              }),
+            ),
+          },
+        ];
+      const member = scoreFormula.evaluatorWeights.find(weight => (
+        weight.evaluatorCode === evaluatorCode
+      ));
+      if (mode === PUSH_SCORE_ACCOUNTING_MODE.EXCLUDED) {
+        const nextScoreFormula = removePushScoreFormulaMemberPreservingWeights(
+          scoreFormula,
+          evaluatorCode,
+        );
+        const baseDecisionPolicy = current.decisionPolicy ?? defaultPushScoreDecisionPolicy({
+          scoreFormula: nextScoreFormula,
+          evaluatorBindings,
+        });
+        const decisionPolicy = reconcilePushScoreDecisionPolicy(baseDecisionPolicy, {
+          scoreFormula: nextScoreFormula,
+          evaluatorBindings,
+        });
+        const currentFloor = decisionPolicy.floorRules.find(rule => (
+          rule.scope === 'EVALUATOR' && rule.targets.includes(evaluatorCode)
+        ));
+        return {
+          ...current,
+          evaluatorBindings,
+          scoreFormula: nextScoreFormula,
+          decisionPolicy: upsertPushScoreFloorRule(
+            decisionPolicy,
+            'EVALUATOR',
+            evaluatorCode,
+            currentFloor?.minimumScore ?? 0.75,
+            normalizePushScoreThresholdOperator(currentFloor?.operator),
+            currentFloor?.hardGate ?? false,
+            true,
+          ),
+        };
+      }
+
+      const targetGroupId = mode === PUSH_SCORE_ACCOUNTING_MODE.STANDALONE
+        ? null
+        : mode;
+      if (targetGroupId !== null && !scoreFormula.groups.some(group => (
+        group.groupId === targetGroupId
+      ))) return current;
+      const nextScoreFormula = member
+        ? {
+          ...scoreFormula,
+          evaluatorWeights: scoreFormula.evaluatorWeights.map(weight => (
+            weight.evaluatorCode === evaluatorCode
+              ? {
+                ...weight,
+                groupId: targetGroupId,
+                participatesInCalculation: true,
+              }
+              : weight
+          )),
+        }
+        : reconcilePushScoreFormulaPreservingWeights(
+          scoreFormula,
+          evaluatorBindings,
+          {
+            addEvaluatorCodes: [evaluatorCode],
+            ...(targetGroupId === null ? {} : { targetGroupId }),
+            preserveEmptyGroups: true,
+          },
+        );
+      const decisionPolicy = current.decisionPolicy
+        ? reconcilePushScoreDecisionPolicy(current.decisionPolicy, {
+          scoreFormula: nextScoreFormula,
+          evaluatorBindings,
+        })
+        : undefined;
+      const currentFloor = decisionPolicy?.floorRules.find(rule => (
+        rule.scope === 'EVALUATOR' && rule.targets.includes(evaluatorCode)
+      ));
+      return {
+        ...current,
+        evaluatorBindings,
+        scoreFormula: nextScoreFormula,
+        decisionPolicy: currentFloor?.allowAdvisory
+          ? upsertPushScoreFloorRule(
+            decisionPolicy!,
+            'EVALUATOR',
+            evaluatorCode,
+            currentFloor.minimumScore,
+            normalizePushScoreThresholdOperator(currentFloor.operator),
+            currentFloor.hardGate ?? false,
+            false,
+          )
+          : decisionPolicy,
+      };
+    });
   };
   const setVersion = (evaluatorCode: string, evaluatorVersionId: string) => {
     update(current => {
@@ -3150,23 +3483,6 @@ const EvaluatorConfigurationPanel = ({
       },
     };
   });
-  const updateEvaluatorParticipation = (
-    evaluatorCode: string,
-    participatesInCalculation: boolean,
-  ) => update(current => {
-    if (!current.scoreFormula) return current;
-    return {
-      ...current,
-      scoreFormula: {
-        ...current.scoreFormula,
-        evaluatorWeights: current.scoreFormula.evaluatorWeights.map(member => (
-          member.evaluatorCode === evaluatorCode
-            ? { ...member, participatesInCalculation }
-            : member
-        )),
-      },
-    };
-  });
   const updateEvaluatorWeight = (evaluatorCode: string, weight: number) => update(current => {
     if (!current.scoreFormula) return current;
     const nextWeight = Math.min(100, Math.max(0, Math.round(weight)));
@@ -3187,34 +3503,8 @@ const EvaluatorConfigurationPanel = ({
     minimumScore: number,
   ) => update(current => {
     const scoreFormula = current.scoreFormula;
-    if (!scoreFormula || !scoreFormula.evaluatorWeights.some(member => (
-      member.evaluatorCode === evaluatorCode
-    ))) return current;
-    const decisionPolicy = current.decisionPolicy ?? defaultPushScoreDecisionPolicy({
-      scoreFormula,
-      evaluatorBindings: current.evaluatorBindings,
-    });
-    const nextMinimumScore = Math.min(1, Math.max(0, minimumScore));
-    return {
-      ...current,
-      decisionPolicy: upsertPushScoreFloorRule(
-        decisionPolicy,
-        'EVALUATOR',
-        evaluatorCode,
-        nextMinimumScore,
-        decisionPolicy.floorRules.find(rule => (
-          rule.scope === 'EVALUATOR' && rule.targets.includes(evaluatorCode)
-        ))?.operator ?? DEFAULT_PUSH_SCORE_THRESHOLD_OPERATOR,
-      ),
-    };
-  });
-  const updateEvaluatorThresholdOperator = (
-    evaluatorCode: string,
-    operator: PushScoreThresholdOperator,
-  ) => update(current => {
-    const scoreFormula = current.scoreFormula;
-    if (!scoreFormula || !scoreFormula.evaluatorWeights.some(member => (
-      member.evaluatorCode === evaluatorCode
+    if (!scoreFormula || !current.evaluatorBindings.some(binding => (
+      binding.evaluatorCode === evaluatorCode
     ))) return current;
     const decisionPolicy = current.decisionPolicy ?? defaultPushScoreDecisionPolicy({
       scoreFormula,
@@ -3223,6 +3513,45 @@ const EvaluatorConfigurationPanel = ({
     const currentFloor = decisionPolicy.floorRules.find(rule => (
       rule.scope === 'EVALUATOR' && rule.targets.includes(evaluatorCode)
     ));
+    const isFormulaMember = scoreFormula.evaluatorWeights.some(member => (
+      member.evaluatorCode === evaluatorCode
+    ));
+    const isExcluded = !isFormulaMember && currentFloor?.allowAdvisory === true;
+    if (!isFormulaMember && !isExcluded) return current;
+    const nextMinimumScore = Math.min(1, Math.max(0, minimumScore));
+    return {
+      ...current,
+      decisionPolicy: upsertPushScoreFloorRule(
+        decisionPolicy,
+        'EVALUATOR',
+        evaluatorCode,
+        nextMinimumScore,
+        currentFloor?.operator ?? DEFAULT_PUSH_SCORE_THRESHOLD_OPERATOR,
+        currentFloor?.hardGate ?? false,
+        isExcluded,
+      ),
+    };
+  });
+  const updateEvaluatorThresholdOperator = (
+    evaluatorCode: string,
+    operator: PushScoreThresholdOperator,
+  ) => update(current => {
+    const scoreFormula = current.scoreFormula;
+    if (!scoreFormula || !current.evaluatorBindings.some(binding => (
+      binding.evaluatorCode === evaluatorCode
+    ))) return current;
+    const decisionPolicy = current.decisionPolicy ?? defaultPushScoreDecisionPolicy({
+      scoreFormula,
+      evaluatorBindings: current.evaluatorBindings,
+    });
+    const currentFloor = decisionPolicy.floorRules.find(rule => (
+      rule.scope === 'EVALUATOR' && rule.targets.includes(evaluatorCode)
+    ));
+    const isFormulaMember = scoreFormula.evaluatorWeights.some(member => (
+      member.evaluatorCode === evaluatorCode
+    ));
+    const isExcluded = !isFormulaMember && currentFloor?.allowAdvisory === true;
+    if (!isFormulaMember && !isExcluded) return current;
     return {
       ...current,
       decisionPolicy: upsertPushScoreFloorRule(
@@ -3231,6 +3560,8 @@ const EvaluatorConfigurationPanel = ({
         evaluatorCode,
         currentFloor?.minimumScore ?? 0.75,
         normalizePushScoreThresholdOperator(operator),
+        currentFloor?.hardGate ?? false,
+        isExcluded,
       ),
     };
   });
@@ -3244,8 +3575,8 @@ const EvaluatorConfigurationPanel = ({
     }));
     update(current => {
       const scoreFormula = current.scoreFormula;
-      if (!scoreFormula || !scoreFormula.evaluatorWeights.some(member => (
-        member.evaluatorCode === evaluatorCode
+      if (!scoreFormula || !current.evaluatorBindings.some(binding => (
+        binding.evaluatorCode === evaluatorCode
       ))) return current;
       const decisionPolicy = current.decisionPolicy ?? defaultPushScoreDecisionPolicy({
         scoreFormula,
@@ -3254,6 +3585,11 @@ const EvaluatorConfigurationPanel = ({
       const currentFloor = decisionPolicy.floorRules.find(rule => (
         rule.scope === 'EVALUATOR' && rule.targets.includes(evaluatorCode)
       ));
+      const isFormulaMember = scoreFormula.evaluatorWeights.some(member => (
+        member.evaluatorCode === evaluatorCode
+      ));
+      const isExcluded = !isFormulaMember && currentFloor?.allowAdvisory === true;
+      if (!isFormulaMember && !isExcluded) return current;
       return {
         ...current,
         decisionPolicy: upsertPushScoreFloorRule(
@@ -3263,61 +3599,11 @@ const EvaluatorConfigurationPanel = ({
           currentFloor?.minimumScore ?? 0.75,
           normalizePushScoreThresholdOperator(currentFloor?.operator),
           hardGate,
+          isExcluded,
         ),
       };
     });
   };
-  const updateEvaluatorGroup = (evaluatorCode: string, groupId: string | null) => update(current => {
-    const scoreFormula = current.scoreFormula;
-    if (!scoreFormula || !scoreFormula.evaluatorWeights.some(weight => (
-      weight.evaluatorCode === evaluatorCode
-    ))) return current;
-    const nextScoreFormula = {
-      ...scoreFormula,
-      evaluatorWeights: scoreFormula.evaluatorWeights.map(weight => (
-        weight.evaluatorCode === evaluatorCode
-          ? { ...weight, groupId }
-          : weight
-      )),
-    };
-    return {
-      ...current,
-      scoreFormula: nextScoreFormula,
-      decisionPolicy: current.decisionPolicy
-        ? reconcilePushScoreDecisionPolicy(current.decisionPolicy, {
-          scoreFormula: nextScoreFormula,
-          evaluatorBindings: current.evaluatorBindings,
-        })
-      : undefined,
-    };
-  });
-  const addEvaluatorToScoreGroup = (evaluatorCode: string, groupId: string) => update(current => {
-    if (!current.scoreFormula || !current.evaluatorBindings.some(binding => (
-      binding.evaluatorCode === evaluatorCode
-    ))) return current;
-    const preserveEmptyGroups = current.scoreFormula.groups.some(group => (
-      !current.scoreFormula!.evaluatorWeights.some(weight => weight.groupId === group.groupId)
-    ));
-    const scoreFormula = reconcilePushScoreFormulaPreservingWeights(
-      current.scoreFormula,
-      current.evaluatorBindings,
-      {
-        addEvaluatorCodes: [evaluatorCode],
-        targetGroupId: groupId,
-        preserveEmptyGroups,
-      },
-    );
-    return {
-      ...current,
-      scoreFormula,
-      decisionPolicy: current.decisionPolicy
-        ? reconcilePushScoreDecisionPolicy(current.decisionPolicy, {
-          scoreFormula,
-          evaluatorBindings: current.evaluatorBindings,
-        })
-        : undefined,
-    };
-  });
   const setReferenceVersion = (
     evaluatorCode: string,
     type: string,
@@ -3391,7 +3677,7 @@ const EvaluatorConfigurationPanel = ({
   };
   const updateScoreGroup = (
     groupId: string,
-    patch: Partial<Pick<FormulaGroup, 'label' | 'weight' | 'aggregation'>>,
+    patch: Partial<Pick<FormulaGroup, 'label' | 'weight' | 'aggregation' | 'participatesInCalculation'>>,
   ) => update(current => {
     if (!current.scoreFormula) return current;
     const nextWeight = patch.weight === undefined
@@ -3567,28 +3853,6 @@ const EvaluatorConfigurationPanel = ({
   })();
   const columns: ColumnDef<PushEvaluatorSummaryV1>[] = [
     {
-      key: 'releasePolicy', label: 'Политика качества',
-      headerTooltip: 'Политика качества, применяемая к результату этой проверки.',
-      width: `${PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.releasePolicy}px`,
-      stretch: false,
-      autoFitWidth: PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.releasePolicy,
-      sortable: true, visible: true, order: 11,
-      sortValue: evaluator => form.evaluatorBindings.find(item => (
-        item.evaluatorCode === evaluator.evaluatorCode
-      ))?.releasePolicyVersionId ?? null,
-      render: evaluator => {
-        const binding = form.evaluatorBindings.find(item => item.evaluatorCode === evaluator.evaluatorCode);
-        return binding ? <PushProfileReleasePolicySelect projectId={projectId} evaluatorCode={evaluator.evaluatorCode}
-          label={evaluator.label} value={binding.releasePolicyVersionId}
-          disabled={!isEvaluatorActive(evaluator.evaluatorCode)}
-          compact
-          onChange={releasePolicyVersionId => update(current => ({ ...current,
-            evaluatorBindings: current.evaluatorBindings.map(item => item.evaluatorCode === evaluator.evaluatorCode
-              ? { ...item, releasePolicyVersionId } : item),
-          }))} /> : <PushText size={300}>—</PushText>;
-      },
-    },
-    {
       key: 'checkbox', label: 'Выбор', width: CHECKBOX_COLUMN_WIDTH,
       sortable: false, visible: true, order: 0, align: 'center',
     },
@@ -3601,14 +3865,37 @@ const EvaluatorConfigurationPanel = ({
       sortable: true, visible: true, order: 1,
       sortValue: evaluator => evaluator.label,
       render: evaluator => (
-        <button
-          type="button"
-          className={styles.profileNameLink}
-          title={evaluator.label}
-          onClick={() => openEvaluatorDetails(evaluator)}
+        <div
+          className={styles.evaluatorNameCell}
+          data-evaluator-name-cell="true"
         >
-          {evaluator.label}
-        </button>
+          <button
+            type="button"
+            className={styles.profileNameLink}
+            title={evaluator.label}
+            onClick={() => openEvaluatorDetails(evaluator)}
+          >
+            {evaluator.label}
+          </button>
+          <div
+            className={styles.evaluatorVersionControl}
+            data-evaluator-version-control="true"
+          >
+            {!evaluator.versionRef.evaluatorVersionId ? (
+              <PushText size={300} title="Входит в профиль автоматически">
+                Входит в профиль автоматически
+              </PushText>
+            ) : selected.has(evaluator.evaluatorCode) ? (
+              <DraftEvaluatorVersionSelect
+                projectId={projectId}
+                evaluator={evaluator}
+                value={selected.get(evaluator.evaluatorCode) ?? ''}
+                disabled={!isEvaluatorActive(evaluator.evaluatorCode)}
+                onChange={value => setVersion(evaluator.evaluatorCode, value)}
+              />
+            ) : <PushText size={300}>—</PushText>}
+          </div>
+        </div>
       ),
     },
     {
@@ -3623,76 +3910,76 @@ const EvaluatorConfigurationPanel = ({
     },
     {
       key: 'status', label: 'Статус',
-      headerTooltip: 'Активность проверки. Неактивную проверку нельзя включить в расчёт.',
+      headerTooltip: 'Включает или выключает проверку. Выключенную проверку нельзя включить в расчёт.',
       ...TABLE_STATUS_COLUMN_PRESET,
-      width: `${PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.status}px`,
-      autoFitWidth: PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.status,
-      sortable: true, visible: true, order: 5,
+      width: `${PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.enabled}px`,
+      autoFitWidth: PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.enabled,
+      sortable: true, visible: true, order: 3,
       sortValue: evaluator => Number(isEvaluatorActive(evaluator.evaluatorCode)),
       render: evaluator => {
         const isActive = isEvaluatorActive(evaluator.evaluatorCode);
         return (
-          <button
-            type="button"
-            className={styles.tableStatusToggle}
-            aria-label={`Статус проверки «${evaluator.label}»: ${isActive ? 'активна' : 'неактивна'}`}
-            aria-pressed={isActive}
+          <PushScoreEnabledCell
+            enabled={isActive}
+            ariaLabel={`Статус — проверка «${evaluator.label}»: ${isActive ? 'Включена' : 'Выключена'}`}
             title={isActive ? 'Выключить проверку' : 'Включить проверку'}
-            onClick={event => {
-              event.stopPropagation();
+            onEnabledChange={() => {
               toggleEvaluatorStatus(evaluator.evaluatorCode);
             }}
-          >
-            <TableStatusBadge tone={isActive ? 'success' : 'danger'}>
-              {isActive ? 'Активна' : 'Неактивна'}
-            </TableStatusBadge>
-          </button>
+          />
         );
       },
     },
     {
-      key: 'participation',
-      label: 'В расчёте',
-      headerTooltip: 'Учитывать результат проверки в расчёте и решениях. Это не влияет на статус и запуск проверки; вес сохраняется.',
-      width: `${PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.participation}px`,
+      key: 'accountingMode', label: 'Способ учёта',
+      headerTooltip: 'Определяет, как проверка влияет на аудит: в составе группы, самостоятельно или вне расчёта. Не учитываемая проверка запускается, не имеет веса в формуле и влияет на итоговое решение только при включённой блокировке.',
+      width: `${PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.accountingMode}px`,
       stretch: false,
-      autoFitWidth: PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.participation,
-      sortable: true,
-      visible: true,
-      order: 6,
-      sortValue: evaluator => Number(
-        evaluatorScoreMembers.get(evaluator.evaluatorCode)
-          ?.participatesInCalculation ?? false
-      ),
+      autoFitWidth: PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.accountingMode,
+      sortable: true, visible: true, order: 5,
+      sortValue: evaluator => accountingModeLabelForEvaluator(evaluator),
       render: evaluator => {
-        const member = evaluatorScoreMembers.get(evaluator.evaluatorCode);
-        const participatesInCalculation = member?.participatesInCalculation ?? false;
+        const isActive = isEvaluatorActive(evaluator.evaluatorCode);
+        const value = evaluatorAccountingModeForCode(evaluator.evaluatorCode);
+        const tone: TableStatusTone = value === PUSH_SCORE_ACCOUNTING_MODE.EXCLUDED
+          ? 'neutral'
+          : 'info';
         return (
-          <button
-            type="button"
-            className={styles.tableStatusToggle}
-            aria-label={`В расчёте проверки «${evaluator.label}»: ${participatesInCalculation ? 'участвует' : 'не участвует'}`}
-            aria-pressed={participatesInCalculation}
-            disabled={!member}
-            title={!member
-              ? 'Сначала выберите проверку, чтобы включить её в расчёт.'
-              : participatesInCalculation
-                ? 'Исключить проверку из расчёта'
-                : 'Включить проверку в расчёт'}
-            onClick={event => {
-              event.stopPropagation();
-              if (member) {
-                updateEvaluatorParticipation(
-                  evaluator.evaluatorCode,
-                  !participatesInCalculation,
-                );
-              }
-            }}
-          >
-            <TableStatusBadge tone={participatesInCalculation ? 'success' : 'danger'}>
-              {participatesInCalculation ? 'Участвует' : 'Не участвует'}
-            </TableStatusBadge>
-          </button>
+          <InlineEditableSelect
+            value={value}
+            options={[
+               ...[
+                 PUSH_SCORE_ACCOUNTING_MODE.STANDALONE,
+                 PUSH_SCORE_ACCOUNTING_MODE.EXCLUDED,
+               ].map(optionValue => ({
+                value: optionValue,
+                label: formatPushScoreAccountingModeLabel(optionValue, scoreGroupLabels),
+              })),
+               ...sortFormulaGroupsByLabel(formulaGroups).map(group => ({
+                 value: group.groupId,
+                 label: formatPushScoreAccountingModeLabel(group.groupId, scoreGroupLabels),
+               })),
+            ]}
+            ariaLabel={`Способ учёта проверки «${evaluator.label}»: ${accountingModeLabelForEvaluator(evaluator).toLocaleLowerCase('ru')}`}
+            className={`${styles.evaluatorTableSelect} ${styles.tableAccountingModeValue}`}
+            isPill
+            tableCellControl
+            disabled={!isActive || !form.scoreFormula}
+            title={!form.scoreFormula
+              ? 'Сначала настройте расчёт оценки.'
+              : !isActive
+                ? 'Включите проверку, чтобы выбрать способ учёта.'
+                : 'Выберите группу, самостоятельный расчёт или исключение из расчёта.'}
+            onChange={option => setEvaluatorAccountingMode(
+              evaluator.evaluatorCode,
+              option.value,
+            )}
+            renderValue={() => (
+              <TableStatusBadge tone={tone}>
+                {accountingModeLabelForEvaluator(evaluator)}
+              </TableStatusBadge>
+            )}
+          />
         );
       },
     },
@@ -3705,7 +3992,7 @@ const EvaluatorConfigurationPanel = ({
       autoFitWidth: PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.weight,
       sortable: true,
       visible: true,
-      order: 7,
+      order: 6,
       align: 'left',
       sortValue: evaluator => evaluatorScoreMembers.get(evaluator.evaluatorCode)?.weight ?? null,
       render: evaluator => {
@@ -3714,6 +4001,7 @@ const EvaluatorConfigurationPanel = ({
         return (
           <PushScoreWeightCell
             value={member.weight}
+            tone={weightToneForEvaluator(member)}
             ariaLabel={`Вклад проверки «${evaluator.label}»`}
             disabled={!isEvaluatorActive(evaluator.evaluatorCode)}
             title={!isEvaluatorActive(evaluator.evaluatorCode)
@@ -3725,55 +4013,12 @@ const EvaluatorConfigurationPanel = ({
       },
     },
     {
-      key: 'familyCode', label: 'Группа проверок',
-      headerTooltip: 'Группа оценки из таблицы «Группы проверок».',
-      width: `${PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.familyCode}px`,
-      stretch: false,
-      autoFitWidth: PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.familyCode,
-      sortable: true, visible: true, order: 4,
-      sortValue: evaluator => scoreGroupLabelForEvaluator(evaluator),
-      render: evaluator => {
-        const member = evaluatorScoreMembers.get(evaluator.evaluatorCode);
-        const isActive = isEvaluatorActive(evaluator.evaluatorCode);
-        if (!member && (!isActive || formulaGroups.length === 0)) {
-          return <PushText size={300}>Вне формулы</PushText>;
-        }
-        return (
-          <InlineEditableSelect
-            value={member?.groupId ?? ''}
-            options={[
-              { value: '', label: 'Самостоятельная проверка' },
-              ...formulaGroups.map(group => ({
-                value: group.groupId,
-                label: group.label,
-              })),
-            ]}
-            ariaLabel={`Группа проверки «${evaluator.label}»`}
-            className={styles.evaluatorTableSelect}
-            isPill
-            disabled={!isActive}
-            onChange={option => member
-              ? updateEvaluatorGroup(evaluator.evaluatorCode, option.value || null)
-              : option.value
-                ? addEvaluatorToScoreGroup(evaluator.evaluatorCode, option.value)
-                : undefined}
-            renderValue={currentValue => (
-              <TableStatusBadge tone="neutral">
-                {(scoreGroupLabels.get(currentValue) ?? currentValue)
-                  || (member ? 'Самостоятельная проверка' : 'Вне формулы')}
-              </TableStatusBadge>
-            )}
-          />
-        );
-      },
-    },
-    {
       key: 'aggregation', label: 'Агрегация',
       headerTooltip: 'Как объединяются оценки этой проверки по строкам аудита: максимум, среднее, минимум, P50, P95 или P99.',
       width: `${PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.aggregation}px`,
       stretch: false,
       autoFitWidth: PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.aggregation,
-      sortable: true, visible: true, order: 8,
+      sortable: true, visible: true, order: 7,
       sortValue: evaluator => EVALUATOR_AGGREGATION_LABELS[
         evaluatorScoreMembers.get(evaluator.evaluatorCode)?.aggregation ?? 'AVERAGE'
       ],
@@ -3799,7 +4044,7 @@ const EvaluatorConfigurationPanel = ({
               option.value as FormulaMember['aggregation'],
             )}
             renderValue={currentValue => (
-              <TableStatusBadge tone="neutral">
+              <TableStatusBadge tone="info">
                 {EVALUATOR_AGGREGATION_LABELS[
                   currentValue as FormulaMember['aggregation']
                 ] ?? currentValue}
@@ -3810,12 +4055,12 @@ const EvaluatorConfigurationPanel = ({
       },
     },
     {
-      key: 'boundaries', label: 'Границы',
-      headerTooltip: 'Локальные нижние границы красного, жёлтого и зелёного диапазонов. Они переопределяют глобальные диапазоны качества только для этой проверки.',
-      width: `${PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.boundaries}px`,
+      key: 'boundaries', label: 'Пороги',
+      headerTooltip: 'Две границы задают три локальных диапазона:\nКритический (красный) — ниже первой границы\nПредупреждение (жёлтый) — между границами\nЦель (зелёный) — от второй границы\nОни переопределяют глобальные диапазоны качества только для этой проверки.',
+      width: `${PROFILE_EVALUATOR_BOUNDARIES_COLUMN_WIDTH}px`,
       stretch: false,
-      autoFitWidth: PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.boundaries,
-      sortable: true, visible: true, order: 9,
+      autoFitWidth: PROFILE_EVALUATOR_BOUNDARIES_COLUMN_WIDTH,
+      sortable: true, visible: true, order: 8,
       sortValue: evaluator => {
         const boundaries = form.scoreFormula
           ? pushScoreBandValuesFor(form.scoreFormula, 'EVALUATOR', evaluator.evaluatorCode)
@@ -3832,12 +4077,14 @@ const EvaluatorConfigurationPanel = ({
           <PushScoreBoundariesCell
             values={boundaries}
             disabled={!member || !isActive}
-            label={`Границы проверки «${evaluator.label}»`}
+            label={`Пороги проверки «${evaluator.label}»`}
+            displayRanges
+            twoBoundaryEditor
             title={!member
               ? 'Сначала выберите проверку, чтобы настроить границы качества.'
               : !isActive
                 ? 'Включите проверку, чтобы настроить границы качества.'
-                : 'Красная, жёлтая и зелёная границы качества. Значения — нижние границы диапазонов.'}
+                : 'Две границы задают красный, жёлтый и зелёный диапазоны слева направо. Нажмите на ячейку, чтобы настроить переходы к жёлтой и зелёной зонам.'}
             onChange={values => updateScoreBandBoundaries('EVALUATOR', evaluator.evaluatorCode, values)}
           />
         );
@@ -3845,30 +4092,32 @@ const EvaluatorConfigurationPanel = ({
     },
     {
       key: 'hardGate', label: 'Блокирующая',
-      headerTooltip: 'Переключатель блокировки, условие и значение от 0,00 до 1,00, с которыми сравнивается оценка проверки.',
+      headerTooltip: 'Правило минимального порога: переключатель включает или выключает его, а число от 0,00 до 1,00 задаёт минимальный порог оценки для выбранного условия.',
       width: `${PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.hardGate}px`,
       stretch: false,
       autoFitWidth: PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.hardGate,
-       sortable: true, visible: true, order: 10,
+       sortable: true, visible: true, order: 9,
       sortValue: evaluator => Number(evaluatorHardGateSettings[evaluator.evaluatorCode] ?? false),
       render: evaluator => {
         const hardGate = evaluatorHardGateSettings[evaluator.evaluatorCode] ?? false;
         const isActive = isEvaluatorActive(evaluator.evaluatorCode);
         const member = evaluatorScoreMembers.get(evaluator.evaluatorCode);
+        const isExcluded = evaluatorExcludedCodes.has(evaluator.evaluatorCode);
+        const canConfigureFloor = isActive && (Boolean(member) || isExcluded);
         return (
           <PushScoreBlockingCell
             hardGate={hardGate}
             operator={evaluatorMinimumScoreOperators.get(evaluator.evaluatorCode)
               ?? DEFAULT_PUSH_SCORE_THRESHOLD_OPERATOR}
             minimumScore={evaluatorMinimumScores.get(evaluator.evaluatorCode) ?? 0.75}
-            disabled={!member || !isActive}
+            disabled={!canConfigureFloor}
             hardGateAriaLabel={`${evaluator.label}: блокировка ${hardGate ? 'включена' : 'выключена'}`}
             operatorAriaLabel={`Условие порога проверки «${evaluator.label}»`}
             thresholdAriaLabel={`Порог проверки «${evaluator.label}»`}
-            title={!member
-              ? 'Сначала выберите проверку, чтобы настроить блокировку и порог.'
-              : !isActive
+            title={!isActive
                 ? 'Включите проверку, чтобы настроить блокировку и порог.'
+                : !member && !isExcluded
+                  ? 'Выберите способ учёта, чтобы настроить блокировку и порог.'
                 : undefined}
             onHardGateChange={checked => updateEvaluatorHardGate(
               evaluator.evaluatorCode,
@@ -3885,26 +4134,6 @@ const EvaluatorConfigurationPanel = ({
           />
         );
       },
-    },
-    {
-      key: 'version', label: 'Версия',
-      headerTooltip: 'Выбранная версия проверки, используемая профилем.',
-      width: `${PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.version}px`,
-      stretch: false,
-      autoFitWidth: PROFILE_EVALUATOR_FIXED_COLUMN_WIDTHS.version,
-      sortable: true, visible: true, order: 3,
-      sortValue: evaluator => evaluator.versionRef.policyVersion,
-      render: evaluator => !evaluator.versionRef.evaluatorVersionId ? (
-        <PushText size={300}>Входит в профиль автоматически</PushText>
-      ) : selected.has(evaluator.evaluatorCode) ? (
-        <DraftEvaluatorVersionSelect
-          projectId={projectId}
-          evaluator={evaluator}
-          value={selected.get(evaluator.evaluatorCode) ?? ''}
-          disabled={!isEvaluatorActive(evaluator.evaluatorCode)}
-          onChange={value => setVersion(evaluator.evaluatorCode, value)}
-        />
-      ) : <PushText size={300}>—</PushText>,
     },
   ];
 
@@ -3929,7 +4158,7 @@ const EvaluatorConfigurationPanel = ({
 
   const clearAllEvaluatorFilters = () => {
     setEvaluatorSelectionFilter('ALL');
-    setEvaluatorGroupFilter(null);
+    setEvaluatorAccountingModeFilter(null);
     setEvaluatorReferenceFilter(null);
   };
 
@@ -3938,20 +4167,20 @@ const EvaluatorConfigurationPanel = ({
     setFilterVisibility(current => ({ ...current, [key]: visible }));
     if (!visible) {
       if (key === 'selection') setEvaluatorSelectionFilter('ALL');
-      if (key === 'group') setEvaluatorGroupFilter(null);
+      if (key === 'accountingMode') setEvaluatorAccountingModeFilter(null);
       if (key === 'references') setEvaluatorReferenceFilter(null);
     }
   };
 
   const activeFilterCount = Number(evaluatorSelectionFilter !== 'ALL')
-    + Number(evaluatorGroupFilter !== null)
+    + Number(evaluatorAccountingModeFilter !== null)
     + Number(evaluatorReferenceFilter !== null);
 
   const handleGroupCountClick = (groupId: string) => {
-    setEvaluatorGroupFilter(current => current === groupId ? null : groupId);
-    setFilterVisibility(current => current.group
+    setEvaluatorAccountingModeFilter(current => current === groupId ? null : groupId);
+    setFilterVisibility(current => current.accountingMode
       ? current
-      : { ...current, group: true });
+      : { ...current, accountingMode: true });
   };
 
   const handleGroupingModeChange = (nextMode: EvaluatorGroupingMode) => {
@@ -3982,9 +4211,6 @@ const EvaluatorConfigurationPanel = ({
         data-profile-group-table="true"
         aria-labelledby="profile-group-metrics-title"
       >
-        {form.scoreFormula && (
-          <PushScoreWeightRepairNotice formula={form.scoreFormula} update={update} />
-        )}
         <div
           className={`${styles.groupTableSectionHeading} table-section-heading`}
           data-table-section-heading="true"
@@ -4005,15 +4231,11 @@ const EvaluatorConfigurationPanel = ({
               </span>
             </Tooltip>
           </h4>
+          <div
+            ref={setGroupPaginationTarget}
+            className="table-section-heading-pagination-target"
+          />
           <div className={styles.tableHeadingActions}>
-            <Button
-              appearance="subtle"
-              disabled={!canEqualizeWeights}
-              title="Распределить веса поровну только между участниками расчёта; веса исключённых сохранить"
-              onClick={equalizeWeights}
-            >
-              Распределить веса поровну
-            </Button>
             <Button
               appearance="subtle"
               icon={<Plus size={16} aria-hidden="true" />}
@@ -4027,9 +4249,6 @@ const EvaluatorConfigurationPanel = ({
             </Button>
           </div>
         </div>
-        {form.scoreFormula && (
-          <PushScoreWeightSummary formula={form.scoreFormula} />
-        )}
         <PushProfileGroupsTable
           formula={form.scoreFormula ?? defaultPushScoreFormula(form.evaluatorBindings)}
           groups={formulaGroups}
@@ -4039,7 +4258,9 @@ const EvaluatorConfigurationPanel = ({
           onGroupChange={updateScoreGroup}
           onBoundariesChange={(groupId, values) => updateScoreBandBoundaries('GROUP', groupId, values)}
           onGroupCountClick={handleGroupCountClick}
+          onGroupClick={openGroupDetails}
           onDeleteGroup={deleteScoreGroup}
+          paginationTarget={groupPaginationTarget}
         />
       </div>
       <div
@@ -4053,6 +4274,10 @@ const EvaluatorConfigurationPanel = ({
         >
           Проверки
         </h3>
+        <div
+          ref={setEvaluatorPaginationTarget}
+          className="table-section-heading-pagination-target"
+        />
       </div>
       {validationMessages.length > 0 && (
         <PushFeedbackBanner intent="warning" title="Выберите проверки">
@@ -4078,7 +4303,7 @@ const EvaluatorConfigurationPanel = ({
             defaultColumns={columns}
             configurable
             columnSettingsIconOnly
-            columnOrderRevision={12}
+            columnOrderRevision={14}
             contained
             footerPlacement="inside"
             temporarilyHiddenColumnKeys={groupingMode === 'family'
@@ -4088,10 +4313,20 @@ const EvaluatorConfigurationPanel = ({
               initialPageSize: 10,
               pageSizeOptions: [10, 20, 50, 100],
               storageKey: 'push-profile-draft-evaluators-page-size-v1',
-              variant: 'compact',
-              placement: 'footer',
+              showSummaryLabel: false,
+              showNavigation: false,
+              variant: 'numbered',
+              placement: 'header',
+              splitSummary: true,
+              splitFooter: {
+                variant: 'compact',
+                showNavigation: true,
+                showSummaryLabel: true,
+                showSelectionSummary: true,
+              },
               showSelectionSummary: true,
             }}
+            paginationTarget={evaluatorPaginationTarget}
             getItemId={evaluator => evaluator.evaluatorCode}
             selectOnRowClick={false}
             selectedIds={tableSelectedIds}
@@ -4185,9 +4420,9 @@ const EvaluatorConfigurationPanel = ({
                         visible: filterVisibility.selection,
                       },
                       {
-                        key: 'group',
-                        label: 'Группа',
-                        visible: filterVisibility.group,
+                        key: 'accountingMode',
+                        label: 'Способ учёта',
+                        visible: filterVisibility.accountingMode,
                       },
                       {
                         key: 'references',
@@ -4212,15 +4447,15 @@ const EvaluatorConfigurationPanel = ({
                       allOptionsLabel="Все состояния"
                     />
                   )}
-                  {filterVisibility.group && (
+                  {filterVisibility.accountingMode && (
                     <TableOptionFilterControl
-                      label="Группа"
-                      value={evaluatorGroupFilter}
-                      options={evaluatorGroupFilterOptions}
-                      onChange={setEvaluatorGroupFilter}
-                      ariaLabel="Фильтр по группе проверок"
-                      popoverLabel="Выбор группы проверки"
-                      allOptionsLabel="Все группы"
+                      label="Способ учёта"
+                      value={evaluatorAccountingModeFilter}
+                      options={evaluatorAccountingModeFilterOptions}
+                      onChange={setEvaluatorAccountingModeFilter}
+                      ariaLabel="Фильтр по способу учёта"
+                      popoverLabel="Выбор способа учёта"
+                      allOptionsLabel="Все варианты"
                     />
                   )}
                   {filterVisibility.references && (
@@ -4280,6 +4515,21 @@ const EvaluatorConfigurationPanel = ({
         onDirtyChange={setEvaluatorDetailsDirty}
         profileBindingContent={evaluatorDetailsReferenceBindingContent}
       />
+      <PushProfileGroupDetailsDrawer
+        open={Boolean(groupDetailsId)}
+        details={groupDetails}
+        restoreFocusTarget={restoreGroupDetailsFocus}
+        onClose={closeGroupDetails}
+        onLabelChange={value => {
+          if (groupDetailsId) updateScoreGroup(groupDetailsId, { label: value });
+        }}
+        onDescriptionChange={value => {
+          if (groupDetailsId) updateGroupTableSettings(groupDetailsId, {
+            description: value,
+          });
+        }}
+        onDirtyChange={setGroupDetailsDirty}
+      />
     </section>
   );
 };
@@ -4293,10 +4543,14 @@ const ProfileFormulaPanel = ({
   form: PushProfileForm;
   update: FormUpdater;
 }) => (
-  <section className={styles.panel} aria-labelledby="profile-formula-title">
+  <section
+    id="profile-draft-section-formula"
+    className={styles.panel}
+    aria-labelledby="profile-formula-title"
+  >
     <div className={styles.panelHeading}>
       <div><h3 id="profile-formula-title">Расчёт оценки</h3></div>
-      <p>Настройте вклад проверок в итоговую оценку и проверьте результат на примере.</p>
+      <p>Настройте вклад проверок в итоговую оценку.</p>
     </div>
     <PushDecisionPolicyBuilder projectId={projectId} form={form} update={update} />
   </section>
@@ -4326,74 +4580,17 @@ const ProfileNotice = ({
   </div>
 );
 
-const DraftValidationPanel = ({ draft, localErrors, formDirty }: {
-  draft: PushProfileDraft;
-  localErrors: string[];
-  formDirty: boolean;
-}) => (
-  <section
-    id="profile-draft-section-publication"
-    className={styles.draftSummarySection}
-    aria-labelledby="profile-validation-title"
-  >
-    <div className={styles.panelHeading}>
-      <div><h3 id="profile-validation-title">Проверка и публикация</h3></div>
-      <p>Перед публикацией изменения сохранятся, а профиль будет проверен ещё раз.</p>
-    </div>
-    <div className={styles.validationStatus}>
-      <PushStatusBadge tone={statusTone(draft.validationState)}>
-        {statusLabel(draft.validationState)}
-      </PushStatusBadge>
-      <span>Редакция черновика: {draft.revision}</span>
-    </div>
-    {localErrors.length > 0 && (
-      <ProfileNotice tone="warning" title="Исправьте обязательные настройки">
-        <ul>{localErrors.map((error) => <li key={error}>{error}</li>)}</ul>
-      </ProfileNotice>
-    )}
-    {draft.validationIssues.length > 0 && (
-      <div className={styles.validationIssues}>
-        {draft.validationIssues.map((issue, index) => (
-          <article key={`${issue.code}-${issue.fieldPath}-${index}`} data-severity={issue.severity}>
-            <strong>{issue.message}</strong>
-            <span>{validationFieldLabel(issue.fieldPath)}</span>
-            <p>{issue.correction}</p>
-          </article>
-        ))}
-      </div>
-    )}
-      <PushProfileReleaseControlPanel draft={draft} dirty={formDirty} />
-      <ProfileNotice
-        tone="informative"
-        icon={<Lock aria-hidden="true" />}
-      >
-        <p>
-          После публикации эта версия станет неизменяемой.
-          Для новых правок потребуется создать следующий черновик.
-        </p>
-    </ProfileNotice>
-  </section>
-);
-
 const ProfileDraftSummary = ({
-  projectId,
   draft,
   form,
-  update,
-  evaluatorParticipationDefaults,
   formDirty,
   localErrors,
-  busy,
   canPublish,
 }: {
-  projectId: string;
   draft: PushProfileDraft;
   form: PushProfileForm;
-  update: FormUpdater;
-  evaluatorParticipationDefaults: Readonly<Record<string, boolean>>;
   formDirty: boolean;
   localErrors: string[];
-  busy: string | null;
   canPublish: boolean;
 }) => {
   const groupCount = form.scoreFormula?.groups.length ?? 0;
@@ -4438,20 +4635,10 @@ const ProfileDraftSummary = ({
           </div>
           <div>
             <dt>Обязательные системные ограничения</dt>
-            <dd>{form.decisionPolicy?.platformHardGatePolicyVersion ?? '—'}</dd>
+            <dd>{form.decisionPolicy ? 'Включены платформой' : '—'}</dd>
           </div>
         </dl>
       </section>
-
-      <div className={styles.draftSummaryFormula}>
-        <ScoreFormulaBuilder
-          projectId={projectId}
-          form={form}
-          update={update}
-          evaluatorParticipationDefaults={evaluatorParticipationDefaults}
-          sectionId="profile-draft-section-formula"
-        />
-      </div>
 
       {!canPublish && (
         <section
@@ -4465,7 +4652,6 @@ const ProfileDraftSummary = ({
         </section>
       )}
 
-      <DraftValidationPanel draft={draft} localErrors={localErrors} formDirty={formDirty} />
     </>
   );
 };
@@ -4501,6 +4687,12 @@ const PushProfileDraftView = ({
   const [evaluatorParticipationDefaults, setEvaluatorParticipationDefaults] = useState<
     Record<string, boolean>
   >({});
+  const [evaluatorLabels, setEvaluatorLabels] = useState<ReadonlyMap<string, string>>(
+    () => new Map(),
+  );
+  const handleEvaluatorLabelsChange = useCallback((labels: ReadonlyMap<string, string>) => {
+    setEvaluatorLabels(labels);
+  }, []);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<DraftNotice | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -4512,6 +4704,16 @@ const PushProfileDraftView = ({
     && JSON.stringify(normalizePushProfileFormForScoring(form))
       !== JSON.stringify(normalizePushProfileFormForScoring(draft.form)),
   ), [draft, form]);
+  const formRef = useRef(form);
+  const draftRef = useRef(draft);
+  const etagRef = useRef(etag);
+  const formRevisionRef = useRef(0);
+  const previousFormRef = useRef(form);
+  const autosaveTimerRef = useRef<number | null>(null);
+  const autosaveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  formRef.current = form;
+  draftRef.current = draft;
+  etagRef.current = etag;
   const formDirtyRef = useRef(formDirty);
   const leaveConfirmationRef = useRef<Promise<boolean> | null>(null);
   formDirtyRef.current = formDirty;
@@ -4544,6 +4746,12 @@ const PushProfileDraftView = ({
   useEffect(() => {
     setNavigationActionsTarget(document.getElementById(PUSH_PROFILE_DRAFT_ACTIONS_ID));
   }, [draftId]);
+
+  useEffect(() => {
+    if (previousFormRef.current === form) return;
+    previousFormRef.current = form;
+    formRevisionRef.current += 1;
+  }, [form]);
 
   useEffect(() => {
     if (!resources.draft.data || formDirty) return;
@@ -4589,25 +4797,27 @@ const PushProfileDraftView = ({
 
   useEffect(() => {
     if (!draft?.id) return undefined;
-    const workspace = document.querySelector<HTMLElement>('[data-push-profile-v1-ui]');
+    const workspace = document.querySelector<HTMLElement>(
+      '[data-push-profile-v1-ui][data-push-quality-scroll-container="true"]',
+    ) ?? document.querySelector<HTMLElement>('[data-push-profile-v1-ui]');
     if (!workspace) return undefined;
-    const rail = workspace.querySelector<HTMLElement>('aside[aria-label="Сводка профиля"]');
+    const rail = workspace.querySelector<HTMLElement>(
+      '[data-push-quality-scroll-region="summary"]',
+    );
     let frame: number | null = null;
+
+    const sectionsIn = (region: 'main' | 'summary') => PUSH_PROFILE_DRAFT_SECTIONS
+      .filter(section => {
+        const panel = document.getElementById(section.panelId);
+        return Boolean(panel?.closest(`[data-push-quality-scroll-region="${region}"]`));
+      });
 
     const scheduleMainSectionUpdate = () => {
       if (frame !== null) return;
       frame = window.requestAnimationFrame(() => {
         frame = null;
-        const railIsIndependent = Boolean(
-          rail
-          && (
-            window.getComputedStyle(rail).position === 'sticky'
-            || rail.scrollHeight > rail.clientHeight + 1
-          ),
-        );
-        const sections = railIsIndependent
-          ? PUSH_PROFILE_DRAFT_SECTIONS.filter(section => section.id !== 'publication')
-          : PUSH_PROFILE_DRAFT_SECTIONS;
+        const sections = sectionsIn('main');
+        if (sections.length === 0) return;
         const activationLine = workspace.getBoundingClientRect().top + 24;
         let activeSection = sections[0];
         sections.forEach((section) => {
@@ -4625,7 +4835,26 @@ const PushProfileDraftView = ({
         onSectionChange(activeSection.id);
       });
     };
-    const handleRailScroll = () => onSectionChange('publication');
+    const handleRailScroll = () => {
+      if (!rail) return;
+      const sections = sectionsIn('summary');
+      if (sections.length === 0) return;
+      const activationLine = rail.getBoundingClientRect().top + 24;
+      let activeSection = sections[0];
+      sections.forEach((section) => {
+        const panel = document.getElementById(section.panelId);
+        if (panel && panel.getBoundingClientRect().top <= activationLine) {
+          activeSection = section;
+        }
+      });
+      if (
+        rail.scrollHeight > rail.clientHeight
+        && rail.scrollTop + rail.clientHeight >= rail.scrollHeight - 8
+      ) {
+        activeSection = sections[sections.length - 1];
+      }
+      onSectionChange(activeSection.id);
+    };
 
     workspace.addEventListener('scroll', scheduleMainSectionUpdate, { passive: true });
     rail?.addEventListener('scroll', handleRailScroll, { passive: true });
@@ -4640,6 +4869,7 @@ const PushProfileDraftView = ({
     setForm((current) => {
       if (!current) return current;
       const next = normalizePushProfileFormForScoring(updater(current));
+      formRef.current = next;
       formDirtyRef.current = !draft
         || JSON.stringify(next)
           !== JSON.stringify(normalizePushProfileFormForScoring(draft.form));
@@ -4651,41 +4881,113 @@ const PushProfileDraftView = ({
   const applyDraftEnvelope = (
     envelope: PushProfileEnvelope<PushProfileDraft>,
   ) => {
+    const normalizedForm = normalizePushProfileFormForScoring(envelope.resource.form);
+    draftRef.current = envelope.resource;
+    formRef.current = normalizedForm;
+    etagRef.current = envelope.etag;
     setDraft(envelope.resource);
-    setForm(normalizePushProfileFormForScoring(envelope.resource.form));
+    setForm(normalizedForm);
     setEtag(envelope.etag);
     setEvaluatorParticipationDefaults({});
     formDirtyRef.current = false;
     queryClient.setQueryData(pushProfileKeys.draft(projectId, draftId), envelope);
   };
 
-  const showMutationError = (caught: unknown) => {
+  const showMutationError = useCallback((caught: unknown) => {
     const problem = mutationError(caught);
     setError(problem.message);
     setConflict(problem.conflict);
-  };
+  }, []);
 
-  const saveFormInternal = async (currentEtag: string): Promise<string> => {
-    if (!form || !draft || !formDirty) return currentEtag;
-    const errors = pushProfileFormErrors(form);
-    if (errors.length > 0) throw new Error(errors[0]);
-    const envelope = await updatePushProfileDraft(
-      projectId,
-      draft.id,
-      currentEtag,
-      form,
+  const enqueueDraftSave = useCallback((
+    snapshot: PushProfileForm,
+    revision: number,
+    automatic: boolean,
+  ): Promise<PushProfileEnvelope<PushProfileDraft>> => {
+    const operation = autosaveQueueRef.current.then(async () => {
+      const currentDraft = draftRef.current;
+      const currentEtag = etagRef.current;
+      if (!currentDraft || !currentEtag) {
+        throw new Error('Не удалось определить текущую версию черновика. Обновите страницу и повторите попытку.');
+      }
+      const envelope = await updatePushProfileDraft(
+        projectId,
+        currentDraft.id,
+        currentEtag,
+        snapshot,
+      );
+      draftRef.current = envelope.resource;
+      etagRef.current = envelope.etag;
+      setDraft(envelope.resource);
+      setEtag(envelope.etag);
+      setEvaluatorParticipationDefaults({});
+      queryClient.setQueryData(pushProfileKeys.draft(projectId, draftId), envelope);
+      if (automatic && formRevisionRef.current === revision) {
+        setError(null);
+        setConflict(false);
+      }
+      return envelope;
+    });
+    autosaveQueueRef.current = operation.then(
+      () => undefined,
+      caught => {
+        if (automatic) showMutationError(caught);
+      },
     );
-    applyDraftEnvelope(envelope);
-    return envelope.etag;
-  };
+    return operation;
+  }, [draftId, projectId, queryClient, showMutationError]);
+
+  useEffect(() => {
+    if (
+      !formDirty
+      || !form
+      || !draft
+      || !canEditProfile
+      || draft.status !== 'DRAFT'
+    ) return undefined;
+
+    if (autosaveTimerRef.current !== null) {
+      window.clearTimeout(autosaveTimerRef.current);
+    }
+    const snapshot = form;
+    const revision = formRevisionRef.current;
+    autosaveTimerRef.current = window.setTimeout(() => {
+      autosaveTimerRef.current = null;
+      void enqueueDraftSave(snapshot, revision, true).catch(() => undefined);
+    }, PUSH_PROFILE_AUTOSAVE_DELAY_MS);
+
+    return () => {
+      if (autosaveTimerRef.current !== null) {
+        window.clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = null;
+      }
+    };
+  }, [canEditProfile, draft?.id, draft?.status, enqueueDraftSave, form, formDirty]);
 
   const persistAll = async (): Promise<string> => {
-    if (!etag) {
+    if (!etagRef.current) {
       throw new Error('Не удалось определить текущую версию черновика. Обновите страницу и повторите попытку.');
     }
-    const currentEtag = await saveFormInternal(etag);
-    setEtag(currentEtag);
-    return currentEtag;
+    if (autosaveTimerRef.current !== null) {
+      window.clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = null;
+    }
+    await autosaveQueueRef.current;
+    const currentForm = formRef.current;
+    const currentDraft = draftRef.current;
+    const currentEtag = etagRef.current;
+    if (!currentForm || !currentDraft || !currentEtag) return currentEtag ?? '';
+    const isDirty = JSON.stringify(normalizePushProfileFormForScoring(currentForm))
+      !== JSON.stringify(normalizePushProfileFormForScoring(currentDraft.form));
+    if (!isDirty) return currentEtag;
+    const errors = pushProfileFormErrors(currentForm);
+    if (errors.length > 0) throw new Error(errors[0]);
+    const envelope = await enqueueDraftSave(
+      currentForm,
+      formRevisionRef.current,
+      false,
+    );
+    return envelope.etag;
   };
 
   const run = async (name: string, operation: () => Promise<void>) => {
@@ -4780,13 +5082,19 @@ const PushProfileDraftView = ({
     if (!confirmed) return;
 
     await run('abandon', async () => {
-      if (!etag) {
+      if (autosaveTimerRef.current !== null) {
+        window.clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = null;
+      }
+      await autosaveQueueRef.current;
+      const currentEtag = etagRef.current;
+      if (!currentEtag) {
         throw new Error('Не удалось определить текущую версию черновика. Обновите страницу и повторите попытку.');
       }
       await abandonPushProfileDraft(
         projectId,
         draftId,
-        etag,
+        currentEtag,
         createPushProfileIdempotencyKey('abandon'),
       );
       await queryClient.invalidateQueries({ queryKey: pushProfileKeys.families(projectId) });
@@ -4916,30 +5224,36 @@ const PushProfileDraftView = ({
                     return next;
                   });
                 }}
+                onEvaluatorLabelsChange={handleEvaluatorLabelsChange}
                 onContentReady={alignDeepLinkedSection}
                 formulaValidationMessages={localValidation.fieldErrors.formula}
                 validationMessages={localValidation.fieldErrors.evaluators}
               />
-          <ProfileFormulaPanel
-            projectId={projectId}
-            form={form}
-            update={update}
-          />
+              <ProfileFormulaPanel
+                projectId={projectId}
+                form={form}
+                update={update}
+              />
             </fieldset>
           </>
         )}
         rail={(
-          <ProfileDraftSummary
-            projectId={projectId}
-            draft={draft}
-            form={form}
-            update={update}
-            evaluatorParticipationDefaults={evaluatorParticipationDefaults}
-            formDirty={formDirty}
-            localErrors={localErrors}
-            busy={busy}
-            canPublish={canPublish}
-          />
+          <>
+            {form.scoreFormula && (
+              <PushScoreWeightRepairNotice
+                formula={form.scoreFormula}
+                evaluatorLabels={evaluatorLabels}
+                update={update}
+              />
+            )}
+            <ProfileDraftSummary
+              draft={draft}
+              form={form}
+              formDirty={formDirty}
+              localErrors={localErrors}
+              canPublish={canPublish}
+            />
+          </>
         )}
       />
     </div>
@@ -5069,7 +5383,7 @@ const PublishedProfileGroupsTable = ({
       order: 3,
       render: row => (
         <TableStatusBadge tone={row.participatesInCalculation ? 'success' : 'danger'}>
-          {row.participatesInCalculation ? 'Участвует' : 'Не участвует'}
+          {formatPushScoreGroupParticipationLabel(row.participatesInCalculation)}
         </TableStatusBadge>
       ),
     },
@@ -5375,7 +5689,9 @@ const PublishedFormulaMembersTable = ({
       visible: true,
       order: 1,
       align: 'right',
-      render: member => <span className={styles.staticTableValue}>{member.weight}%</span>,
+      render: member => (
+        <span className={styles.staticTableValue}>{formatPushScoreWeight(member.weight)}</span>
+      ),
     },
     {
       key: 'participatesInCalculation',
@@ -5572,7 +5888,7 @@ const PublishedProfileFormulaPanel = ({
                   <dt>Обязательные системные ограничения</dt>
                   <dd>
                     <Lock aria-hidden="true" />
-                    {form.decisionPolicy.platformHardGatePolicyVersion}
+                    Включены платформой
                   </dd>
                 </div>
                 <div>
@@ -5583,13 +5899,6 @@ const PublishedProfileFormulaPanel = ({
             </div>
           )}
 
-          <details className={styles.formulaPreview}>
-            <summary>Технические данные расчёта</summary>
-            <pre>{JSON.stringify({
-              scoreFormula: formula,
-              decisionPolicy: form.decisionPolicy,
-            }, null, 2)}</pre>
-          </details>
           <aside className={styles.formulaResultPanel} aria-label="Сводка сохранённой формулы">
             <div className={styles.formulaResultScore}>
               <span>Сохранённая формула</span>
