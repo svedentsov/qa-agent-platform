@@ -118,43 +118,6 @@ public record PushSemanticStageAttempt(
             );
         }
     }
-
-    /**
-     * Compatibility constructor for historical attempts created before the
-     * exact evaluator-version identity became durable in V753.
-     */
-    public PushSemanticStageAttempt(
-        UUID attemptId,
-        UUID semanticBatchId,
-        UUID semanticExecutionId,
-        UUID rowEvaluationId,
-        SemanticTaskType taskType,
-        String candidateRef,
-        int attemptNumber,
-        AttemptStatus status,
-        String modelFingerprint,
-        String promptVersion,
-        String rubricVersion,
-        String outputSchemaVersion,
-        String inputFingerprint,
-        String outputFingerprint,
-        FailureReason failureReason,
-        int inputTokens,
-        int outputTokens,
-        long latencyMillis,
-        Instant startedAt,
-        Instant completedAt
-    ) {
-        this(
-            attemptId, semanticBatchId, semanticExecutionId,
-            rowEvaluationId, taskType, candidateRef, null,
-            attemptNumber, status, modelFingerprint, promptVersion,
-            rubricVersion, outputSchemaVersion, inputFingerprint,
-            outputFingerprint, failureReason, inputTokens, outputTokens,
-            latencyMillis, startedAt, completedAt
-        );
-    }
-
     public static PushSemanticStageAttempt queued(
         UUID semanticBatchId,
         UUID semanticExecutionId,
@@ -358,6 +321,8 @@ public record PushSemanticStageAttempt(
         REFERENCE_OWNERSHIP_VIOLATION,
         INVENTED_EVIDENCE_OR_LITERAL,
         CROSS_TASK_SCHEMA,
+        PROJECT_CALL_BUDGET_EXHAUSTED,
+        PROJECT_TOKEN_BUDGET_EXHAUSTED,
         BUDGET_EXHAUSTED,
         WALL_TIME_EXHAUSTED,
         CIRCUIT_OPEN,

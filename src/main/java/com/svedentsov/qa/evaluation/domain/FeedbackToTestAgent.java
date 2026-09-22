@@ -7,6 +7,7 @@ import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.ToolAgent;
 import com.svedentsov.qa.evaluation.model.FeedbackAnalysisResult;
 import com.svedentsov.qa.evaluation.model.GoldenRecord;
+import com.svedentsov.qa.optimization.VectorStoreRepository;
 import com.svedentsov.qa.shared.exception.ProcessingException;
 import com.svedentsov.qa.shared.llm.LlmClient;
 import com.svedentsov.qa.shared.llm.ModelCapability;
@@ -16,13 +17,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Component;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
-
-import java.io.IOException;
 import java.util.HashSet;
-import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Slf4j
@@ -32,6 +33,7 @@ public class FeedbackToTestAgent implements ToolAgent {
 
     private final FeedbackAnalysisService feedbackAnalysisService;
     private final GoldenRecordRepository goldenRecordRepository;
+    private final VectorStoreRepository vectorStoreRepository;
     private final LlmClient llmClient;
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
@@ -49,26 +51,30 @@ public class FeedbackToTestAgent implements ToolAgent {
 
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().containsKey("feedbackId");
+        return context != null
+                && context.payload().containsKey("feedbackId")
+                && context.payload().containsKey("projectId");
     }
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        if (isDryRun(context.payload())) {
-            return Mono.just(buildDryRunResult(context.payload()));
-        }
-        UUID feedbackId = toUuid(context.payload().get("feedbackId"));
-        if (feedbackId == null) {
+        Map<String, Object> payload = context == null ? Map.of() : context.payload();
+        UUID projectId = toUuid(payload.get("projectId"));
+        UUID feedbackId = toUuid(payload.get("feedbackId"));
+        if (projectId == null || feedbackId == null) {
             return Mono.just(new AgentResult(
                     getName(),
                     AgentResult.Status.FAILURE,
-                    "feedbackId is required for a real feedback-to-test conversion.",
-                    Map.of("requiredField", "feedbackId")
+                    "Преобразование остановлено: нужны корректные projectId и feedbackId.",
+                    Map.of("errorCode", "RAG_FEEDBACK_PROJECT_SCOPE_REQUIRED")
             ));
         }
 
-        return feedbackAnalysisService.getContextForFeedback(feedbackId)
-                .switchIfEmpty(Mono.error(new ProcessingException("Контекст для feedbackId " + feedbackId + " не найден.")))
+        if (isDryRun(payload)) {
+            return Mono.just(buildDryRunResult(projectId, feedbackId));
+        }
+
+        return feedbackAnalysisService.getContextForFeedback(projectId, feedbackId)
                 .flatMap(feedbackContext -> {
                     return promptService.renderAsync("feedbackToTestPrompt", Map.of(
                                     "user_query", feedbackContext.originalQuery(),
@@ -82,29 +88,74 @@ public class FeedbackToTestAgent implements ToolAgent {
 
     private Mono<AgentResult> createGoldenRecord(String llmResponse, FeedbackAnalysisService.FeedbackContext context) {
         return Mono.fromCallable(() -> {
-            try {
-                FeedbackAnalysisResult analysis = parseLlmResponse(llmResponse);
-                if (analysis.correctedDocumentIds() == null || analysis.correctedDocumentIds().isEmpty()) {
-                    String message = "AI-аналитик не смог определить корректный набор документов. Новый тест не создан.";
-                    log.warn(message);
-                    return new AgentResult(getName(), AgentResult.Status.SUCCESS, message, Map.of());
-                }
-                GoldenRecord newRecord = new GoldenRecord(
-                        "feedback-" + UUID.randomUUID().toString().substring(0, 8),
-                        context.originalQuery(),
-                        new HashSet<>(analysis.correctedDocumentIds())
-                );
-                goldenRecordRepository.save(newRecord);
-                return new AgentResult(
-                        getName(),
-                        AgentResult.Status.SUCCESS,
-                        "Новый тест успешно создан и добавлен в 'золотой датасет'.",
-                        Map.of("newGoldenRecord", newRecord)
-                );
-            } catch (IOException e) {
-                throw new ProcessingException("Не удалось сохранить новый GoldenRecord.", e);
+            return parseLlmResponse(llmResponse);
+        }).flatMap(analysis -> {
+            if (analysis.correctedDocumentIds() == null || analysis.correctedDocumentIds().isEmpty()) {
+                String message = "AI-аналитик не смог определить корректный набор документов. Новый тест не создан.";
+                log.warn(message);
+                return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, message, Map.of()));
             }
-        }).subscribeOn(Schedulers.boundedElastic());
+
+            Set<String> correctedDocumentIds = normalizeDocumentIds(analysis.correctedDocumentIds());
+            if (correctedDocumentIds == null) {
+                return Mono.just(documentValidationFailure("RAG_FEEDBACK_DOCUMENT_ID_REQUIRED"));
+            }
+
+            Set<String> retrievedDocumentIds = normalizeDocumentIds(context.retrievedDocumentIds());
+            if (retrievedDocumentIds == null || !retrievedDocumentIds.containsAll(correctedDocumentIds)) {
+                return Mono.just(documentValidationFailure("RAG_FEEDBACK_DOCUMENT_NOT_RETRIEVED"));
+            }
+
+            return Flux.fromIterable(correctedDocumentIds)
+                    .concatMap(documentId -> vectorStoreRepository
+                            .existsByChunkIdAndProjectId(documentId, context.projectId())
+                            .defaultIfEmpty(false)
+                            .onErrorReturn(false))
+                    .all(Boolean.TRUE::equals)
+                    .flatMap(allDocumentsAreOwned -> {
+                        if (!allDocumentsAreOwned) {
+                            return Mono.just(documentValidationFailure(
+                                    "RAG_FEEDBACK_DOCUMENT_SCOPE_UNVERIFIED"));
+                        }
+
+                        GoldenRecord newRecord = new GoldenRecord(
+                                context.projectId(),
+                                "feedback-" + UUID.randomUUID().toString().substring(0, 8),
+                                context.originalQuery(),
+                                new HashSet<>(correctedDocumentIds)
+                        );
+                        return goldenRecordRepository.save(newRecord)
+                                .thenReturn(new AgentResult(
+                                        getName(),
+                                        AgentResult.Status.SUCCESS,
+                                        "Новый тест успешно создан и добавлен в эталонный набор.",
+                                        Map.of(
+                                                "projectId", context.projectId().toString(),
+                                                "goldenRecordId", newRecord.queryId(),
+                                                "createdRecordCount", 1
+                                        )
+                                ));
+                    });
+        });
+    }
+
+    private Set<String> normalizeDocumentIds(List<String> documentIds) {
+        if (documentIds == null || documentIds.isEmpty()
+                || documentIds.stream().anyMatch(id -> id == null || id.isBlank())) {
+            return null;
+        }
+        return documentIds.stream()
+                .map(String::trim)
+                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    private AgentResult documentValidationFailure(String errorCode) {
+        return new AgentResult(
+                getName(),
+                AgentResult.Status.FAILURE,
+                "Преобразование остановлено: документы не прошли проверку существования и границ проекта.",
+                Map.of("errorCode", errorCode)
+        );
     }
 
     private FeedbackAnalysisResult parseLlmResponse(String jsonResponse) {
@@ -116,25 +167,18 @@ public class FeedbackToTestAgent implements ToolAgent {
         }
     }
 
-    private AgentResult buildDryRunResult(Map<String, Object> payload) {
-        Map<String, Object> details = new HashMap<>();
-        details.put("dryRun", true);
-        details.put("wouldLoadFeedbackContext", payload.containsKey("feedbackId"));
-        details.put("wouldPersistGoldenRecord", payload.containsKey("feedbackId"));
-        if (payload.containsKey("feedbackId")) {
-            details.put("feedbackId", String.valueOf(payload.get("feedbackId")));
-        }
-        if (payload.containsKey("feedbackItem")) {
-            details.put("feedbackItem", payload.get("feedbackItem"));
-        }
-        if (payload.containsKey("feedbackItems")) {
-            details.put("feedbackItems", payload.get("feedbackItems"));
-        }
+    private AgentResult buildDryRunResult(UUID projectId, UUID feedbackId) {
         return new AgentResult(
                 getName(),
                 AgentResult.Status.SUCCESS,
-                "Dry run: feedback-to-golden-record conversion validated without loading context or writing a golden record.",
-                details
+                "Пробный запуск проверен без чтения содержимого и без записи эталона.",
+                Map.of(
+                        "dryRun", true,
+                        "projectId", projectId.toString(),
+                        "feedbackId", feedbackId.toString(),
+                        "wouldLoadFeedbackContext", true,
+                        "wouldPersistGoldenRecord", true
+                )
         );
     }
 
@@ -143,7 +187,11 @@ public class FeedbackToTestAgent implements ToolAgent {
             return uuid;
         }
         if (value instanceof String string && !string.isBlank()) {
-            return UUID.fromString(string);
+            try {
+                return UUID.fromString(string);
+            } catch (IllegalArgumentException ignored) {
+                return null;
+            }
         }
         return null;
     }
