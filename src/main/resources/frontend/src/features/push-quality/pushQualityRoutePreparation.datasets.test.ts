@@ -40,7 +40,10 @@ vi.mock('./PushDatasetsPage', () => ({
   PushDatasetsPage: () => null,
 }));
 
-import { preparePushQualityNavigation } from './pushQualityRoutePreparation';
+import {
+  matchPushQualityPreparedRoute,
+  preparePushQualityNavigation,
+} from './pushQualityRoutePreparation';
 
 describe('Push Quality dataset route preparation', () => {
   beforeEach(() => {
@@ -120,6 +123,23 @@ describe('Push Quality dataset route preparation', () => {
     expect(mocks.listProfiles).not.toHaveBeenCalled();
   });
 
+  it('classifies canonical catalog and workspace URLs as datasets routes', () => {
+    expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/datasets?projectId=project-1',
+    )).toEqual({
+      kind: 'datasets',
+      pathname: '/ai-agent-testing/push-quality/datasets',
+      search: '?projectId=project-1',
+    });
+    expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/datasets/dataset-1/items/item-1?projectId=project-1',
+    )).toEqual({
+      kind: 'datasets',
+      pathname: '/ai-agent-testing/push-quality/datasets/dataset-1/items/item-1',
+      search: '?projectId=project-1',
+    });
+  });
+
   it('warms only the requested dataset for an item route', async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -139,5 +159,53 @@ describe('Push Quality dataset route preparation', () => {
     expect(mocks.listRuns).not.toHaveBeenCalled();
     expect(mocks.listProfiles).not.toHaveBeenCalled();
     expect(mocks.getPublication).not.toHaveBeenCalled();
+  });
+
+  it('keeps workspace cache identities isolated when the project changes', async () => {
+    mocks.listProjects.mockResolvedValue([
+      { id: 'project-1', name: 'Project 1' },
+      { id: 'project-2', name: 'Project 2' },
+    ]);
+    mocks.getDataset.mockImplementation(async (
+      projectId: string,
+      datasetId: string,
+    ) => ({
+      id: datasetId,
+      projectId,
+    }));
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const pathname = '/ai-agent-testing/push-quality/datasets/dataset-1';
+
+    await preparePushQualityNavigation(queryClient, {
+      fromPathname: '/ai-agent-testing/push-quality/audits',
+      fromSearch: '?projectId=project-1',
+      replace: false,
+      target: `${pathname}?projectId=project-1`,
+    });
+    await preparePushQualityNavigation(queryClient, {
+      fromPathname: pathname,
+      fromSearch: '?projectId=project-1',
+      replace: false,
+      target: `${pathname}?projectId=project-2`,
+    });
+
+    expect(queryClient.getQueryData([
+      'push-quality-dataset-mvp',
+      'project-1',
+      'dataset-1',
+    ])).toEqual({
+      id: 'dataset-1',
+      projectId: 'project-1',
+    });
+    expect(queryClient.getQueryData([
+      'push-quality-dataset-mvp',
+      'project-2',
+      'dataset-1',
+    ])).toEqual({
+      id: 'dataset-1',
+      projectId: 'project-2',
+    });
   });
 });
