@@ -4,12 +4,15 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Single profile schema used by the configurable evaluator runtime.
+ * Managed profile schemas. Published v1 evidence remains immutable; new
+ * drafts and publications use the explicit v2 activation contract.
  */
 public final class PushEvaluationProfileSchemaCatalog {
 
-    public static final String CURRENT = "push-evaluation-profile-v1";
-    private static final Definition DEFINITION = new Definition(CURRENT);
+    public static final String HISTORICAL = "push-evaluation-profile-v1";
+    public static final String CURRENT = "push-evaluation-profile-v2";
+    private static final Definition CURRENT_DEFINITION = new Definition(CURRENT);
+    private static final Definition HISTORICAL_DEFINITION = new Definition(HISTORICAL);
 
     private PushEvaluationProfileSchemaCatalog() {
     }
@@ -18,8 +21,12 @@ public final class PushEvaluationProfileSchemaCatalog {
         if (schemaVersion == null) {
             return Optional.empty();
         }
-        return CURRENT.equals(schemaVersion.trim())
-            ? Optional.of(DEFINITION)
+        String version = schemaVersion.trim();
+        if (CURRENT.equals(version)) {
+            return Optional.of(CURRENT_DEFINITION);
+        }
+        return HISTORICAL.equals(version)
+            ? Optional.of(HISTORICAL_DEFINITION)
             : Optional.empty();
     }
 
@@ -41,7 +48,8 @@ public final class PushEvaluationProfileSchemaCatalog {
                 schemaVersion,
                 "schemaVersion"
             );
-            if (!CURRENT.equals(schemaVersion)) {
+            if (!CURRENT.equals(schemaVersion)
+                && !HISTORICAL.equals(schemaVersion)) {
                 throw new IllegalArgumentException(
                     "Unsupported profile schema version"
                 );

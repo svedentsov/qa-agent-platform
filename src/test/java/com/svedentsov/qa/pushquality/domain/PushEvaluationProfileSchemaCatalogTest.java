@@ -8,13 +8,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class PushEvaluationProfileSchemaCatalogTest {
 
     @Test
-    void exposesOnlyTheConfigurableV1ProfileSchema() {
+    void exposesCurrentV2AndKeepsHistoricalV1Managed() {
         var definition = PushEvaluationProfileSchemaCatalog.require(
                 PushEvaluationProfileSchemaCatalog.CURRENT
         );
 
         assertThat(definition.schemaVersion()).isEqualTo(
-                "push-evaluation-profile-v1"
+                "push-evaluation-profile-v2"
         );
         assertThat(definition.managed()).isTrue();
         assertThat(PushEvaluationProfileSchemaCatalog.find(
@@ -23,12 +23,14 @@ class PushEvaluationProfileSchemaCatalogTest {
         assertThat(PushEvaluationProfileSchemaCatalog.managed(
                 PushEvaluationProfileSchemaCatalog.CURRENT
         )).isTrue();
+        assertThat(PushEvaluationProfileSchemaCatalog.require(
+                PushEvaluationProfileSchemaCatalog.HISTORICAL
+        ).schemaVersion()).isEqualTo("push-evaluation-profile-v1");
     }
 
     @Test
     void rejectsHistoricalAndUnknownSchemasInsteadOfReactivatingThem() {
         for (String retired : new String[]{
-                "push-evaluation-profile-v2",
                 "push-evaluation-profile-v3",
                 "push-evaluation-profile-v4",
                 "push-evaluation-profile-v999"

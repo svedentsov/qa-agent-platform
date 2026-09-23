@@ -16,11 +16,16 @@ import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.Poli
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.PublicationSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ResolvedEvaluator;
 import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ScoreBinding;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFormulaDefinition;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreDecisionPolicy;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreDecisionPolicySnapshot;
-import com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.ScoreFloorScope;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.ScoreFormulaSnapshot;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.ScoreFormulaDefinition;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.ScoreDecisionPolicy;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.ScoreDecisionPolicySnapshot;
+
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.ScoreFloorScope;
+
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.RuleMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.ReferenceVersions;
 import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.RuntimeProfile;
@@ -38,6 +43,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts;
 
 import static com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.FORM_SCHEMA_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION;
@@ -48,12 +54,18 @@ import static com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts
 import static com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.SCORE_POLICY_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.SCORE_DEFINITION_DIGEST;
 import static com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.SCORE_DEFINITION_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.FORMULA_ENGINE_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.FORMULA_SCHEMA_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.FORMULA_SNAPSHOT_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.DECISION_POLICY_SCHEMA_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.DECISION_POLICY_SNAPSHOT_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushNumericScoringContracts.assignUnassignedEvaluators;
+import static com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.FORMULA_ENGINE_VERSION;
+
+import static com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaContracts.FORMULA_SCHEMA_VERSION;
+
+import static com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.FORMULA_SNAPSHOT_VERSION;
+
+import static com.svedentsov.qa.pushquality.domain.numeric.PushScoreDecisionPolicyContracts.DECISION_POLICY_SCHEMA_VERSION;
+
+import static com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts.DECISION_POLICY_SNAPSHOT_VERSION;
+
+import static com.svedentsov.qa.pushquality.domain.numeric.PushScoreFormulaDefinitionFactory.assignUnassignedEvaluators;
+
 
 /**
  * Produces one canonical raw-text-free profile publication snapshot.
@@ -121,6 +133,11 @@ public final class PushProfilePublicationCompiler {
             );
         }
         ConfigurableProfileForm publicationForm = publicationForm(required.form());
+        if (!PROFILE_SCHEMA_VERSION.equals(publicationForm.schemaVersion())) {
+            throw new IllegalArgumentException(
+                "only the current profile schema can be published"
+            );
+        }
         String publicationFingerprint = validator.fingerprint(publicationForm);
         ScoreBinding score = score(publicationForm);
         Map<String, EvaluatorVersionBinding> exactEvaluatorVersions =
@@ -314,6 +331,10 @@ public final class PushProfilePublicationCompiler {
                 return "FORMULA_LINEAGE_MISMATCH";
             }
             if (scoreFormula != null) {
+                // Verify the definition that was actually signed. Mapping it
+                // to today's record adds default fields to older publications;
+                // those fields were never part of their persisted digest.
+                // The typed form/definition lineage checks above still apply.
                 if (!Objects.equals(
                     scoreNode.path("definitionVersion").textValue(),
                     scoreFormula.definition().schemaVersion()
@@ -323,7 +344,7 @@ public final class PushProfilePublicationCompiler {
                 ) || !Objects.equals(
                     scoreNode.path("reducerVersion").textValue(),
                     scoreFormula.engineVersion()
-                ) || !digest(scoreFormula.definition()).equals(
+                ) || !digest(canonicalTree(scoreFormulaNode.get("definition"))).equals(
                     scoreFormula.formulaDigest()
                 )) {
                     return "FORMULA_BINDING_MISMATCH";
@@ -352,7 +373,7 @@ public final class PushProfilePublicationCompiler {
                 ) || !Objects.equals(
                     scoreNode.path("scorePolicyDigest").textValue(),
                     decisionPolicy.policyDigest()
-                ) || !digest(decisionPolicy.definition()).equals(
+                ) || !digest(canonicalTree(decisionPolicyNode.get("definition"))).equals(
                     decisionPolicy.policyDigest()
                 ))) {
                 return "DECISION_POLICY_BINDING_MISMATCH";
@@ -401,7 +422,7 @@ public final class PushProfilePublicationCompiler {
         Map<String, EvaluatorVersionBinding> evaluatorVersions
     ) {
         if (evaluatorVersions != null
-            && !evaluatorVersions.keySet().equals(
+            && !evaluatorVersions.keySet().containsAll(
             Set.copyOf(selection.ruleCodes()))) {
             throw new IllegalArgumentException(
                 "Evaluator version pins must match exact selection"
@@ -635,11 +656,11 @@ public final class PushProfilePublicationCompiler {
             Map<String, Integer> weights = form.scoreFormula()
                 .evaluatorWeights().stream()
                 .collect(java.util.stream.Collectors.toMap(
-                    com.svedentsov.qa.pushquality.domain
-                        .PushNumericScoringContracts.EvaluatorWeight
+                    com.svedentsov.qa.pushquality.domain.numeric
+                        .PushScoreFormulaContracts.EvaluatorWeight
                         ::evaluatorCode,
-                    com.svedentsov.qa.pushquality.domain
-                        .PushNumericScoringContracts.EvaluatorWeight::weight,
+                    com.svedentsov.qa.pushquality.domain.numeric
+                        .PushScoreFormulaContracts.EvaluatorWeight::weight,
                     (left, right) -> left,
                     LinkedHashMap::new
                 ));
@@ -693,6 +714,7 @@ public final class PushProfilePublicationCompiler {
             definition,
             "definition"
         );
+        required.requireBalancedParticipatingWeights();
         return new ScoreFormulaSnapshot(
             FORMULA_SNAPSHOT_VERSION,
             FORMULA_ENGINE_VERSION,

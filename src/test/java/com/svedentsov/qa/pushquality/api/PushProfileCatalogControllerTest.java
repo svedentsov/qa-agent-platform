@@ -49,7 +49,7 @@ class PushProfileCatalogControllerTest {
                 )
                 .expectBody()
                 .jsonPath("$.profileSchemaVersion")
-                .isEqualTo("push-evaluation-profile-v1")
+                .isEqualTo("push-evaluation-profile-v2")
                 .jsonPath("$.readOnly").isEqualTo(true)
                 .jsonPath("$.arbitraryJsonAccepted").isEqualTo(false)
                 .jsonPath("$.locale").doesNotExist()

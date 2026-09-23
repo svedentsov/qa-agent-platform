@@ -306,9 +306,8 @@ public final class PushSemanticPlanningBudget {
             profileSchemaVersion,
             "profileSchemaVersion"
         );
-        if (PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION.equals(
-            required
-        )) {
+        if (com.svedentsov.qa.pushquality.domain
+            .PushEvaluationProfileSchemaCatalog.managed(required)) {
             return true;
         }
         throw new IllegalArgumentException(

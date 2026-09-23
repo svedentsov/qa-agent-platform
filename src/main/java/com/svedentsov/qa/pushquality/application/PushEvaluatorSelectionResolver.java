@@ -23,7 +23,7 @@ public final class PushEvaluatorSelectionResolver {
             form,
             "form"
         );
-        List<String> codes = requiredForm.evaluatorBindings().stream()
+        List<String> codes = requiredForm.enabledEvaluatorBindings().stream()
             .map(EvaluatorSelection::evaluatorCode)
             .toList();
         Map<String, StrictnessCode> strictness = new LinkedHashMap<>();
