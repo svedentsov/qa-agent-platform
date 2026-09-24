@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   clearPreparedPushQualityWindowsForTests,
   getPreparedPushQualityWindowTo,
-  matchPushQualityPreparedRoute,
   reservePreparedPushQualityWindowTo,
-} from './pushQualityRoutePreparation';
+} from './pushQualityNavigationPreparation';
+import { matchPushQualityPreparedRoute } from './pushQualityRoutes';
 
 describe('pushQualityRoutePreparation', () => {
   beforeEach(() => clearPreparedPushQualityWindowsForTests());
@@ -53,15 +53,40 @@ describe('pushQualityRoutePreparation', () => {
       evaluatorCode: 'TOV_TITLE_LENGTH',
     });
     expect(matchPushQualityPreparedRoute(
-      '/ai-agent-testing/push-quality/profiles/drafts/draft-1?projectId=p1',
-    )).toMatchObject({ kind: 'profiles', profileDraftId: 'draft-1' });
+      '/ai-agent-testing/push-quality/profiles/family-1?projectId=p1&draftId=draft-1',
+    )).toMatchObject({
+      kind: 'profiles',
+      familyId: 'family-1',
+      profileDraftId: 'draft-1',
+    });
     expect(matchPushQualityPreparedRoute(
-      '/ai-agent-testing/push-quality/profiles/family-1/versions/12?projectId=p1',
+      '/ai-agent-testing/push-quality/profiles/family-1?projectId=p1&version=12',
     )).toMatchObject({
       kind: 'profiles',
       familyId: 'family-1',
       profileVersion: 12,
     });
+    expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/profiles/family-1?projectId=p1&projectId=p2&version=12',
+    )).toBeNull();
+    expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/profiles/family-1?projectId=&version=12',
+    )).toBeNull();
+    expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/profiles/family-1?version=12',
+    )).toBeNull();
+    expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/profiles/drafts/draft-1?projectId=p1',
+    )).toBeNull();
+    expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/profiles/family-1/versions/12?projectId=p1',
+    )).toBeNull();
+    expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/profiles/family-1?projectId=p1&draftId=draft-1&version=12',
+    )).toBeNull();
+    expect(matchPushQualityPreparedRoute(
+      '/ai-agent-testing/push-quality/profiles/family-1?projectId=p1&version=0',
+    )).toBeNull();
     expect(matchPushQualityPreparedRoute(
       '/ai-agent-testing/push-quality/datasets/set-1/items/item-1?projectId=p1',
     )).toMatchObject({ kind: 'datasets' });
@@ -92,17 +117,47 @@ describe('pushQualityRoutePreparation', () => {
       pathname,
       search,
       reserved,
+      { hash: '' },
     );
 
     expect(getPreparedPushQualityWindowTo(
       'overview',
       pathname,
       search,
+      { hash: '' },
     )).toBe(reserved);
     expect(getPreparedPushQualityWindowTo(
       'operations',
       pathname,
       search,
+      { hash: '' },
+    )).not.toBe(reserved);
+  });
+
+  it('isolates reserved time by browser window and exact route target', () => {
+    const firstWindow = {};
+    const secondWindow = {};
+    const pathname = '/ai-agent-testing/push-quality/overview';
+    const search = '?projectId=project-a';
+    const hash = '#summary';
+    const reserved = '2026-08-15T10:11:12.345Z';
+
+    reservePreparedPushQualityWindowTo(
+      'overview',
+      pathname,
+      search,
+      reserved,
+      { window: firstWindow, hash },
+    );
+
+    expect(getPreparedPushQualityWindowTo(
+      'overview', pathname, search, { window: firstWindow, hash },
+    )).toBe(reserved);
+    expect(getPreparedPushQualityWindowTo(
+      'overview', pathname, search, { window: firstWindow, hash: '#history' },
+    )).not.toBe(reserved);
+    expect(getPreparedPushQualityWindowTo(
+      'overview', pathname, search, { window: secondWindow, hash },
     )).not.toBe(reserved);
   });
 });

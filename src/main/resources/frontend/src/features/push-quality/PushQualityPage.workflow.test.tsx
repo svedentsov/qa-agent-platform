@@ -29,14 +29,104 @@ import {
 const pushApi = getPushApi();
 
 describe('PushQualityPage workflow lifecycle', () => {
+  it('opens a project-bound preparation route before requesting a file or creating a run', async () => {
+    const view = renderPage();
+    const newAuditButton = await screen.findByRole('button', {
+      name: 'Новый аудит',
+    });
+    await waitFor(() => expect(
+      (newAuditButton as HTMLButtonElement).disabled,
+    ).toBe(false));
+
+    expect(view.container.querySelector('input[type="file"]')).toBeNull();
+    fireEvent.click(newAuditButton);
+
+    expect(await screen.findByRole('heading', {
+      name: 'Настройте аудит',
+    })).toBeTruthy();
+    expect(window.location.pathname).toMatch(
+      /^\/ai-agent-testing\/push-quality\/[0-9a-f-]{36}$/i,
+    );
+    expect(new URLSearchParams(window.location.search).get('projectId'))
+      .toBe(project.id);
+    expect(screen.getByRole('button', {
+      name: 'Выбрать CSV или XLSX',
+    })).toBeTruthy();
+    expect(screen.getByRole('heading', {
+      name: 'Предпросмотр строк файла',
+    })).toBeTruthy();
+    const emptyPreview = await screen.findByRole('table', {
+      name: 'Пустой предпросмотр строк файла',
+    });
+    expect(within(emptyPreview).getByRole('columnheader', {
+      name: 'Строка',
+    })).toBeTruthy();
+    expect(within(emptyPreview).getByRole('columnheader', {
+      name: 'Заголовок пуша',
+    })).toBeTruthy();
+    expect(emptyPreview.querySelectorAll('[data-row-id]')).toHaveLength(0);
+    expect(within(emptyPreview).getByText(
+      'Выберите CSV или XLSX, чтобы увидеть строки файла.',
+    )).toBeTruthy();
+    expect(screen.queryByRole('searchbox', { name: 'Поиск по строкам' }))
+      .toBeNull();
+    expect(screen.queryByRole('button', { name: 'Экспорт строк файла' }))
+      .toBeNull();
+    expect(screen.queryByRole('button', { name: 'Обновить строки файла' }))
+      .toBeNull();
+    expect(screen.getByRole('navigation', {
+      name: 'Разделы выбранного файла',
+    })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Настройка' })).toBeTruthy();
+    const emptySetupPanel = screen.getByRole('tabpanel', {
+      name: 'Настройка',
+    });
+    for (const header of [
+      'push_title', 'push_text', 'id', 'insight_title', 'insight_description',
+    ]) {
+      const mapping = within(emptySetupPanel).getByRole('combobox', {
+        name: `Колонка для ${header}`,
+      }) as HTMLSelectElement;
+      expect(mapping.disabled).toBe(true);
+      expect(mapping.options).toHaveLength(1);
+      expect(mapping.getAttribute('aria-describedby')).toBeTruthy();
+    }
+    expect(within(emptySetupPanel).getByLabelText(
+      'Контекст кампании (необязательно)',
+    )).toBeTruthy();
+    expect((screen.getByRole('button', {
+      name: 'Запустить аудит',
+    }) as HTMLButtonElement).disabled).toBe(true);
+    expect(pushApi.getPushEvaluationStatus).not.toHaveBeenCalled();
+    expect(pushApi.getPushEvaluationDraftPreview).not.toHaveBeenCalled();
+    expect(pushApi.downloadPushSourceCsv).not.toHaveBeenCalled();
+    expect(pushApi.uploadPushEvaluationCsv).not.toHaveBeenCalled();
+    expect(pushApi.startPushEvaluation).not.toHaveBeenCalled();
+
+    view.unmount();
+    renderPage();
+
+    expect(await screen.findByRole('heading', {
+      name: 'Настройте аудит',
+    })).toBeTruthy();
+    const reloadedPreview = await screen.findByRole('table', {
+      name: 'Пустой предпросмотр строк файла',
+    });
+    expect(reloadedPreview.querySelectorAll('[data-row-id]'))
+      .toHaveLength(0);
+    expect(pushApi.getPushEvaluationStatus).not.toHaveBeenCalled();
+    expect(pushApi.getPushEvaluationDraftPreview).not.toHaveBeenCalled();
+    expect(pushApi.uploadPushEvaluationCsv).not.toHaveBeenCalled();
+  });
+
   it('keeps upload as a draft and starts only after the explicit action', async () => {
     const view = renderPage();
-    expect(await screen.findByRole('heading', {
-      name: 'Загрузите CSV или XLSX с push и пользовательскими инсайтами',
-    })).toBeTruthy();
     expect(screen.getByRole('button', {
-      name: 'Загрузить файл',
+      name: 'Новый аудит',
     })).toBeTruthy();
+    expect(view.container.querySelector('input[type="file"]')).toBeNull();
+    expect(pushApi.uploadPushEvaluationCsv).not.toHaveBeenCalled();
+    expect(pushApi.startPushEvaluation).not.toHaveBeenCalled();
     expect(screen.queryByText('Необязательные колонки Tone of Voice (v3)'))
       .toBeNull();
     expect(screen.getByRole('tablist', {
@@ -49,6 +139,15 @@ describe('PushQualityPage workflow lifecycle', () => {
     expect(screen.queryByRole('list', { name: 'Этапы аудита' })).toBeNull();
 
     await waitForUploadReady();
+    expect(await screen.findByRole('heading', {
+      name: 'Настройте аудит',
+    })).toBeTruthy();
+    expect(screen.getByText(
+      'Выберите CSV или XLSX; предпросмотр появится после загрузки.',
+    )).toBeTruthy();
+    expect(pushApi.getPushEvaluationStatus).not.toHaveBeenCalled();
+    expect(new URLSearchParams(window.location.search).get('projectId'))
+      .toBe(project.id);
     const input = view.container.querySelector(
       'input[type="file"]',
     ) as HTMLInputElement;
@@ -62,19 +161,37 @@ describe('PushQualityPage workflow lifecycle', () => {
     expect(await screen.findByText(
       /Файл загружен — оценка ещё не запущена/,
     )).toBeTruthy();
+    expect(window.location.pathname).toBe(
+      `/ai-agent-testing/push-quality/${draft.runId}`,
+    );
+    expect(new URLSearchParams(window.location.search).get('projectId'))
+      .toBe(project.id);
+    expect(within(screen.getByRole('navigation', {
+      name: 'Разделы выбранного файла',
+    })).getAllByRole('link').map(link => link.textContent?.trim())
+    ).toEqual(['Обзор']);
     expect(pushApi.uploadPushEvaluationCsv)
       .toHaveBeenCalledWith(project.id, file);
     expect(pushApi.startPushEvaluation).not.toHaveBeenCalled();
     expect(await screen.findByText('customer-42')).toBeTruthy();
+    expect(screen.getByRole('button', {
+      name: 'Выбрать CSV или XLSX',
+    })).toBeTruthy();
+    expect(screen.queryByText(/Выбор другого файла заменит файл этого черновика/))
+      .toBeNull();
+    expect(screen.queryByText('Название и описание сохранены.')).toBeNull();
+    expect(screen.queryByText(
+      'Название — до 160 символов; описание — до 1000.',
+    )).toBeNull();
 
     const pendingLayout = view.container.querySelector(
-      '[data-pending-audit-layout="split"]',
+      '[data-pending-audit-layout="stacked"]',
     );
     const pendingMain = pendingLayout?.querySelector(
       '[data-pending-audit-main="true"]',
     );
-    const pendingRail = pendingLayout?.querySelector(
-      '[data-pending-audit-rail="true"]',
+    const pendingSettings = pendingLayout?.querySelector(
+      '[data-pending-audit-settings="true"]',
     );
     const previewTable = screen.getByRole('table', {
       name: 'Строки загруженного файла',
@@ -82,51 +199,43 @@ describe('PushQualityPage workflow lifecycle', () => {
     const setupHeading = screen.getByRole('heading', {
       name: 'Настройте аудит',
     });
-    const setupResizeHandle = screen.getByRole('separator', {
-      name: 'Изменить ширину панели настройки аудита',
+    const setupRegion = screen.getByRole('complementary', {
+      name: 'Настройка аудита',
     });
+    const setupFeedback = setupRegion.querySelector(
+      '[data-run-setup-feedback="true"]',
+    );
+    expect(setupHeading.parentElement?.parentElement?.nextElementSibling)
+      .toBe(setupFeedback);
+    const overviewTarget = setupFeedback?.querySelector(
+      '#push-quality-section-overview',
+    );
+    expect(overviewTarget).toBeTruthy();
+    const fileButton = within(setupRegion).getByRole('button', {
+      name: 'Выбрать CSV или XLSX',
+    });
+    const fileName = fileButton.parentElement?.querySelector('span[title]');
+    expect(fileName?.getAttribute('title')).toBe(fileName?.textContent);
     expect(pendingMain?.contains(previewTable)).toBe(true);
-    expect(pendingRail?.contains(setupHeading)).toBe(true);
-    expect(pendingLayout?.contains(setupResizeHandle)).toBe(true);
-    expect(setupResizeHandle.getAttribute('aria-orientation')).toBe('vertical');
-    expect(setupResizeHandle.getAttribute('aria-valuenow')).toBe('260');
-    fireEvent.keyDown(setupResizeHandle, { key: 'ArrowLeft' });
-    expect(setupResizeHandle.getAttribute('aria-valuenow')).toBe('284');
-    fireEvent.keyDown(setupResizeHandle, { key: 'Home' });
-    expect(setupResizeHandle.getAttribute('aria-valuenow')).toBe('260');
-    fireEvent.keyDown(setupResizeHandle, { key: 'End' });
-    expect(setupResizeHandle.getAttribute('aria-valuenow')).toBe('520');
-    fireEvent.doubleClick(setupResizeHandle);
-    expect(setupResizeHandle.getAttribute('aria-valuenow')).toBe('260');
-    const setupPointerDown = createEvent.pointerDown(setupResizeHandle, {
-      bubbles: true,
-      cancelable: true,
+    expect(pendingSettings?.contains(setupHeading)).toBe(true);
+    expect(pendingSettings).toBe(setupRegion);
+    expect(pendingLayout?.firstElementChild).toBe(pendingSettings);
+    expect(pendingSettings?.querySelector('details')).toBeNull();
+    const detailSetupPanel = screen.getByRole('tabpanel', {
+      name: 'Настройка',
     });
-    Object.defineProperties(setupPointerDown, {
-      button: { value: 0 },
-      clientX: { value: 700 },
-      pointerId: { value: 9 },
-    });
-    fireEvent(setupResizeHandle, setupPointerDown);
-    const setupPointerMove = createEvent.pointerMove(setupResizeHandle, {
-      bubbles: true,
-      cancelable: true,
-    });
-    Object.defineProperties(setupPointerMove, {
-      buttons: { value: 1 },
-      clientX: { value: 660 },
-      pointerId: { value: 9 },
-    });
-    fireEvent(setupResizeHandle, setupPointerMove);
-    expect(setupResizeHandle.getAttribute('aria-valuenow')).toBe('300');
-    const setupPointerUp = createEvent.pointerUp(setupResizeHandle, {
-      bubbles: true,
-      cancelable: true,
-    });
-    Object.defineProperty(setupPointerUp, 'pointerId', { value: 9 });
-    fireEvent(setupResizeHandle, setupPointerUp);
-    fireEvent.doubleClick(setupResizeHandle);
-    expect(setupResizeHandle.getAttribute('aria-valuenow')).toBe('260');
+    for (const header of [
+      'push_title', 'push_text', 'id', 'insight_title', 'insight_description',
+    ]) {
+      expect(within(detailSetupPanel).getByRole('combobox', {
+        name: `Колонка для ${header}`,
+      })).toBeTruthy();
+    }
+    expect(setupHeading.compareDocumentPosition(previewTable)
+      & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(screen.queryByRole('separator', {
+      name: 'Изменить ширину панели настройки аудита',
+    })).toBeNull();
     expect(previewTable.closest('[data-table-section="true"]')).toBeTruthy();
     expect(screen.getByRole('heading', {
       name: 'Предпросмотр строк файла',
@@ -157,6 +266,10 @@ describe('PushQualityPage workflow lifecycle', () => {
     const startButton = await screen.findByRole('button', {
       name: 'Запустить аудит',
     });
+    expect(startButton.closest('[data-push-quality-navigation-row="true"]'))
+      .toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Запустить аудит' }))
+      .toHaveLength(1);
     await waitFor(() => expect(
       (startButton as HTMLButtonElement).disabled,
     ).toBe(false));
@@ -185,6 +298,84 @@ describe('PushQualityPage workflow lifecycle', () => {
       ['push-quality-run', draft.runId],
     )).toEqual(started));
     expect(screen.queryByText('Проверяем структуру и данные')).toBeNull();
+  });
+
+  it('saves audit metadata typed before upload before enabling start and restores it on reload', async () => {
+    const createdDraft = {
+      ...draft,
+      sourceFilename: 'metadata-flow.csv',
+      auditName: 'metadata-flow.csv',
+    };
+    const savedDraft = {
+      ...createdDraft,
+      auditName: 'Campaign review',
+      auditDescription: 'Review prepared campaign copy',
+      etag: '"push-draft-metadata-v2"',
+    };
+    let resolveMetadata!: (value: PushEvaluationResponse) => void;
+    const pendingMetadata = new Promise<PushEvaluationResponse>((resolve) => {
+      resolveMetadata = resolve;
+    });
+    vi.mocked(pushApi.uploadPushEvaluationCsv)
+      .mockResolvedValueOnce(createdDraft);
+    vi.mocked(pushApi.updatePushEvaluationMetadata)
+      .mockReturnValueOnce(pendingMetadata);
+
+    const view = renderPage();
+    await waitForUploadReady();
+    const nameInput = screen.getByRole('textbox', {
+      name: 'Название аудита',
+    }) as HTMLInputElement;
+    const descriptionInput = screen.getByRole('textbox', {
+      name: 'Описание аудита',
+    }) as HTMLTextAreaElement;
+    fireEvent.change(nameInput, { target: { value: 'Campaign review' } });
+    fireEvent.change(descriptionInput, {
+      target: { value: 'Review prepared campaign copy' },
+    });
+    expect(pushApi.updatePushEvaluationMetadata).not.toHaveBeenCalled();
+
+    const file = new File([], 'metadata-flow.csv', { type: 'text/csv' });
+    fireEvent.change(view.container.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement, { target: { files: [file] } });
+    await waitFor(() => expect(pushApi.updatePushEvaluationMetadata)
+      .toHaveBeenCalledWith(
+        createdDraft.runId,
+        {
+          auditName: 'Campaign review',
+          auditDescription: 'Review prepared campaign copy',
+        },
+        createdDraft.etag,
+      ));
+    const startButton = await screen.findByRole('button', {
+      name: 'Запустить аудит',
+    }) as HTMLButtonElement;
+    expect(startButton.disabled).toBe(true);
+    expect(pushApi.startPushEvaluation).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveMetadata(savedDraft);
+      await pendingMetadata;
+    });
+    await waitFor(() => expect(startButton.disabled).toBe(false));
+    expect(nameInput.value).toBe('Campaign review');
+    expect(descriptionInput.value).toBe('Review prepared campaign copy');
+    expect(pushApi.startPushEvaluation).not.toHaveBeenCalled();
+
+    view.unmount();
+    vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValueOnce(savedDraft);
+    renderPage(savedDraft.runId);
+    const reloadedName = await screen.findByRole('textbox', {
+      name: 'Название аудита',
+    }) as HTMLInputElement;
+    const reloadedDescription = screen.getByRole('textbox', {
+      name: 'Описание аудита',
+    }) as HTMLTextAreaElement;
+    await waitFor(() => {
+      expect(reloadedName.value).toBe('Campaign review');
+      expect(reloadedDescription.value).toBe('Review prepared campaign copy');
+    });
   });
 
   it('accepts an XLSX file through the same upload workflow', async () => {
@@ -253,7 +444,7 @@ describe('PushQualityPage workflow lifecycle', () => {
     })).toBeTruthy();
   });
 
-  it('uploads every selected profile through the canonical V1 transport', async () => {
+  it('keeps profile changes local after upload and starts with the selected V1 profile', async () => {
     const v1Profile = {
       id: '30000000-0000-0000-0000-000000000001',
       profileFamilyId: '30000000-0000-0000-0000-000000000011',
@@ -302,10 +493,8 @@ describe('PushQualityPage workflow lifecycle', () => {
       target: { value: v3Profile.id },
     });
 
-    await waitFor(() => expect(pushApi.uploadPushEvaluationCsv)
-      .toHaveBeenCalledTimes(2));
+    expect(pushApi.uploadPushEvaluationCsv).toHaveBeenCalledTimes(1);
     expect(vi.mocked(pushApi.uploadPushEvaluationCsv).mock.calls).toEqual([
-      [project.id, file],
       [project.id, file],
     ]);
     const startButton = await screen.findByRole('button', {
@@ -323,6 +512,205 @@ describe('PushQualityPage workflow lifecycle', () => {
       expect.objectContaining({ evaluationProfileId: v3Profile.id }),
       expect.any(String),
     );
+    expect(pushApi.uploadPushEvaluationCsv).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the current draft and URL while replacing its source file', async () => {
+    const replacementDraft = {
+      ...draft,
+      sourceFilename: 'replacement.csv',
+      etag: '"push-draft-replaced"',
+    };
+    let resolveReplacement!: (value: PushEvaluationResponse) => void;
+    const pendingReplacement = new Promise<PushEvaluationResponse>((resolve) => {
+      resolveReplacement = resolve;
+    });
+    vi.mocked(pushApi.uploadPushEvaluationCsv)
+      .mockResolvedValueOnce({ ...draft, sourceFilename: 'first.csv', auditName: 'first.csv' });
+    vi.mocked(pushApi.replacePushEvaluationSource)
+      .mockReturnValueOnce(pendingReplacement);
+
+    const view = renderPage();
+    await waitForUploadReady();
+    const initialInput = view.container.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    const firstFile = new File([], 'first.csv', { type: 'text/csv' });
+    fireEvent.change(initialInput, { target: { files: [firstFile] } });
+
+    expect(await screen.findByText('customer-42')).toBeTruthy();
+    const startButton = screen.getByRole('button', {
+      name: 'Запустить аудит',
+    }) as HTMLButtonElement;
+    await waitFor(() => expect(startButton.disabled).toBe(false));
+    const previewCallsBeforeReplacement = vi.mocked(
+      pushApi.getPushEvaluationDraftPreview,
+    ).mock.calls.length;
+    expect(screen.getByRole('button', {
+      name: 'Выбрать CSV или XLSX',
+    })).toBeTruthy();
+
+    const secondFile = new File([], 'replacement.csv', {
+      type: 'text/csv',
+    });
+    const replacementInput = view.container.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    expect(replacementInput.disabled).toBe(false);
+    fireEvent.change(replacementInput, { target: { files: [secondFile] } });
+    await waitFor(() => expect(pushApi.replacePushEvaluationSource)
+      .toHaveBeenCalledTimes(1));
+    expect(pushApi.replacePushEvaluationSource).toHaveBeenCalledWith(
+      draft.runId,
+      secondFile,
+      draft.etag,
+    );
+    await waitFor(() => expect(startButton.disabled).toBe(true));
+    expect(screen.queryByText('customer-42')).toBeNull();
+    const replacementPreview = await screen.findByRole('table', {
+      name: 'Пустой предпросмотр строк файла',
+    });
+    expect(within(replacementPreview).getByRole('columnheader', {
+      name: 'Строка',
+    })).toBeTruthy();
+    expect(within(replacementPreview).getByRole('columnheader', {
+      name: 'Заголовок пуша',
+    })).toBeTruthy();
+    expect(replacementPreview.querySelectorAll('[data-row-id]'))
+      .toHaveLength(0);
+    expect(within(replacementPreview).getByText(
+      'Выберите CSV или XLSX, чтобы увидеть строки файла.',
+    )).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Экспорт строк файла' }))
+      .toBeNull();
+    expect(screen.queryByRole('button', { name: 'Обновить строки файла' }))
+      .toBeNull();
+    expect(vi.mocked(pushApi.getPushEvaluationDraftPreview).mock.calls)
+      .toHaveLength(previewCallsBeforeReplacement);
+    expect(pushApi.startPushEvaluation).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveReplacement(replacementDraft);
+      await pendingReplacement;
+    });
+
+    await waitFor(() => expect(window.location.pathname).toBe(
+      `/ai-agent-testing/push-quality/${draft.runId}`,
+    ));
+    expect(new URLSearchParams(window.location.search).get('projectId'))
+      .toBe(project.id);
+    expect(within(screen.getByRole('complementary', {
+      name: 'Настройка аудита',
+    })).getByText('replacement.csv')).toBeTruthy();
+    expect(screen.getByRole('button', {
+      name: 'Выбрать CSV или XLSX',
+    })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Настройте аудит' }))
+      .toBeTruthy();
+    expect(pushApi.startPushEvaluation).not.toHaveBeenCalled();
+  });
+
+  it('waits for metadata save before replacing the source with the refreshed ETag', async () => {
+    const metadataSavedDraft = {
+      ...draft,
+      auditName: 'Updated audit title',
+      auditDescription: null,
+      etag: '"push-draft-metadata-v2"',
+    };
+    vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValueOnce(draft);
+    let resolveMetadata!: (value: PushEvaluationResponse) => void;
+    const pendingMetadata = new Promise<PushEvaluationResponse>((resolve) => {
+      resolveMetadata = resolve;
+    });
+    vi.mocked(pushApi.updatePushEvaluationMetadata)
+      .mockReturnValueOnce(pendingMetadata);
+    vi.mocked(pushApi.replacePushEvaluationSource)
+      .mockResolvedValueOnce({
+        ...metadataSavedDraft,
+        sourceFilename: 'replacement.csv',
+        etag: '"push-draft-source-v3"',
+      });
+
+    const view = renderPage(draft.runId);
+    const nameInput = await screen.findByRole('textbox', {
+      name: 'Название аудита',
+    }) as HTMLInputElement;
+    fireEvent.change(nameInput, { target: { value: 'Updated audit title' } });
+
+    await waitFor(() => expect(pushApi.updatePushEvaluationMetadata)
+      .toHaveBeenCalledWith(
+        draft.runId,
+        { auditName: 'Updated audit title', auditDescription: null },
+        draft.etag,
+      ));
+    const chooseFileButton = screen.getByRole('button', {
+      name: 'Выбрать CSV или XLSX',
+    }) as HTMLButtonElement;
+    expect(chooseFileButton.disabled).toBe(true);
+    expect(pushApi.replacePushEvaluationSource).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveMetadata(metadataSavedDraft);
+      await pendingMetadata;
+    });
+    await waitFor(() => expect(chooseFileButton.disabled).toBe(false));
+
+    const replacementFile = new File([], 'replacement.csv', {
+      type: 'text/csv',
+    });
+    fireEvent.change(view.container.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement, { target: { files: [replacementFile] } });
+    await waitFor(() => expect(pushApi.replacePushEvaluationSource)
+      .toHaveBeenCalledWith(
+        draft.runId,
+        replacementFile,
+        metadataSavedDraft.etag,
+      ));
+    expect(pushApi.startPushEvaluation).not.toHaveBeenCalled();
+  });
+
+  it('restores the previous preview and start readiness after a failed replacement', async () => {
+    vi.mocked(pushApi.uploadPushEvaluationCsv)
+      .mockResolvedValueOnce({ ...draft, sourceFilename: 'first.csv', auditName: 'first.csv' });
+    vi.mocked(pushApi.replacePushEvaluationSource)
+      .mockRejectedValueOnce(new Error('replacement upload failed'));
+
+    const view = renderPage();
+    await waitForUploadReady();
+    let input = view.container.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    fireEvent.change(input, {
+      target: {
+        files: [new File([], 'first.csv', { type: 'text/csv' })],
+      },
+    });
+    expect(await screen.findByText('customer-42')).toBeTruthy();
+
+    input = view.container.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    fireEvent.change(input, {
+      target: {
+        files: [new File([], 'second.csv', { type: 'text/csv' })],
+      },
+    });
+    expect(await screen.findByText(/Не удалось выполнить запрос/)).toBeTruthy();
+    const setupFeedback = view.container.querySelector(
+      '[data-run-setup-feedback="true"]',
+    );
+    expect(setupFeedback?.textContent).toContain('Не удалось выполнить запрос');
+    expect((screen.getByRole('button', {
+      name: 'Запустить аудит',
+    }) as HTMLButtonElement).disabled).toBe(false);
+    expect(pushApi.startPushEvaluation).not.toHaveBeenCalled();
+    expect(await screen.findByText('customer-42')).toBeTruthy();
+    expect(within(screen.getByRole('complementary', {
+      name: 'Настройка аудита',
+    })).getByText('first.csv')).toBeTruthy();
+    expect(screen.getByText(/Не удалось выполнить запрос/)).toBeTruthy();
+    expect(pushApi.startPushEvaluation).not.toHaveBeenCalled();
   });
 
   it('ignores a late upload response after the project changes', async () => {
@@ -367,7 +755,7 @@ describe('PushQualityPage workflow lifecycle', () => {
       /Файл загружен — оценка ещё не запущена/,
     )).toBeNull();
     expect(screen.getByRole('button', {
-      name: 'Загрузить файл',
+      name: 'Выбрать CSV или XLSX',
     })).toBeTruthy();
   });
 
@@ -667,14 +1055,19 @@ describe('PushQualityPage workflow lifecycle', () => {
     expect(within(rail).getByText('Проверено строк')).toBeTruthy();
     expect(within(rail).getByText('Версия решения')).toBeTruthy();
     expect(within(rail).queryAllByRole('separator')).toHaveLength(0);
-    const provenanceToggle = within(rail).getByRole('button', {
-      name: 'Показать доказательства запуска',
+    const railTabs = within(rail).getByRole('tablist', {
+      name: 'Навигация правой области аудита',
     });
-    expect(provenanceToggle.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(provenanceToggle);
-    expect(within(rail).getByRole('button', {
-      name: 'Скрыть доказательства запуска',
-    }).getAttribute('aria-expanded')).toBe('true');
+    const summaryTab = within(railTabs).getByRole('tab', { name: 'Сводка' });
+    const evidenceTab = within(railTabs).getByRole('tab', { name: 'Доказательства' });
+    expect(summaryTab.getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(evidenceTab);
+    expect(evidenceTab.getAttribute('aria-selected')).toBe('true');
+    expect(within(rail).getByRole('tabpanel', { name: 'Доказательства' })).toBeTruthy();
+    expect(within(rail).getByText('Информация о запуске')).toBeTruthy();
+    fireEvent.click(summaryTab);
+    expect(summaryTab.getAttribute('aria-selected')).toBe('true');
+    expect(within(rail).getByText('Проверено строк')).toBeTruthy();
     expect(within(rail).queryByRole('button', {
       name: 'Открыть строки файла',
     })).toBeNull();
@@ -716,7 +1109,7 @@ describe('PushQualityPage workflow lifecycle', () => {
       name: 'Разделы выбранного файла',
     });
     expect(within(runNavigation).getAllByRole('link').map(link => link.textContent))
-      .toEqual(['Строки файла', 'Проверки', 'Все проверки', 'Итоги']);
+      .toEqual(['Обзор', 'Строки файла', 'Проверки', 'Все проверки']);
 
     const intermediateOverview = document.querySelector<HTMLElement>(
       '[data-run-intermediate-overview="true"]',
@@ -739,7 +1132,7 @@ describe('PushQualityPage workflow lifecycle', () => {
       'push-quality-section-sourceRows',
     );
     expect(sourceRowsSection).toBeTruthy();
-    expect(sourceRowsSection!.compareDocumentPosition(intermediateOverview!))
+    expect(intermediateOverview!.compareDocumentPosition(sourceRowsSection!))
       .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 

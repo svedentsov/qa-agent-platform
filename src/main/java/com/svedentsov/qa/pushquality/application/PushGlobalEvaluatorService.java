@@ -2,32 +2,18 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
-import com.svedentsov.qa.iam.security.PermissionDecisionService;
-import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.ActivateGlobalEvaluatorDefinitionCommand;
-import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.AppendGlobalEvaluatorVersionCommand;
-import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.CreateGlobalEvaluatorDefinitionCommand;
-import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.DeleteGlobalEvaluatorDefinitionCommand;
-import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.MoveGlobalEvaluatorLabelCommand;
-import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredGlobalEvaluatorDefinition;
-import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.StoredGlobalEvaluatorVersion;
-import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.UpdateGlobalEvaluatorDefinitionCommand;
-import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.LifecycleState;
+import com.svedentsov.qa.pushquality.application.PushGlobalEvaluatorPort.*;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActorPort;
+import com.svedentsov.qa.pushquality.application.port.identity.PushPermissionPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.GlobalEvaluatorVersionLabel;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptLintContracts.EvaluatorPromptSlotLintIssue;
-import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorCatalog;
-import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorContent;
-import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorDefinitionSummary;
-import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorDetail;
-import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorPreview;
-import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorVersionSummary;
-import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.GlobalEvaluatorVersionView;
+import com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.*;
 import com.svedentsov.qa.pushquality.domain.PushProfileBuilderContracts.IssueSeverity;
-import com.svedentsov.qa.shared.security.RequestIdentity;
-import com.svedentsov.qa.shared.security.SecurityContextAccessor;
-
+import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
@@ -35,21 +21,12 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Arrays;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROMPT_EDIT;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.CONFLICT;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.NOT_FOUND;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.PRECONDITION_FAILED;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.PRECONDITION_REQUIRED;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY;
+import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.*;
+import static com.svedentsov.qa.pushquality.application.port.identity.PushCapabilityCodes.PROMPT_EDIT;
 import static com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.CONTRACT_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushGlobalEvaluatorContracts.evaluatorCode;
 
@@ -66,8 +43,8 @@ public final class PushGlobalEvaluatorService {
         "\"push-global-evaluator-([A-Z][A-Z0-9_]{1,119})"
             + "-([1-9][0-9]*)\""
     );
-    private final PermissionDecisionService permissions;
-    private final SecurityContextAccessor security;
+    private final PushPermissionPort permissions;
+    private final PushActorPort actors;
     private final PushGlobalEvaluatorPort evaluators;
     private final PushGlobalEvaluatorRenderer renderer;
     private final PushEvaluatorPromptCompiler compiler;
@@ -75,8 +52,8 @@ public final class PushGlobalEvaluatorService {
     private final Clock clock;
 
     public PushGlobalEvaluatorService(
-        PermissionDecisionService permissions,
-        SecurityContextAccessor security,
+        PushPermissionPort permissions,
+        PushActorPort actors,
         PushGlobalEvaluatorPort evaluators,
         PushGlobalEvaluatorRenderer renderer,
         PushEvaluatorPromptCompiler compiler,
@@ -87,7 +64,7 @@ public final class PushGlobalEvaluatorService {
             permissions,
             "permissions"
         );
-        this.security = Objects.requireNonNull(security, "security");
+        this.actors = Objects.requireNonNull(actors, "actors");
         this.evaluators = Objects.requireNonNull(evaluators, "evaluators");
         this.renderer = Objects.requireNonNull(renderer, "renderer");
         this.compiler = Objects.requireNonNull(compiler, "compiler");
@@ -100,7 +77,7 @@ public final class PushGlobalEvaluatorService {
 
     public Mono<GlobalEvaluatorCatalog> catalog() {
         return authorize().then(evaluators.listDefinitions()
-            .map(PushGlobalEvaluatorService::summary)
+            .map(PushGlobalEvaluatorReadProjection::summary)
             .collectList()
             .map(values -> new GlobalEvaluatorCatalog(
                 CONTRACT_VERSION,
@@ -120,7 +97,7 @@ public final class PushGlobalEvaluatorService {
         String code = evaluatorCode(evaluatorCode);
         Objects.requireNonNull(versionId, "versionId");
         return authorize().then(evaluators.findVersion(code, versionId)
-            .map(PushGlobalEvaluatorService::view)
+            .map(PushGlobalEvaluatorReadProjection::view)
             .switchIfEmpty(notFound()));
     }
 
@@ -244,7 +221,7 @@ public final class PushGlobalEvaluatorService {
                     keyHash,
                     requestFingerprint
                 )))
-            .map(PushGlobalEvaluatorService::view)
+            .map(PushGlobalEvaluatorReadProjection::view)
             .switchIfEmpty(Mono.error(new PushQualityFailure(
                 CONFLICT,
                 "PUSH_GLOBAL_EVALUATOR_VERSION_NOT_CREATED"
@@ -310,6 +287,28 @@ public final class PushGlobalEvaluatorService {
             .then(detailAuthorized(code));
     }
 
+    public Mono<GlobalEvaluatorDetail> archive(
+        String evaluatorCode,
+        String ifMatch
+    ) {
+        String code = evaluatorCode(evaluatorCode);
+        long revision = revision(code, ifMatch);
+        Instant now = clock.instant();
+        return authorizedIdentity().flatMap(identity -> evaluators.archive(
+                new ArchiveGlobalEvaluatorDefinitionCommand(
+                    code,
+                    revision,
+                    actor(identity),
+                    now
+                )
+            ))
+            .switchIfEmpty(Mono.error(new PushQualityFailure(
+                PRECONDITION_FAILED,
+                "PUSH_GLOBAL_EVALUATOR_ARCHIVE_CONFLICT"
+            )))
+            .then(detailAuthorized(code));
+    }
+
     public Mono<GlobalEvaluatorDetail> updateDefinition(
         String evaluatorCode,
         String label,
@@ -352,11 +351,11 @@ public final class PushGlobalEvaluatorService {
     private Mono<GlobalEvaluatorDetail> detailAuthorized(String code) {
         return evaluators.findDefinition(code)
             .flatMap(definition -> evaluators.findHistory(code)
-                .map(PushGlobalEvaluatorService::versionSummary)
+                .map(PushGlobalEvaluatorReadProjection::versionSummary)
                 .collectList()
                 .map(history -> new GlobalEvaluatorDetail(
                     CONTRACT_VERSION,
-                    summary(definition),
+                    PushGlobalEvaluatorReadProjection.summary(definition),
                     history
                 )))
             .switchIfEmpty(notFound());
@@ -364,16 +363,19 @@ public final class PushGlobalEvaluatorService {
 
     private Mono<Void> authorize() {
         return permissions.requireAdminControlPlane(
-            PUSH_QUALITY_PROMPT_EDIT
+            PROMPT_EDIT
         );
     }
 
-    private Mono<RequestIdentity> authorizedIdentity() {
-        return authorize().then(security.getCurrentTrustedIdentity())
-            .switchIfEmpty(Mono.error(new PushQualityFailure(
-                PushQualityFailure.FailureKind.UNAUTHORIZED,
-                "PUSH_GLOBAL_EVALUATOR_TRUSTED_ACTOR_REQUIRED"
-            )));
+    private Mono<PushActor> authorizedIdentity() {
+        return authorize().then(actors.requireCurrentActor()
+            .onErrorMap(
+                AccessDeniedException.class,
+                ignored -> new PushQualityFailure(
+                    PushQualityFailure.FailureKind.UNAUTHORIZED,
+                    "PUSH_GLOBAL_EVALUATOR_TRUSTED_ACTOR_REQUIRED"
+                )
+            ));
     }
 
     private CompiledGlobalEvaluator compile(
@@ -455,8 +457,8 @@ public final class PushGlobalEvaluatorService {
     ) {
         if (runtimeConfiguration.mechanism() == ExecutionMechanism.LLM
             && (content.rendererConfiguration() == null
-                || !content.rendererConfiguration()
-                    .linksEveryModelFacingField(content.numeric()))) {
+            || !content.rendererConfiguration()
+            .linksEveryModelFacingField(content.numeric()))) {
             throw new PushQualityFailure(
                 UNPROCESSABLE_ENTITY,
                 "PUSH_GLOBAL_EVALUATOR_STRUCTURED_COMPOSITION_REQUIRED"
@@ -464,73 +466,9 @@ public final class PushGlobalEvaluatorService {
         }
     }
 
-    private static GlobalEvaluatorDefinitionSummary summary(
-        StoredGlobalEvaluatorDefinition value
-    ) {
-        return new GlobalEvaluatorDefinitionSummary(
-            value.evaluatorCode(),
-            value.familyCode(),
-            value.label(),
-            value.description(),
-            value.executionMechanism(),
-            value.lifecycleState(),
-            value.definitionRevision(),
-            value.currentVersionId(),
-            value.productionVersionId(),
-            value.createdAt(),
-            value.updatedAt()
-        );
-    }
-
-    private static GlobalEvaluatorVersionSummary versionSummary(
-        StoredGlobalEvaluatorVersion value
-    ) {
-        return new GlobalEvaluatorVersionSummary(
-            value.versionId(),
-            value.version(),
-            value.baseVersionId(),
-            value.contentDigest(),
-            value.promptDigest(),
-            value.current(),
-            value.production(),
-            value.createdBy(),
-            value.createdAt()
-        );
-    }
-
-    private static GlobalEvaluatorVersionView view(StoredGlobalEvaluatorVersion value) {
-        StoredGlobalEvaluatorDefinition definition = value.definition();
-        return new GlobalEvaluatorVersionView(
-            CONTRACT_VERSION,
-            definition.evaluatorCode(),
-            definition.familyCode(),
-            definition.label(),
-            definition.description(),
-            definition.lifecycleState(),
-            definition.definitionRevision(),
-            value.versionId(),
-            value.version(),
-            value.baseVersionId(),
-            value.content(),
-            value.compiledPrompt(),
-            value.contentDigest(),
-            value.promptDigest(),
-            value.modelConfiguration(),
-            value.runtimeConfiguration(),
-            value.lintIssues(),
-            value.current(),
-            value.production(),
-            value.createdBy(),
-            value.createdAt()
-        );
-    }
-
-    private static String actor(RequestIdentity identity) {
+    private static String actor(PushActor identity) {
         String actor = identity.userId();
-        if (actor == null || actor.isBlank()) {
-            actor = identity.username();
-        }
-        if (actor == null || actor.isBlank()) {
+        if (actor.isBlank()) {
             throw new PushQualityFailure(
                 PushQualityFailure.FailureKind.UNAUTHORIZED,
                 "PUSH_GLOBAL_EVALUATOR_TRUSTED_ACTOR_REQUIRED"

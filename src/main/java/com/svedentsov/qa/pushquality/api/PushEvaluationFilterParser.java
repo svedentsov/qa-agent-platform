@@ -73,6 +73,32 @@ public final class PushEvaluationFilterParser {
         }
     }
 
+    /**
+     * Reads the rows-only evaluator attribution predicate. It intentionally
+     * stays outside {@link PushEvaluationFilter}: dashboard and export
+     * snapshots do not have evaluator attribution semantics.
+     */
+    public String optionalEvaluatorCode(
+        MultiValueMap<String, String> parameters
+    ) {
+        MultiValueMap<String, String> source =
+            parameters == null
+                ? new org.springframework.util.LinkedMultiValueMap<>()
+                : parameters;
+        List<String> values = strings(source, "evaluatorCode");
+        if (values.isEmpty()) {
+            return null;
+        }
+        if (values.size() != 1) {
+            throw badRequest("MULTIPLE_FILTER_VALUES:evaluatorCode");
+        }
+        String value = values.getFirst();
+        if (!value.matches("[A-Z][A-Z0-9_]{0,119}")) {
+            throw badRequest("INVALID_FILTER_VALUE:evaluatorCode");
+        }
+        return value;
+    }
+
     private static List<String> strings(
         MultiValueMap<String, String> parameters,
         String name

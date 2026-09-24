@@ -445,15 +445,19 @@ public class PostgresPushEvaluationCommandRepository
         RetryTechnicalFailure command,
         LockedRun run
     ) {
-        if (terminal(run.status())) {
+        boolean continuation = run.status() == RunStatus.FAILED
+            && "DETERMINISTIC_EVALUATION_FAILED".equals(run.failureCode())
+            && "AVAILABLE".equals(run.sourceState());
+        RunStatus targetStatus = continuation ? RunStatus.EVALUATING : run.status();
+        if (terminal(run.status()) && !continuation) {
             return Mono.error(conflict("RUN_TERMINAL"));
         }
-        if (!working(run.status())) {
+        if (!working(run.status()) && !continuation) {
             return Mono.error(conflict("TECHNICAL_RETRY_NOT_AVAILABLE"));
         }
         return lockOptionalJob(command.projectId(), command.runId())
             .flatMap(job -> {
-                if (job.isEmpty() || !"RETRY_WAIT".equals(job.get().status())) {
+                if (job.isEmpty() || !(continuation ? "FAILED" : "RETRY_WAIT").equals(job.get().status())) {
                     return Mono.error(conflict("TECHNICAL_RETRY_NOT_AVAILABLE"));
                 }
                 LockedJob previous = job.get();
@@ -467,7 +471,7 @@ public class PostgresPushEvaluationCommandRepository
                         command.runId(),
                         admissionTime
                     )
-                        .then(touchRun(
+                        .then(continuation ? reopenFailedRun(command.projectId(), command.runId(), admissionTime) : touchRun(
                             command.projectId(),
                             command.runId(),
                             run.status(),
@@ -477,7 +481,7 @@ public class PostgresPushEvaluationCommandRepository
                             command.projectId(),
                             command.runId(),
                             run.status(),
-                            run.status(),
+                            targetStatus,
                             command.reasonCode(),
                             command.actorId(),
                             admissionTime,
@@ -492,18 +496,19 @@ public class PostgresPushEvaluationCommandRepository
                             command.actorId(),
                             command.reasonCode(),
                             run.status(),
-                            run.status(),
+                            targetStatus,
                             Optional.of(previous),
                             Optional.of(queued),
                             command.operationGeneration(),
                             command.requestFingerprint(),
                             admissionTime
                         ))
+                        .then(continuation ? reopenFailedBatchRows(command.projectId(), command.runId()) : Mono.empty())
                         .thenReturn(result(
                             command.projectId(),
                             command.runId(),
                             CommandType.TECHNICAL_RETRY,
-                            run.status(),
+                            targetStatus,
                             Optional.of(queued),
                             command.reasonCode(),
                             admissionTime,
@@ -911,6 +916,7 @@ public class PostgresPushEvaluationCommandRepository
         return database.sql("""
                 UPDATE push_evaluation_jobs
                    SET status = 'QUEUED',
+                       attempt_count = CASE WHEN status = 'FAILED' THEN 0 ELSE attempt_count END,
                        pause_requested_at = NULL,
                        lease_owner = NULL,
                        lease_token = NULL,
@@ -920,7 +926,7 @@ public class PostgresPushEvaluationCommandRepository
                        updated_at = :occurredAt
                  WHERE project_id = :projectId
                    AND run_id = :runId
-                   AND status = 'RETRY_WAIT'
+                   AND status IN ('RETRY_WAIT', 'FAILED')
                 """)
             .bind("occurredAt", timestamp(occurredAt))
             .bind("projectId", projectId)
@@ -932,6 +938,39 @@ public class PostgresPushEvaluationCommandRepository
                 : Mono.error(new IllegalStateException(
                 "Push Quality technical retry lost its job lock"
             )));
+    }
+
+    private Mono<Void> reopenFailedRun(UUID projectId, UUID runId, Instant occurredAt) {
+        return database.sql("""
+                UPDATE push_evaluation_runs
+                   SET status = 'EVALUATING', completed_at = NULL, failure_code = NULL,
+                       source_expires_at = NULL, metadata_expires_at = NULL,
+                       updated_at = :at, version = version + 1
+                 WHERE project_id = :project AND id = :run AND status = 'FAILED'
+                   AND source_state = 'AVAILABLE'
+                   AND retention_deadline > clock_timestamp()
+                   AND failure_code = 'DETERMINISTIC_EVALUATION_FAILED'
+                """)
+            .bind("project", projectId).bind("run", runId).bind("at", timestamp(occurredAt))
+            .fetch().rowsUpdated().flatMap(updated -> updated == 1 ? Mono.empty()
+                : Mono.error(conflict("TECHNICAL_RETRY_NOT_AVAILABLE")));
+    }
+
+    private Mono<Void> reopenFailedBatchRows(UUID projectId, UUID runId) {
+        return database.sql("""
+                UPDATE push_row_evaluations evaluation
+                   SET status = 'EVALUATING', semantic_state = 'RUNNING',
+                       completed_at = NULL, failure_code = NULL, version = version + 1
+                  FROM push_evaluation_jobs job, push_evaluation_rows row
+                 WHERE evaluation.project_id = :project AND evaluation.source_run_id = :run
+                   AND evaluation.contributes_to_batch_verdict AND evaluation.status = 'FAILED'
+                   AND evaluation.failure_code = 'DETERMINISTIC_EVALUATION_FAILED'
+                   AND job.project_id = evaluation.project_id AND job.run_id = evaluation.source_run_id
+                   AND row.id = evaluation.source_row_id AND row.run_id = job.run_id
+                   AND row.row_number > job.checkpoint_row_number
+                """)
+            .bind("project", projectId).bind("run", runId)
+            .fetch().rowsUpdated().then();
     }
 
     private Mono<Void> touchRun(

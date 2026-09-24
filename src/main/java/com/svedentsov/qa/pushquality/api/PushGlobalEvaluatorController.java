@@ -249,6 +249,22 @@ public final class PushGlobalEvaluatorController {
             .map(value -> detailResponse(HttpStatus.OK, value));
     }
 
+    @Operation(operationId = "archiveGlobalPushEvaluator")
+    @PostMapping(
+        value = "/{evaluatorCode}/archive",
+        produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public Mono<ResponseEntity<GlobalEvaluatorDetail>> archive(
+        @PathVariable String evaluatorCode,
+        @RequestHeader(
+            value = HttpHeaders.IF_MATCH,
+            required = false
+        ) String ifMatch
+    ) {
+        return service.archive(evaluatorCode, ifMatch)
+            .map(value -> detailResponse(HttpStatus.OK, value));
+    }
+
     private static ResponseEntity<GlobalEvaluatorDetail> detailResponse(
         HttpStatus status,
         GlobalEvaluatorDetail value

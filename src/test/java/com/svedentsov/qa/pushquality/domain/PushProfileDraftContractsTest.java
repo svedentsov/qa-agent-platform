@@ -27,6 +27,8 @@ class PushProfileDraftContractsTest {
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 UUID.randomUUID(),
+                null,
+                null,
                 DraftStatus.PUBLISHED,
                 7,
                 PushProfileCatalogContracts.recommendedPreset(),
@@ -78,6 +80,8 @@ class PushProfileDraftContractsTest {
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 UUID.randomUUID(),
+                null,
+                null,
                 DraftStatus.DRAFT,
                 1,
                 PushProfileCatalogContracts.recommendedPreset(),
@@ -90,5 +94,46 @@ class PushProfileDraftContractsTest {
                 Instant.parse("2026-08-04T10:00:00Z")
         )).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Only a valid draft");
+    }
+
+    @Test
+    void baseProfileProvenanceRequiresAnExactIdAndPositiveVersionPair() {
+        assertThatThrownBy(() -> new ProfileDraft(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                null,
+                DraftStatus.DRAFT,
+                1,
+                PushProfileCatalogContracts.recommendedPreset(),
+                ValidationState.DIRTY,
+                List.of(),
+                null,
+                "owner",
+                Instant.parse("2026-08-04T10:00:00Z"),
+                "owner",
+                Instant.parse("2026-08-04T10:00:00Z")
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("provided together");
+
+        assertThatThrownBy(() -> new ProfileDraft(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                0,
+                DraftStatus.DRAFT,
+                1,
+                PushProfileCatalogContracts.recommendedPreset(),
+                ValidationState.DIRTY,
+                List.of(),
+                null,
+                "owner",
+                Instant.parse("2026-08-04T10:00:00Z"),
+                "owner",
+                Instant.parse("2026-08-04T10:00:00Z")
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("positive");
     }
 }

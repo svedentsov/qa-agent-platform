@@ -51,4 +51,30 @@ class PushEvaluationFilterParserTest {
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("INVALID_FILTER_VALUE");
     }
+
+    @Test
+    void parsesRowsOnlyEvaluatorAttributionParameterWithoutAddingItToFilter() {
+        var values = new LinkedMultiValueMap<String, String>();
+        values.put("evaluatorCode", List.of("TOV_BRAND_PROMOTION_GROUNDING"));
+
+        assertThat(parser.optionalEvaluatorCode(values))
+                .isEqualTo("TOV_BRAND_PROMOTION_GROUNDING");
+        assertThat(parser.parse(values, Set.of("evaluatorCode")).asMap())
+                .doesNotContainKey("evaluatorCode");
+    }
+
+    @Test
+    void rejectsRepeatedOrMalformedRowsOnlyEvaluatorAttributionParameter() {
+        var repeated = new LinkedMultiValueMap<String, String>();
+        repeated.put("evaluatorCode", List.of("CHECK_ONE", "CHECK_TWO"));
+        assertThatThrownBy(() -> parser.optionalEvaluatorCode(repeated))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("MULTIPLE_FILTER_VALUES:evaluatorCode");
+
+        var malformed = new LinkedMultiValueMap<String, String>();
+        malformed.put("evaluatorCode", List.of("not-a-code"));
+        assertThatThrownBy(() -> parser.optionalEvaluatorCode(malformed))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("INVALID_FILTER_VALUE:evaluatorCode");
+    }
 }

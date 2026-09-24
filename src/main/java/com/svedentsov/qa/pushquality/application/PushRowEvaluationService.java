@@ -1,8 +1,10 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
-import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
+import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
+import com.svedentsov.qa.pushquality.application.port.evaluation.PushEvaluationContextReader;
+import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
 import com.svedentsov.qa.pushquality.domain.PushCandidateInputContract;
 import com.svedentsov.qa.pushquality.domain.PushContentFingerprints;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
@@ -11,20 +13,12 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.Content
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RowEvaluationStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SourceState;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.RowDetailSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.ContentRevisionDraft;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.CancelCommand;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.CreateCommand;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluationMode;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.ReplayQuery;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.Request;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.Resource;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.RetryCommand;
 import com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationIdentity;
 import com.svedentsov.qa.pushquality.domain.PushOperationContracts.RowCreateScope;
 import com.svedentsov.qa.pushquality.domain.PushOperationContracts.RowEvaluationScope;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.RowDetailSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.*;
 import com.svedentsov.qa.shared.exception.NotFoundException;
-import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -38,9 +32,7 @@ import java.util.HexFormat;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationKind.ROW_EVALUATION_CREATE;
-import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationKind.ROW_EVALUATION_CANCEL;
-import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationKind.ROW_TECHNICAL_RETRY;
+import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.OperationKind.*;
 import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.identity;
 
 /**
@@ -59,7 +51,7 @@ public final class PushRowEvaluationService {
     private final PushRowDetailPort details;
     private final PushArtifactStorePort artifacts;
     private final PushRowEvaluationCommandPort evaluations;
-    private final PushRowSemanticVersionPinProvider semanticPins;
+    private final PushEvaluationContextReader contexts;
     private final Clock clock;
 
     @Autowired
@@ -69,7 +61,7 @@ public final class PushRowEvaluationService {
         PushRowDetailPort details,
         PushArtifactStorePort artifacts,
         PushRowEvaluationCommandPort evaluations,
-        PushRowSemanticVersionPinProvider semanticPins
+        PushEvaluationContextReader contexts
     ) {
         this(
             authorizer,
@@ -77,7 +69,7 @@ public final class PushRowEvaluationService {
             details,
             artifacts,
             evaluations,
-            semanticPins,
+            contexts,
             Clock.systemUTC()
         );
     }
@@ -88,7 +80,7 @@ public final class PushRowEvaluationService {
         PushRowDetailPort details,
         PushArtifactStorePort artifacts,
         PushRowEvaluationCommandPort evaluations,
-        PushRowSemanticVersionPinProvider semanticPins,
+        PushEvaluationContextReader contexts,
         Clock clock
     ) {
         this.authorizer = Objects.requireNonNull(authorizer, "authorizer");
@@ -99,9 +91,9 @@ public final class PushRowEvaluationService {
             evaluations,
             "evaluations"
         );
-        this.semanticPins = Objects.requireNonNull(
-            semanticPins,
-            "semanticPins"
+        this.contexts = Objects.requireNonNull(
+            contexts,
+            "contexts"
         );
         this.clock = Objects.requireNonNull(clock, "clock");
     }
@@ -328,7 +320,7 @@ public final class PushRowEvaluationService {
         Request request,
         ContentRevisionDraft contentRevision
     ) {
-        return semanticPins.capture()
+        return frozenSemanticVersions(scope)
             .flatMap(snapshot -> evaluations.create(
                 new CreateCommand(
                     scope.run().projectId(),
@@ -347,6 +339,31 @@ public final class PushRowEvaluationService {
                     contentRevision
                 )
             ));
+    }
+
+    private Mono<SemanticVersionSnapshot> frozenSemanticVersions(
+        AuthorizedRun scope
+    ) {
+        Run run = scope.run();
+        return contexts.loadCompletedEvaluationContext(run.projectId(), run.id())
+            .switchIfEmpty(Mono.error(new PushQualityFailure(
+                FailureKind.CONFLICT,
+                "ROW_EVALUATION_CONTEXT_NOT_FOUND"
+            )))
+            .map(context -> {
+                if (!run.id().equals(context.runId())
+                    || !run.projectId().equals(context.projectId())
+                    || run.profileVersion() != context.profileVersion()
+                    || context.batchSemantic() == null) {
+                    throw new PushQualityFailure(
+                        FailureKind.CONFLICT,
+                        "ROW_EVALUATION_CONTEXT_MISMATCH"
+                    );
+                }
+                // The worker executes this same immutable profile snapshot.
+                // A fresh global model probe is not its inference identity.
+                return context.batchSemantic().versions();
+            });
     }
 
     private Mono<Void> validateSource(RowDetailSnapshot snapshot) {
@@ -559,10 +576,10 @@ public final class PushRowEvaluationService {
         }
     }
 
-    private static String actor(RequestIdentity identity) {
+    private static String actor(PushActor identity) {
         String value = identity.userId();
         if (value == null || value.isBlank()) {
-            value = identity.username();
+            value = identity.username().orElse(null);
         }
         if (value == null || value.isBlank()) {
             throw new PushQualityFailure(

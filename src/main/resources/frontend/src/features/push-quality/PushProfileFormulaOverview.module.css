@@ -1,0 +1,489 @@
+.overview {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+  color: hsl(var(--foreground));
+}
+
+.groupDetailHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.groupDetailHeading {
+  flex-direction: column;
+  gap: 6px;
+}
+
+.groupDetailHeading h5 {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.groupDetailHeading p {
+  max-width: 72ch;
+  margin: 2px 0 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.formulaSurface {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0;
+}
+
+.formulaMath,
+.formulaStructure {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  border-top: 1px solid hsl(var(--border-subtle));
+  padding: 12px 8px;
+  background: transparent;
+}
+
+.formulaStructure h4 {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.formulaDisclosure {
+  gap: 0;
+}
+
+.formulaDisclosure > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  color: hsl(var(--foreground));
+  cursor: pointer;
+  list-style: none;
+}
+
+.formulaDisclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.formulaDisclosure > summary::after {
+  flex: 0 0 auto;
+  color: hsl(var(--muted-foreground));
+  content: '⌄';
+  font-size: 14px;
+  line-height: 20px;
+  transform: translateY(-1px);
+}
+
+.formulaDisclosure[open] > summary::after {
+  content: '⌃';
+}
+
+.formulaTitle {
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.formulaExplanation {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 0 0;
+}
+
+.formulaLine {
+  display: flex;
+  flex: 1 1 180px;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+  min-height: 48px;
+}
+
+.equation {
+  color: hsl(var(--foreground));
+  font-family: 'Cambria Math', Georgia, serif;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 28px;
+  white-space: nowrap;
+}
+
+.formulaExpression {
+  color: hsl(var(--foreground));
+  font-family: 'Cambria Math', Georgia, serif;
+  font-size: 18px;
+  line-height: 28px;
+  text-align: center;
+}
+
+.formulaExpression sub {
+  font-size: 11px;
+  line-height: 0;
+}
+
+.mathLegend,
+.denominator {
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.denominator {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.denominator strong {
+  color: hsl(var(--foreground));
+  font-weight: 600;
+}
+
+.explanation,
+.emptyState,
+.disclosureBody,
+.groupTermsLabel,
+.inactiveReason {
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.termList,
+.inactiveTerms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.termListCompact {
+  gap: 4px;
+}
+
+.termListTree {
+  display: grid;
+  align-items: stretch;
+  gap: 0;
+}
+
+.termListTree > .termWithOperator {
+  display: grid;
+  gap: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  border-left: 1px solid hsl(var(--border-subtle));
+  padding-left: 12px;
+  position: relative;
+}
+
+.termListTree > .termWithOperator::before {
+  content: '';
+  position: absolute;
+  top: 23px;
+  left: 0;
+  width: 10px;
+  border-top: 1px solid hsl(var(--border-subtle));
+}
+
+.termListTree > .termWithOperator:last-of-type {
+  border-left-color: transparent;
+}
+
+.formulaStructure > .termListTree > .termWithOperator {
+  border-left: 0;
+  padding-left: 0;
+}
+
+.formulaStructure > .termListTree > .termWithOperator::before {
+  display: none;
+}
+
+.termListTree .term {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  border-color: transparent;
+  border-radius: 6px;
+  background: transparent;
+  padding: 7px 9px;
+}
+
+.termListTree .term:hover,
+.termListTree .term:focus-visible,
+.termListTree .term[aria-pressed='true'] {
+  border-color: hsl(var(--info-border));
+  background: hsl(var(--info-muted));
+}
+
+.termWithOperator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.term,
+.moreTerms {
+  appearance: none;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.term {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 10px;
+  min-height: 32px;
+  min-width: min(220px, 100%);
+  max-width: 100%;
+  padding: 6px 8px;
+  color: hsl(var(--foreground));
+  background: hsl(var(--background));
+  text-align: left;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.term:hover,
+.term:focus-visible,
+.term[aria-pressed='true'] {
+  border-color: hsl(var(--info-border));
+  background: hsl(var(--info-muted));
+}
+
+.term:focus-visible,
+.moreTerms:focus-visible,
+.disclosure > summary:focus-visible {
+  outline: 2px solid hsl(var(--focus-ring));
+  outline-offset: 2px;
+}
+
+.termCompact {
+  min-width: min(180px, 100%);
+  padding: 5px 7px;
+}
+
+.termMain {
+  display: grid;
+  flex: 1 1 120px;
+  gap: 1px;
+  min-width: 0;
+}
+
+.termKind {
+  flex: 0 0 auto;
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.termLabel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: hsl(var(--foreground));
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.termMeta {
+  display: inline-flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px 8px;
+  color: hsl(var(--foreground-subtle));
+  font-size: 11px;
+  line-height: 16px;
+  text-align: right;
+}
+
+.moreTerms {
+  min-height: 32px;
+  padding: 5px 9px;
+  color: hsl(var(--interactive-foreground));
+  background: transparent;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.moreTerms:hover {
+  background: hsl(var(--surface-subtle));
+}
+
+.emptyTerms {
+  color: hsl(var(--muted-foreground));
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.groupDetail {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  border-left: 1px solid hsl(var(--border-subtle));
+  margin-left: 12px;
+  padding: 6px 0 12px 14px;
+}
+
+.groupDetailHeading {
+  align-items: center;
+}
+
+.groupFormula {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+  color: hsl(var(--foreground));
+}
+
+.groupFormula code {
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: hsl(var(--surface-subtle));
+  color: hsl(var(--foreground));
+  font-family: var(--font-family-mono, ui-monospace, monospace);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.groupFormula span {
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.groupTerms {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.explanation {
+  margin: 0;
+  max-width: 72ch;
+}
+
+.disclosure {
+  min-width: 0;
+  border-top: 1px solid hsl(var(--border-subtle));
+  padding-top: 8px;
+}
+
+.disclosure > summary {
+  width: fit-content;
+  max-width: 100%;
+  color: hsl(var(--interactive-foreground));
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.disclosureBody {
+  display: grid;
+  gap: 4px;
+  padding: 8px 0 0;
+}
+
+.disclosureBody p {
+  margin: 0;
+}
+
+.inactiveDisclosure {
+  padding: 10px 8px;
+}
+
+.inactiveDisclosure > summary {
+  color: hsl(var(--warning));
+}
+
+.inactiveTerms {
+  align-items: flex-start;
+}
+
+.inactiveTerms .termWithOperator {
+  display: grid;
+  gap: 3px;
+}
+
+.inactiveReason {
+  max-width: 30ch;
+  padding-inline: 2px;
+  overflow-wrap: anywhere;
+}
+
+.emptyState {
+  display: grid;
+  gap: 4px;
+  border-top: 1px solid hsl(var(--border-subtle));
+  padding: 12px 8px;
+}
+
+.emptyState strong {
+  color: hsl(var(--foreground));
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 767px) {
+  .term {
+    width: 100%;
+  }
+
+  .termWithOperator {
+    width: 100%;
+  }
+
+  .termList {
+    align-items: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .term {
+    transition: none;
+  }
+}
