@@ -2,8 +2,6 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.application
     .PushSemanticLlmRequestSecurityGuard.SecuredRequest;
-import com.svedentsov.qa.shared.llm.LlmRequestOptions;
-import com.svedentsov.qa.shared.llm.OllamaRuntimeOptions;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,8 +19,8 @@ public final class PushSemanticProviderRequestBody {
 
     public static Map<String, Object> from(SecuredRequest request) {
         SecuredRequest secured = Objects.requireNonNull(request, "request");
-        LlmRequestOptions options = secured.requestOptions();
-        OllamaRuntimeOptions runtime = Objects.requireNonNull(
+        PushSemanticLlmRequestOptions options = secured.requestOptions();
+        var runtime = Objects.requireNonNull(
             options.ollamaRuntimeOptions(),
             "ollamaRuntimeOptions"
         );

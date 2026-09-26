@@ -20,7 +20,8 @@ public final class PushSemanticBatchAccess {
 
     public enum EvaluationSubjectType {
         BATCH_RUN,
-        ROW_REVISION
+        ROW_REVISION,
+        EVALUATOR_RERUN
     }
 
     private final UUID projectId;

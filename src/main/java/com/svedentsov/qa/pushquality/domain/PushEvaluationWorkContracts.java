@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import com.svedentsov.qa.pushquality.domain.numeric.PushScoreSnapshotContracts;
 
 /**
  * Durable worker contracts. They intentionally carry no raw CSV content.
@@ -79,7 +80,7 @@ public final class PushEvaluationWorkContracts {
         String verdict,
         String reasonCode,
         Map<String, Object> metadata,
-        PushNumericScoringContracts.AuditScoreSnapshot scoreSnapshot
+        PushScoreSnapshotContracts.AuditScoreSnapshot scoreSnapshot
     ) {
 
         public StageOutcome {

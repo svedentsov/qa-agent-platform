@@ -1,4 +1,4 @@
-package com.svedentsov.qa.pushquality.application;
+package com.svedentsov.qa.pushquality.integration.platform.scoring;
 
 import com.svedentsov.qa.agentops.domain.scoring.model.MetricDirection;
 import com.svedentsov.qa.agentops.domain.scoring.model.MissingDataPolicy;
@@ -6,10 +6,10 @@ import com.svedentsov.qa.agentops.domain.scoring.model.ScoreVerdictThresholds;
 import com.svedentsov.qa.agentops.domain.scoring.model.ScoringMetricRule;
 import com.svedentsov.qa.agentops.domain.scoring.model.ScoringSettings;
 import com.svedentsov.qa.agentops.domain.scoring.service.ScoringEngine;
+import com.svedentsov.qa.pushquality.application.port.scoring.PushSoftScoringPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.SoftScore;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts.EvaluatorResultEnvelope;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorResultContracts.EvaluatorResultStatus;
-import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -20,21 +20,19 @@ import java.util.Set;
 import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.SCORE_DEFINITION_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.CLARITY;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.BREVITY;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.TITLE_BODY_CONSISTENCY;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.TITLE_BODY_COMPLEMENTARITY;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.LANGUAGE_STYLE;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.EVALUATOR_SCORE_DEFINITION_VERSION;
 
 /**
  * The only Push Quality adapter allowed to invoke the shared AgentOps scoring core.
  * Verdicts returned by the generic engine are deliberately ignored: the product
  * verdict is owned by {@link PushEvaluationAggregator}.
  */
-@Service
-public final class PushSoftScoringAdapter {
-
-    public static final String CLARITY = "clarity";
-    public static final String BREVITY = "brevity";
-    public static final String TITLE_BODY_CONSISTENCY = "title_body_consistency";
-    public static final String TITLE_BODY_COMPLEMENTARITY = "title_body_complementarity";
-    public static final String LANGUAGE_STYLE = "language_style";
-    public static final String EVALUATOR_SCORE_DEFINITION_VERSION = "push-evaluator-average-score-v1";
+public final class PushSoftScoringAdapter implements PushSoftScoringPort {
 
     private static final UUID MODEL_VERSION_ID = UUID.nameUUIDFromBytes(
         SCORE_DEFINITION_VERSION.getBytes(StandardCharsets.US_ASCII)

@@ -3,10 +3,10 @@ package com.svedentsov.qa.pushquality.evaluatorquality.application;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityLifecyclePort.CommandType;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityLifecyclePort.LifecycleCommand;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityLifecyclePort.LifecycleResult;
-import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -18,10 +18,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATOR_APPROVE;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.BAD_REQUEST;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.CONFLICT;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.NOT_FOUND;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.UNAUTHORIZED;
+import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.*;
 
 @Service
 public final class PushEvaluatorQualityLifecycleService {
@@ -153,14 +150,14 @@ public final class PushEvaluatorQualityLifecycleService {
         return value.trim();
     }
 
-    private static String actor(RequestIdentity identity) {
+    private static String actor(PushActor identity) {
         if (identity == null || !identity.trustedForWorkflow()) {
             throw new PushQualityFailure(
                 UNAUTHORIZED, "TRUSTED_COMPARISON_ACTOR_REQUIRED"
             );
         }
         String value = identity.userId() == null
-            ? identity.username() : identity.userId();
+            ? identity.username().orElse(null) : identity.userId();
         if (value == null || value.isBlank()) {
             throw new PushQualityFailure(
                 UNAUTHORIZED, "TRUSTED_COMPARISON_ACTOR_REQUIRED"

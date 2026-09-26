@@ -5,51 +5,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
-import com.svedentsov.qa.pushquality.evaluatorquality.application
-    .PushEvaluatorQualityPilotPort.CalibrationRevision;
-import com.svedentsov.qa.pushquality.evaluatorquality.application
-    .PushEvaluatorQualityPilotPort.CreatePilot;
-import com.svedentsov.qa.pushquality.evaluatorquality.application
-    .PushEvaluatorQualityPilotPort.EvidenceRow;
-import com.svedentsov.qa.pushquality.evaluatorquality.application
-    .PushEvaluatorQualityPilotPort.Pilot;
-import com.svedentsov.qa.pushquality.evaluatorquality.application
-    .PushEvaluatorQualityPilotPort.PilotSlot;
-import com.svedentsov.qa.pushquality.evaluatorquality.application
-    .PushEvaluatorQualityPilotPort.ReadyPilot;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityPilotPort.*;
 import com.svedentsov.qa.pushquality.evaluatorquality.application
     .PushEvaluatorQualityPolicyPort.StoredPolicy;
 import com.svedentsov.qa.pushquality.evaluatorquality.application
     .PushEvaluatorQualityPolicyService.NumericOutcomeMapping;
 import com.svedentsov.qa.pushquality.evaluatorquality.application
     .PushEvaluatorQualityPolicyService.PolicyDraft;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain
-    .PushEvaluatorQualityContracts.AnnotationPilotStatus;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain
-    .PushEvaluatorQualityContracts.ComparisonSide;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain
-    .PushEvaluatorQualityContracts.ComparisonType;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain
-    .PushEvaluatorQualityContracts.EvaluatorVersionRef;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain
-    .PushEvaluatorQualityContracts.EvidenceSource;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain
-    .PushEvaluatorQualityContracts.MetricCode;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain
-    .PushEvaluatorQualityContracts.MetricThreshold;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain
-    .PushEvaluatorQualityContracts.PolicyStatus;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain
-    .PushEvaluatorQualityContracts.RiskMode;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain
-    .PushEvaluatorQualityContracts.RunSlotStatus;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain
-    .PushEvaluatorQualityContracts.StatisticalPolicy;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain
-    .PushEvaluatorQualityContracts.TaskType;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain
-    .PushEvaluatorQualityContracts.TechnicalPolicy;
-import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -60,17 +24,12 @@ import reactor.test.StepVerifier;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -105,10 +64,7 @@ class PushEvaluatorQualityPilotServiceTest {
             PushEvaluatorQualityPolicyPort.class
         );
         comparisons = mock(PushEvaluatorQualityComparisonPort.class);
-        RequestIdentity identity = RequestIdentity.authenticated(
-            "qa-lead", "qa-lead-id", List.of("ROLE_QA_LEAD"),
-            List.of(), List.of(PROJECT.toString()), List.of()
-        );
+        PushActor identity = new PushActor("qa-lead-id", Optional.of("qa-lead"), PushActor.TrustLevel.AUTHENTICATED);
         when(projects.requireProjectAccess(PROJECT)).thenReturn(Mono.just(identity));
         when(permissions.require(anyString())).thenReturn(Mono.empty());
         policy = policy();

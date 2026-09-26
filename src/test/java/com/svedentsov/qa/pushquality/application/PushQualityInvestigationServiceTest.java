@@ -1,18 +1,8 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushQualityInvestigationQueryPort.AffectedResultFacts;
-import com.svedentsov.qa.pushquality.application.PushQualityInvestigationQueryPort.AffectedRowFacts;
-import com.svedentsov.qa.pushquality.application.PushQualityInvestigationQueryPort.AffectedRowsFacts;
-import com.svedentsov.qa.pushquality.application.PushQualityInvestigationQueryPort.EvaluatorFacts;
-import com.svedentsov.qa.pushquality.application.PushQualityInvestigationQueryPort.InvestigationFacts;
-import com.svedentsov.qa.pushquality.application.PushQualityInvestigationQueryPort.RunFacts;
-import com.svedentsov.qa.pushquality.domain.PushQualityInvestigationContracts.AffectedRowsSort;
-import com.svedentsov.qa.pushquality.domain.PushQualityInvestigationContracts.BaselineMode;
-import com.svedentsov.qa.pushquality.domain.PushQualityInvestigationContracts.Hierarchy;
-import com.svedentsov.qa.pushquality.domain.PushQualityInvestigationContracts.InvestigationRequest;
-import com.svedentsov.qa.pushquality.domain.PushQualityInvestigationContracts.Metric;
-import com.svedentsov.qa.pushquality.domain.PushQualityInvestigationContracts.RunScope;
-import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.pushquality.application.PushQualityInvestigationQueryPort.*;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
+import com.svedentsov.qa.pushquality.domain.PushQualityInvestigationContracts.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
@@ -28,9 +18,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 class PushQualityInvestigationServiceTest {
 
@@ -76,7 +64,7 @@ class PushQualityInvestigationServiceTest {
             Clock.fixed(NOW, ZoneOffset.UTC)
         );
         when(authorizer.requireProjectAccess(PROJECT_ID))
-            .thenReturn(Mono.just(mock(RequestIdentity.class)));
+            .thenReturn(Mono.just(mock(PushActor.class)));
     }
 
     @Test

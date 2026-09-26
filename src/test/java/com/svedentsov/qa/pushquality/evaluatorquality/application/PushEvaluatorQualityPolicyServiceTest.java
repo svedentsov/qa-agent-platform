@@ -4,18 +4,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityPolicyPort.StoredPolicy;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityPolicyService.PolicyDraft;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityPolicyService.MandatorySliceFloor;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvidenceSource;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.MetricCode;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.MetricThreshold;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.PolicyStatus;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.RiskMode;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.StatisticalPolicy;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.TaskType;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.TechnicalPolicy;
-import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityPolicyService.PolicyDraft;
+import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -26,21 +19,13 @@ import reactor.test.StepVerifier;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.PRECONDITION_FAILED;
 import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 class PushEvaluatorQualityPolicyServiceTest {
 
@@ -61,10 +46,7 @@ class PushEvaluatorQualityPolicyServiceTest {
         PushProjectScopeAuthorizer projects = mock(PushProjectScopeAuthorizer.class);
         PermissionDecisionService permissions = mock(PermissionDecisionService.class);
         port = mock(PushEvaluatorQualityPolicyPort.class);
-        RequestIdentity identity = RequestIdentity.authenticated(
-            "qa-lead", "qa-lead-id", List.of("ROLE_QA_LEAD"),
-            List.of(), List.of(PROJECT_ID.toString()), List.of()
-        );
+        PushActor identity = new PushActor("qa-lead-id", Optional.of("qa-lead"), PushActor.TrustLevel.AUTHENTICATED);
         when(projects.requireProjectAccess(PROJECT_ID)).thenReturn(Mono.just(identity));
         when(permissions.require(anyString())).thenReturn(Mono.empty());
         service = new PushEvaluatorQualityPolicyService(
@@ -297,10 +279,10 @@ class PushEvaluatorQualityPolicyServiceTest {
                 MetricCode.RECALL, threshold
             ),
             technical(), statistics(Map.of(
-                MetricCode.F1, 0.05,
-                MetricCode.PRECISION, 0.05,
-                MetricCode.RECALL, 0.05
-            ))
+            MetricCode.F1, 0.05,
+            MetricCode.PRECISION, 0.05,
+            MetricCode.RECALL, 0.05
+        ))
         );
     }
 
@@ -315,10 +297,10 @@ class PushEvaluatorQualityPolicyServiceTest {
             0.95, 0.90, 0.10,
             0.0, 0.0, 0.02,
             0, 0, Map.of(
-                MetricCode.LATENCY_P95_MS, 1500.0,
-                MetricCode.TOTAL_TOKENS, 100_000.0,
-                MetricCode.COST, 1.0
-            ), true
+            MetricCode.LATENCY_P95_MS, 1500.0,
+            MetricCode.TOTAL_TOKENS, 100_000.0,
+            MetricCode.COST, 1.0
+        ), true
         );
     }
 

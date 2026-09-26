@@ -1,7 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.shared.audit.spi.AuditRuntimeSourceReceipt;
-import com.svedentsov.qa.shared.audit.spi.AuditRuntimeSourceReceiptWriter;
+import com.svedentsov.qa.pushquality.application.port.audit.PushAuditReceipt;
+import com.svedentsov.qa.pushquality.application.port.audit.PushAuditReceiptPort;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.transaction.reactive.TransactionalOperator;
@@ -172,16 +172,15 @@ class PushQualityAuditReceiptBoundaryTest {
 
     @Test
     void canonicalNoopStillRegistersReceiptAtIndependentBoundary() {
-        AuditRuntimeSourceReceiptWriter writer =
-                mock(AuditRuntimeSourceReceiptWriter.class);
+        PushAuditReceiptPort receipts = mock(PushAuditReceiptPort.class);
         TransactionalOperator transactions =
                 mock(TransactionalOperator.class);
-        when(writer.registerInCurrentTransaction(any()))
+        when(receipts.registerInCurrentTransaction(any()))
                 .thenReturn(Mono.empty());
         when(transactions.transactional(any(Mono.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         PushQualityAuditReceiptBoundary boundary =
-                new PushQualityAuditReceiptBoundary(writer, transactions);
+                new PushQualityAuditReceiptBoundary(receipts, transactions);
         UUID runId = UUID.randomUUID();
 
         StepVerifier.create(boundary.transactional(
@@ -192,9 +191,9 @@ class PushQualityAuditReceiptBoundaryTest {
                 ))
                 .verifyComplete();
 
-        ArgumentCaptor<AuditRuntimeSourceReceipt> receipt =
-                ArgumentCaptor.forClass(AuditRuntimeSourceReceipt.class);
-        verify(writer, times(1))
+        ArgumentCaptor<PushAuditReceipt> receipt =
+                ArgumentCaptor.forClass(PushAuditReceipt.class);
+        verify(receipts, times(1))
                 .registerInCurrentTransaction(receipt.capture());
         assertThat(receipt.getValue()).isEqualTo(receipt(
                 "pushquality.preflight.failed",
@@ -203,12 +202,12 @@ class PushQualityAuditReceiptBoundaryTest {
         ));
     }
 
-    private AuditRuntimeSourceReceipt receipt(
+    private PushAuditReceipt receipt(
             String eventType,
             String recordType,
             String recordId
     ) {
-        return new AuditRuntimeSourceReceipt(
+        return new PushAuditReceipt(
                 PushQualityAuditReceiptBoundary.PRODUCER_ID,
                 eventType,
                 OCCURRED_AT,

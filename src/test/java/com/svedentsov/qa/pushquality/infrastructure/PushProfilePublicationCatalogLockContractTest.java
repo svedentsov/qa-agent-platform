@@ -11,7 +11,11 @@ class PushProfilePublicationCatalogLockContractTest {
 
     private static final Path REPOSITORY = Path.of(
         "src/main/java/com/svedentsov/qa/pushquality/infrastructure/"
-            + "PostgresPushProfilePublicationLifecycleRepository.java"
+            + "PostgresPushProfilePublicationCommandRepository.java"
+    );
+    private static final Path READ_REPOSITORY = Path.of(
+        "src/main/java/com/svedentsov/qa/pushquality/infrastructure/"
+            + "PostgresPushProfilePublicationReadRepository.java"
     );
 
     @Test
@@ -28,6 +32,20 @@ class PushProfilePublicationCatalogLockContractTest {
             .doesNotContain("FOR SHARE OF definition, version")
             .doesNotContain(
                 "push_evaluator_template_versions IN SHARE MODE"
+            );
+    }
+
+    @Test
+    void readRepositoryContainsOnlyReadQueries() throws Exception {
+        String source = Files.readString(READ_REPOSITORY);
+
+        assertThat(source)
+            .contains("SELECT")
+            .doesNotContain(
+                "INSERT INTO",
+                "UPDATE ",
+                "DELETE FROM",
+                "TRUNCATE "
             );
     }
 }

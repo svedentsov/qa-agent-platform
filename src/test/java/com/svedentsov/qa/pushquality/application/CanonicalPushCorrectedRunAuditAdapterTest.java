@@ -9,6 +9,7 @@ import com.svedentsov.qa.audit.domain.AuditProvenance;
 import com.svedentsov.qa.audit.domain.TrustedAuditContext;
 import com.svedentsov.qa.pushquality.infrastructure
         .CanonicalPushCorrectedRunAuditAdapter;
+import com.svedentsov.qa.pushquality.integration.platform.audit.PlatformPushAuditReceiptAdapter;
 import com.svedentsov.qa.shared.audit.spi.AuditRuntimeSourceReceipt;
 import com.svedentsov.qa.shared.audit.spi.AuditRuntimeSourceReceiptWriter;
 import com.svedentsov.qa.shared.security.RequestIdentity;
@@ -50,7 +51,7 @@ class CanonicalPushCorrectedRunAuditAdapterTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
         PushQualityAuditReceiptBoundary receipts =
                 new PushQualityAuditReceiptBoundary(
-                        receiptWriter,
+                        new PlatformPushAuditReceiptAdapter(receiptWriter),
                         transactions
                 );
         SecurityContextAccessor security = new SecurityContextAccessor("");

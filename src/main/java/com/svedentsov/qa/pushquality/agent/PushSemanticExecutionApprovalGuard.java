@@ -1,20 +1,17 @@
 package com.svedentsov.qa.pushquality.agent;
 
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.orchestration.security.WorkflowAclGrant;
-import com.svedentsov.qa.agent.orchestration.security.WorkflowSecurityContext;
 import com.svedentsov.qa.agent.orchestration.execution.StepIdempotencyGuard;
 import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker.Command;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess;
 import com.svedentsov.qa.pushquality.application.PushSemanticExecutionApprovalPort;
 import com.svedentsov.qa.pushquality.application.PushSemanticRetryPolicy;
+import com.svedentsov.qa.pushquality.application.port.identity.PushExecutionIdentityPort;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.SemanticCachePolicy;
-import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -32,11 +29,17 @@ public final class PushSemanticExecutionApprovalGuard {
         "semanticAttemptNumber";
 
     private final PushSemanticExecutionApprovalPort approvals;
+    private final PushExecutionIdentityPort executionIdentities;
 
     public PushSemanticExecutionApprovalGuard(
-        PushSemanticExecutionApprovalPort approvals
+        PushSemanticExecutionApprovalPort approvals,
+        PushExecutionIdentityPort executionIdentities
     ) {
         this.approvals = Objects.requireNonNull(approvals, "approvals");
+        this.executionIdentities = Objects.requireNonNull(
+            executionIdentities,
+            "executionIdentities"
+        );
     }
 
     public Mono<ApprovedInvocation> authorize(Command command) {
@@ -130,7 +133,7 @@ public final class PushSemanticExecutionApprovalGuard {
         );
     }
 
-    private static AgentContext securedContext(Command command) {
+    private AgentContext securedContext(Command command) {
         PushSemanticBatchAccess access = command.batchAccess();
         Map<String, Object> business = new LinkedHashMap<>();
         business.put("runId", access.runId().toString());
@@ -165,37 +168,15 @@ public final class PushSemanticExecutionApprovalGuard {
             command.attemptNumber()
         );
 
-        RequestIdentity identity = RequestIdentity.serverFixed(
-            WORKLOAD_IDENTITY,
-            WORKLOAD_IDENTITY,
-            List.of(),
-            List.of(
-                PushMessageSemanticEvaluatorAgent
-                    .EXECUTE_PERMISSION
-            ),
-            List.of(access.projectId().toString()),
-            List.of()
-        );
-        WorkflowAclGrant grant = new WorkflowAclGrant(
-            List.of(
-                PushMessageSemanticEvaluatorAgent
-                    .EXECUTE_PERMISSION
-            ),
-            List.of(
-                PushMessageSemanticEvaluatorAgent
-                    .BATCH_READ_SCOPE
-            ),
-            List.of(
-                PushMessageSemanticEvaluatorAgent
-                    .STAGE_WRITE_SCOPE
-            ),
-            List.of("push-semantic-execution-approval-v1")
-        );
-        Map<String, Object> secured =
-            WorkflowSecurityContext.applyAuthoritativeIdentity(
+        Map<String, Object> secured = executionIdentities
+            .applyApprovedAgentIdentity(
                 business,
-                identity,
-                grant
+                access.projectId(),
+                WORKLOAD_IDENTITY,
+                PushMessageSemanticEvaluatorAgent.EXECUTE_PERMISSION,
+                PushMessageSemanticEvaluatorAgent.BATCH_READ_SCOPE,
+                PushMessageSemanticEvaluatorAgent.STAGE_WRITE_SCOPE,
+                "push-semantic-execution-approval-v1"
             );
         secured.put("mode", "AGENT");
         secured.put(

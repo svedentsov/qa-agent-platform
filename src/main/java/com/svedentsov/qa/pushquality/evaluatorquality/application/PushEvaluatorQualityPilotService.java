@@ -5,20 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
-import com.svedentsov.qa.pushquality.evaluatorquality.application
-    .PushEvaluatorQualityPilotPort.CalibrationRevision;
-import com.svedentsov.qa.pushquality.evaluatorquality.application
-    .PushEvaluatorQualityPilotPort.CreatePilot;
-import com.svedentsov.qa.pushquality.evaluatorquality.application
-    .PushEvaluatorQualityPilotPort.EvidenceRow;
-import com.svedentsov.qa.pushquality.evaluatorquality.application
-    .PushEvaluatorQualityPilotPort.Pilot;
-import com.svedentsov.qa.pushquality.evaluatorquality.application
-    .PushEvaluatorQualityPilotPort.PilotSlot;
-import com.svedentsov.qa.pushquality.evaluatorquality.application
-    .PushEvaluatorQualityPilotPort.ReadyPilot;
-import com.svedentsov.qa.pushquality.evaluatorquality.application
-    .PushEvaluatorQualityPilotPort.SlotSeed;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityPilotPort.*;
 import com.svedentsov.qa.pushquality.evaluatorquality.application
     .PushEvaluatorQualityPolicyPort.StoredPolicy;
 import com.svedentsov.qa.pushquality.evaluatorquality.application
@@ -39,7 +27,6 @@ import com.svedentsov.qa.pushquality.evaluatorquality.domain
     .PushEvaluatorQualityContracts.EvaluatorVersionRef;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain
     .PushEvaluatorQualityContracts.PolicyStatus;
-import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -48,32 +35,14 @@ import reactor.core.publisher.Mono;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-    .PUSH_QUALITY_EVALUATION_POLICY_MANAGE;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-    .PUSH_QUALITY_EVALUATION_READ;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-    .PUSH_QUALITY_EVALUATOR_APPROVE;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure
-    .FailureKind.BAD_REQUEST;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure
-    .FailureKind.CONFLICT;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure
-    .FailureKind.NOT_FOUND;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure
-    .FailureKind.UNPROCESSABLE_ENTITY;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.*;
+import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.*;
 
-/** Creates and deterministically aggregates server-authoritative pilots. */
+/**
+ * Creates and deterministically aggregates server-authoritative pilots.
+ */
 @Service
 public final class PushEvaluatorQualityPilotService {
 
@@ -211,7 +180,7 @@ public final class PushEvaluatorQualityPilotService {
         double expectedUsableFraction,
         int replications,
         long seed,
-        RequestIdentity identity,
+        PushActor identity,
         StoredPolicy policy,
         CalibrationRevision revision,
         Optional<EvaluatorVersionRef> baseline,
@@ -305,7 +274,7 @@ public final class PushEvaluatorQualityPilotService {
     ) {
         if (rows.size() != pilot.revision().itemCount()
             || rows.stream().map(EvidenceRow::revisionItemId).distinct().count()
-                != rows.size()) {
+            != rows.size()) {
             throw new PilotAggregationFailure("PILOT_ITEM_LINEAGE_INCOMPLETE");
         }
         int expectedSlots = pilot.mode() == ComparisonType.PAIR ? 2 : 1;
@@ -313,8 +282,8 @@ public final class PushEvaluatorQualityPilotService {
             slot.testRunId() == null
                 || slot.runProfilePublicationId() == null
                 || slot.status() != com.svedentsov.qa.pushquality
-                    .evaluatorquality.domain.PushEvaluatorQualityContracts
-                    .RunSlotStatus.COMPLETED)) {
+                .evaluatorquality.domain.PushEvaluatorQualityContracts
+                .RunSlotStatus.COMPLETED)) {
             throw new PilotAggregationFailure("PILOT_RUN_LINEAGE_INCOMPLETE");
         }
         PolicyDraft policy;
@@ -335,9 +304,9 @@ public final class PushEvaluatorQualityPilotService {
             );
             PredictedClass baseline = pilot.mode() == ComparisonType.PAIR
                 ? prediction(
-                    row.baselineStatus(), row.baselinePrediction(),
-                    row.baselineErrorCode(), pilot.evaluatorCode(), policy
-                ) : null;
+                row.baselineStatus(), row.baselinePrediction(),
+                row.baselineErrorCode(), pilot.evaluatorCode(), policy
+            ) : null;
             counts.merge(new CellKey(
                 row.stratum(), oracle.get(), baseline, candidate
             ), 1, Integer::sum);
@@ -502,8 +471,7 @@ public final class PushEvaluatorQualityPilotService {
         return switch (normalize(mapped)) {
             case "POSITIVE" -> Outcome.POSITIVE;
             case "NEGATIVE" -> Outcome.NEGATIVE;
-            case "ABSTAIN", "ABSTAINED", "NOT_APPLICABLE" ->
-                Outcome.ABSTAINED;
+            case "ABSTAIN", "ABSTAINED", "NOT_APPLICABLE" -> Outcome.ABSTAINED;
             default -> throw new PilotAggregationFailure(
                 "POLICY_OUTCOME_MAPPING_INVALID"
             );
@@ -541,8 +509,8 @@ public final class PushEvaluatorQualityPilotService {
             || mode == ComparisonType.INITIAL_BASELINE && baselineId != null) {
             throw new PushQualityFailure(
                 BAD_REQUEST, mode == ComparisonType.PAIR
-                    ? "PAIR_PILOT_BASELINE_REQUIRED"
-                    : "INITIAL_BASELINE_PILOT_FORBIDS_BASELINE"
+                ? "PAIR_PILOT_BASELINE_REQUIRED"
+                : "INITIAL_BASELINE_PILOT_FORBIDS_BASELINE"
             );
         }
         if (mode == ComparisonType.PAIR && baselineId.equals(candidateId)) {
@@ -577,7 +545,7 @@ public final class PushEvaluatorQualityPilotService {
         return code;
     }
 
-    private static String actor(RequestIdentity identity) {
+    private static String actor(PushActor identity) {
         if (identity == null || !identity.trustedForWorkflow()) {
             throw new PushQualityFailure(
                 PushQualityFailure.FailureKind.UNAUTHORIZED,
@@ -585,7 +553,7 @@ public final class PushEvaluatorQualityPilotService {
             );
         }
         String value = identity.userId() == null
-            ? identity.username() : identity.userId();
+            ? identity.username().orElse(null) : identity.userId();
         if (value == null || value.isBlank()) {
             throw new PushQualityFailure(
                 PushQualityFailure.FailureKind.UNAUTHORIZED,
@@ -599,7 +567,7 @@ public final class PushEvaluatorQualityPilotService {
         return value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
     }
 
-    private enum Outcome { POSITIVE, NEGATIVE, ABSTAINED }
+    private enum Outcome {POSITIVE, NEGATIVE, ABSTAINED}
 
     private record CellKey(
         String stratum,

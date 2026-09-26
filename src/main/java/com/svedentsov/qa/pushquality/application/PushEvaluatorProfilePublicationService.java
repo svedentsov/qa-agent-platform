@@ -1,10 +1,10 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorProfilePublicationPort.StoredPublication;
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
+import com.svedentsov.qa.pushquality.application.port.identity.PushPermissionPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.RuntimeConfiguration;
-import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -14,8 +14,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_PUBLISH;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_READ;
+import static com.svedentsov.qa.pushquality.application.port.identity.PushCapabilityCodes.PROFILE_PUBLISH;
+import static com.svedentsov.qa.pushquality.application.port.identity.PushCapabilityCodes.PROFILE_READ;
 
 /**
  * Authorizes and persists an exact evaluator evaluator plan.  The resulting row is
@@ -26,24 +26,24 @@ import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PRO
 public final class PushEvaluatorProfilePublicationService {
 
     private final PushProjectScopeAuthorizer projectAuthorizer;
-    private final PermissionDecisionService permissions;
+    private final PushPermissionPort permissions;
     private final PushEvaluatorProfilePublicationCompiler compiler;
     private final PushEvaluatorProfileBindingResolver bindings;
     private final PushEvaluatorPromptLineageCompiler evaluatorPrompts;
     private final PushRunRepositoryPort profiles;
-    private final PushProfilePublicationLifecyclePort profileLifecycle;
+    private final PushProfilePublicationReadPort profilePublications;
     private final PushEvaluatorProfilePublicationPort publications;
     private final Clock clock;
 
     @Autowired
     public PushEvaluatorProfilePublicationService(
         PushProjectScopeAuthorizer projectAuthorizer,
-        PermissionDecisionService permissions,
+        PushPermissionPort permissions,
         PushEvaluatorProfilePublicationCompiler compiler,
         PushEvaluatorProfileBindingResolver bindings,
         PushEvaluatorPromptLineageCompiler evaluatorPrompts,
         PushRunRepositoryPort profiles,
-        PushProfilePublicationLifecyclePort profileLifecycle,
+        PushProfilePublicationReadPort profilePublications,
         PushEvaluatorProfilePublicationPort publications,
         Clock clock
     ) {
@@ -58,8 +58,8 @@ public final class PushEvaluatorProfilePublicationService {
             "evaluatorPrompts"
         );
         this.profiles = Objects.requireNonNull(profiles, "profiles");
-        this.profileLifecycle = Objects.requireNonNull(
-            profileLifecycle, "profileLifecycle"
+        this.profilePublications = Objects.requireNonNull(
+            profilePublications, "profilePublications"
         );
         this.publications = Objects.requireNonNull(publications, "publications");
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -82,7 +82,7 @@ public final class PushEvaluatorProfilePublicationService {
                 "PROFILE_EVALUATOR_EVALUATORS_REQUIRED"
             ));
         }
-        return authorize(projectId, PUSH_QUALITY_PROFILE_PUBLISH)
+        return authorize(projectId, PROFILE_PUBLISH)
             .switchIfEmpty(missingPublicationStage(
                 "PROFILE_V1_AUTHORIZATION_CONTEXT_NOT_FOUND"
             ))
@@ -233,7 +233,7 @@ public final class PushEvaluatorProfilePublicationService {
         long profileVersion
     ) {
         requireProfile(profileId, profileVersion);
-        return authorize(projectId, PUSH_QUALITY_PROFILE_READ)
+        return authorize(projectId, PROFILE_READ)
             .then(publications.find(projectId, profileId, profileVersion))
             .switchIfEmpty(Mono.error(new PushQualityFailure(
                 PushQualityFailure.FailureKind.NOT_FOUND,
@@ -264,7 +264,7 @@ public final class PushEvaluatorProfilePublicationService {
             ));
         }
         Mono<com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-            .PublishedProfile> resolvedByFamily = profileLifecycle
+            .PublishedProfile> resolvedByFamily = profilePublications
             .findVersion(projectId, profileFamilyId, exactVersion)
             .flatMap(version -> profiles.findPublishedProfile(
                 projectId, version.profileId()
@@ -277,7 +277,7 @@ public final class PushEvaluatorProfilePublicationService {
             )));
     }
 
-    private Mono<RequestIdentity> authorize(UUID projectId, String permission) {
+    private Mono<PushActor> authorize(UUID projectId, String permission) {
         if (projectId == null) {
             return Mono.error(new PushQualityFailure(
                 PushQualityFailure.FailureKind.BAD_REQUEST,
@@ -304,12 +304,12 @@ public final class PushEvaluatorProfilePublicationService {
         }
     }
 
-    private static String actor(RequestIdentity identity) {
+    private static String actor(PushActor identity) {
         if (identity.userId() != null && !identity.userId().isBlank()) {
             return identity.userId().trim();
         }
-        if (identity.username() != null && !identity.username().isBlank()) {
-            return identity.username().trim();
+        if (identity.username().orElse(null) != null && !identity.username().orElse(null).isBlank()) {
+            return identity.username().orElse(null).trim();
         }
         return "unknown";
     }

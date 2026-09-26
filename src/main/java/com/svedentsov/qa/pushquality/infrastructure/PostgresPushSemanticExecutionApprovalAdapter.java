@@ -106,7 +106,31 @@ public class PostgresPushSemanticExecutionApprovalAdapter
                                        'EVALUATING'
                                    AND NOT revision
                                        .contributes_to_batch_verdict
+                                   AND revision.execution_kind <>
+                                       'EVALUATOR_RERUN'
                             )
+                       )
+                       OR
+                       (
+                           approval.evaluation_subject_type =
+                               'EVALUATOR_RERUN'
+                           AND run.status = 'COMPLETED'
+                           AND EXISTS (
+                               SELECT 1
+                                 FROM push_evaluator_rerun_operations operation
+                                 JOIN push_evaluator_rerun_targets target
+                                   ON target.operation_id = operation.id
+                                  AND target.project_id = operation.project_id
+                                  AND target.source_run_id = operation.source_run_id
+                                WHERE operation.id =
+                                      approval.evaluation_subject_id
+                                  AND operation.project_id = approval.project_id
+                                  AND operation.source_run_id = approval.run_id
+                                  AND operation.approval_id = approval.id
+                                  AND operation.status = 'RUNNING'
+                                  AND target.status = 'RUNNING'
+                                  AND target.retention_deadline > clock_timestamp()
+                           )
                        )
                    )
                 """)

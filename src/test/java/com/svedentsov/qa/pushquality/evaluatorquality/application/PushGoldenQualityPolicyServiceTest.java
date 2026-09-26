@@ -3,6 +3,7 @@ package com.svedentsov.qa.pushquality.evaluatorquality.application;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityPolicyPort.PublishRecommendedPolicies;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityPolicyPort.RecommendedPolicyPublication;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityPolicyPort.StoredPolicy;
@@ -11,7 +12,6 @@ import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualit
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.PolicyStatus;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.RiskMode;
 import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.TaskType;
-import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -23,16 +23,14 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATION_POLICY_MANAGE;
 import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATION_READ;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 class PushGoldenQualityPolicyServiceTest {
 
@@ -60,11 +58,10 @@ class PushGoldenQualityPolicyServiceTest {
         permissions = mock(PermissionDecisionService.class);
         programs = mock(PushGoldenProgramPort.class);
         policies = mock(PushEvaluatorQualityPolicyPort.class);
-        RequestIdentity identity = RequestIdentity.authenticated(
-            "quality-owner",
+        PushActor identity = new PushActor(
             "76200000-0000-4000-8000-000000000099",
-            List.of("ROLE_QA_LEAD"), List.of(),
-            List.of(PROJECT.toString()), List.of()
+            Optional.of("quality-owner"),
+            PushActor.TrustLevel.AUTHENTICATED
         );
         when(projects.requireProjectAccess(PROJECT)).thenReturn(Mono.just(identity));
         when(permissions.require(PUSH_QUALITY_EVALUATION_READ))
@@ -120,8 +117,8 @@ class PushGoldenQualityPolicyServiceTest {
                 assertThat(plan.currentPolicyCount()).isEqualTo(2);
                 assertThat(plan.policySetHash()).matches("[0-9a-f]{64}");
                 assertThat(plan.riskModeCounts()).containsEntry(
-                    RiskMode.BALANCED, 1
-                ).containsEntry(RiskMode.FN_SENSITIVE, 1)
+                        RiskMode.BALANCED, 1
+                    ).containsEntry(RiskMode.FN_SENSITIVE, 1)
                     .containsEntry(RiskMode.FP_SENSITIVE, 1);
                 assertThat(plan.standard().anyCoverageDropBlocks()).isTrue();
                 assertThat(plan.standard().coverageFloor()).isEqualTo(0.95);

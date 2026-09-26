@@ -14,16 +14,11 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.BREVITY;
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.CLARITY;
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.LANGUAGE_STYLE;
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.TITLE_BODY_COMPLEMENTARITY;
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.TITLE_BODY_CONSISTENCY;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.BREVITY;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.CLARITY;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.LANGUAGE_STYLE;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.TITLE_BODY_COMPLEMENTARITY;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.TITLE_BODY_CONSISTENCY;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PushSoftDimensionCalculatorTest {

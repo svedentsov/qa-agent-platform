@@ -3,39 +3,24 @@ package com.svedentsov.qa.pushquality.evaluatorquality.application;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
-import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityDecisionGuard.DecisionRequest;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityDecisionGuard.DecisionRejectedException;
+import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityDecisionGuard.DecisionRequest;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityDecisionPort.BaselineHead;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityDecisionPort.DecideCommand;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityDecisionPort.DecisionCommitted;
 import com.svedentsov.qa.pushquality.evaluatorquality.application.PushEvaluatorQualityDecisionPort.GoldenCommand;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.ComparisonType;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.DecisionSubtype;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.HumanVerdict;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.Recommendation;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvaluatorVersionRef;
-import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATION_POLICY_MANAGE;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATION_READ;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATOR_APPROVE;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATOR_APPROVE_OVERRIDE;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.BAD_REQUEST;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.CONFLICT;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.NOT_FOUND;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.PRECONDITION_FAILED;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.*;
+import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.*;
 
 @Service
 public final class PushEvaluatorQualityDecisionService {
@@ -127,8 +112,8 @@ public final class PushEvaluatorQualityDecisionService {
                     context.recommendationReasons() == null
                         ? List.of()
                         : java.util.stream.StreamSupport.stream(
-                            context.recommendationReasons().spliterator(), false
-                        ).map(node -> node.asText()).toList(),
+                        context.recommendationReasons().spliterator(), false
+                    ).map(node -> node.asText()).toList(),
                     List.of(), List.of(), 0, context.contentHash()
                 );
                 try {
@@ -188,14 +173,14 @@ public final class PushEvaluatorQualityDecisionService {
         }
         return projects.requireProjectAccess(projectId)
             .flatMap(identity -> permissions.require(
-                    PUSH_QUALITY_EVALUATION_POLICY_MANAGE
-                ).thenReturn(identity))
+                PUSH_QUALITY_EVALUATION_POLICY_MANAGE
+            ).thenReturn(identity))
             .flatMap(identity -> (pin
                 ? comparisons.findVersion(evaluator, versionId)
-                    .switchIfEmpty(Mono.error(new PushQualityFailure(
-                        NOT_FOUND, "GOLDEN_EVALUATOR_VERSION_NOT_FOUND"
-                    )))
-                    .map(Optional::of)
+                .switchIfEmpty(Mono.error(new PushQualityFailure(
+                    NOT_FOUND, "GOLDEN_EVALUATOR_VERSION_NOT_FOUND"
+                )))
+                .map(Optional::of)
                 : Mono.just(Optional.<EvaluatorVersionRef>empty()))
                 .flatMap(selected -> {
                     var version = selected.orElse(null);
@@ -210,7 +195,7 @@ public final class PushEvaluatorQualityDecisionService {
                         "rationale", rationale == null ? "" : rationale.trim()
                     ));
                     return decisions.golden(new GoldenCommand(
-                        UUID.randomUUID(), projectId, evaluator,
+                            UUID.randomUUID(), projectId, evaluator,
                             version, pin, expectedHeadRevision,
                             actor, normalizeRationale(rationale),
                             keyHash(idempotencyKey), requestHash,
@@ -282,7 +267,7 @@ public final class PushEvaluatorQualityDecisionService {
         return code;
     }
 
-    private static String actor(RequestIdentity identity) {
+    private static String actor(PushActor identity) {
         if (identity == null || !identity.trustedForWorkflow()) {
             throw new PushQualityFailure(
                 PushQualityFailure.FailureKind.UNAUTHORIZED,
@@ -290,7 +275,7 @@ public final class PushEvaluatorQualityDecisionService {
             );
         }
         String value = identity.userId() == null
-            ? identity.username() : identity.userId();
+            ? identity.username().orElse(null) : identity.userId();
         if (value == null || value.isBlank()) {
             throw new PushQualityFailure(
                 PushQualityFailure.FailureKind.UNAUTHORIZED,

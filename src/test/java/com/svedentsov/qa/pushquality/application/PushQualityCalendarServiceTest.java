@@ -1,16 +1,12 @@
 package com.svedentsov.qa.pushquality.application;
 
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RunHistoryItem;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RunHistoryPage;
-import com.svedentsov.qa.pushquality.domain.PushMetricContracts.MetricGrain;
-import com.svedentsov.qa.pushquality.domain.PushMetricContracts.MetricResult;
-import com.svedentsov.qa.pushquality.domain.PushMetricContracts.MetricValueType;
-import com.svedentsov.qa.pushquality.domain.PushMetricContracts.TrendPoint;
-import com.svedentsov.qa.pushquality.domain.PushMetricContracts.TrendResponse;
+import com.svedentsov.qa.pushquality.domain.PushMetricContracts.*;
 import com.svedentsov.qa.pushquality.domain.PushQualityCalendarContracts.CalendarMetric;
 import com.svedentsov.qa.pushquality.domain.PushQualityCalendarContracts.CalendarRequest;
 import com.svedentsov.qa.pushquality.domain.PushQualityCalendarContracts.RunScope;
-import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
@@ -24,10 +20,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus.COMPLETED;
-import static com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType.INITIAL;
 import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.Verdict.PASS;
 import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.Verdict.REVIEW;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus.COMPLETED;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType.INITIAL;
 import static com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SourceState.AVAILABLE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -51,14 +47,14 @@ class PushQualityCalendarServiceTest {
     );
 
     private PushProjectScopeAuthorizer authorizer;
-    private PushEvaluationQueryPort evaluations;
+    private PushRunReadPort evaluations;
     private PushMetricQueryService metrics;
     private PushQualityCalendarService service;
 
     @BeforeEach
     void setUp() {
         authorizer = mock(PushProjectScopeAuthorizer.class);
-        evaluations = mock(PushEvaluationQueryPort.class);
+        evaluations = mock(PushRunReadPort.class);
         metrics = mock(PushMetricQueryService.class);
         service = new PushQualityCalendarService(
             authorizer,
@@ -67,7 +63,7 @@ class PushQualityCalendarServiceTest {
             Clock.fixed(NOW, ZoneOffset.UTC)
         );
         when(authorizer.requireProjectAccess(PROJECT_ID))
-            .thenReturn(Mono.just(mock(RequestIdentity.class)));
+            .thenReturn(Mono.just(mock(PushActor.class)));
     }
 
     @Test
@@ -192,7 +188,9 @@ class PushQualityCalendarServiceTest {
             occurredAt.minusSeconds(60),
             occurredAt.minusSeconds(30),
             occurredAt,
-            occurredAt
+            occurredAt,
+            filename,
+            null
         );
     }
 

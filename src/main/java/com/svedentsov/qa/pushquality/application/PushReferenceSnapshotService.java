@@ -13,15 +13,10 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Project authorization and canonical publication for reference snapshots.
@@ -68,7 +63,7 @@ public final class PushReferenceSnapshotService {
                 Instant createdAt = clock.instant();
                 String actorId = firstNonBlank(
                     identity.userId(),
-                    identity.username()
+                    identity.username().orElse(null)
                 );
                 String fingerprint = fingerprint(
                     name,

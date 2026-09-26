@@ -3,25 +3,17 @@ package com.svedentsov.qa.pushquality.evaluatorquality.api;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
-import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
 
+import java.util.Optional;
 import java.util.UUID;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_ADJUDICATE;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_ANNOTATE;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATION_POLICY_MANAGE;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATION_READ;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATOR_APPROVE;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATOR_APPROVE_OVERRIDE;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_GOLDEN_CURATE;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_ORACLE_READ;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 class PushEvaluatorQualityCapabilitiesControllerTest {
 
@@ -34,7 +26,7 @@ class PushEvaluatorQualityCapabilitiesControllerTest {
         PushProjectScopeAuthorizer projects = mock(PushProjectScopeAuthorizer.class);
         PermissionDecisionService permissions = mock(PermissionDecisionService.class);
         when(projects.requireProjectAccess(PROJECT_ID))
-            .thenReturn(Mono.just(mock(RequestIdentity.class)));
+            .thenReturn(Mono.just(new PushActor(null, Optional.empty(), PushActor.TrustLevel.CLIENT_ASSERTED)));
         when(permissions.can(PUSH_QUALITY_EVALUATION_READ)).thenReturn(Mono.just(true));
         when(permissions.can(PUSH_QUALITY_ORACLE_READ)).thenReturn(Mono.just(false));
         when(permissions.can(PUSH_QUALITY_ANNOTATE)).thenReturn(Mono.just(true));
@@ -79,7 +71,7 @@ class PushEvaluatorQualityCapabilitiesControllerTest {
         PushProjectScopeAuthorizer projects = mock(PushProjectScopeAuthorizer.class);
         PermissionDecisionService permissions = mock(PermissionDecisionService.class);
         when(projects.requireProjectAccess(PROJECT_ID))
-            .thenReturn(Mono.just(mock(RequestIdentity.class)));
+            .thenReturn(Mono.just(new PushActor(null, Optional.empty(), PushActor.TrustLevel.CLIENT_ASSERTED)));
         when(permissions.can(PUSH_QUALITY_EVALUATION_READ)).thenReturn(Mono.just(true));
         when(permissions.can(PUSH_QUALITY_ORACLE_READ)).thenReturn(Mono.just(true));
         when(permissions.can(PUSH_QUALITY_ANNOTATE)).thenReturn(Mono.just(true));
@@ -90,12 +82,12 @@ class PushEvaluatorQualityCapabilitiesControllerTest {
         when(permissions.can(PUSH_QUALITY_GOLDEN_CURATE)).thenReturn(Mono.just(true));
 
         var service = new PushEvaluatorQualityCapabilitiesService(
-                projects,
-                permissions,
-                new PushEvaluatorQualityFeatureProperties(
-                    false, false, false, false, false
-                )
-            );
+            projects,
+            permissions,
+            new PushEvaluatorQualityFeatureProperties(
+                false, false, false, false, false
+            )
+        );
         var controller = new PushEvaluatorQualityCapabilitiesController(service);
 
         var result = controller.capabilities(PROJECT_ID).block();

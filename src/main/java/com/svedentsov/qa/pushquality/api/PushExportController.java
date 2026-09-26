@@ -1,8 +1,8 @@
 package com.svedentsov.qa.pushquality.api;
 
-import com.svedentsov.qa.pushquality.api.PushEvaluationApi.CorrectedExportRequest;
-import com.svedentsov.qa.pushquality.api.PushEvaluationApi.ExportCreatedResponse;
-import com.svedentsov.qa.pushquality.api.PushEvaluationApi.ExportStatusResponse;
+import com.svedentsov.qa.pushquality.api.PushExportApiContracts.CorrectedExportRequest;
+import com.svedentsov.qa.pushquality.api.PushExportApiContracts.ExportCreatedResponse;
+import com.svedentsov.qa.pushquality.api.PushExportApiContracts.ExportStatusResponse;
 import com.svedentsov.qa.pushquality.application.PushAuditTransportVersionService;
 import com.svedentsov.qa.pushquality.application.PushEvaluationExportService;
 import com.svedentsov.qa.pushquality.application.PushMetricQueryService;

@@ -11,7 +11,11 @@ import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static com.svedentsov.qa.pushquality.application.PushSoftScoringAdapter.*;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.BREVITY;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.CLARITY;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.LANGUAGE_STYLE;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.TITLE_BODY_COMPLEMENTARITY;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.TITLE_BODY_CONSISTENCY;
 
 /**
  * Backend-owned calculation of every Push Quality soft dimension.

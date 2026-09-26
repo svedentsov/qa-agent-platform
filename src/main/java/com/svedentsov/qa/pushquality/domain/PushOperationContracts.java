@@ -39,6 +39,7 @@ public final class PushOperationContracts {
         RUN_DELETE("run-delete"),
         RUN_TECHNICAL_RETRY("run-retry"),
         ROW_EVALUATION_CREATE("row-create"),
+        EVALUATOR_RERUN_CREATE("evaluator-rerun"),
         ROW_TECHNICAL_RETRY("row-retry"),
         ROW_EVALUATION_CANCEL("row-cancel"),
         CORRECTED_RUN_CREATE("corrected-run"),
@@ -62,6 +63,7 @@ public final class PushOperationContracts {
         RunScope,
         RowCreateScope,
         RowEvaluationScope,
+        EvaluatorRerunScope,
         CorrectedRunScope,
         ExportScope,
         PersonalizationDecisionScope,
@@ -104,6 +106,21 @@ public final class PushOperationContracts {
             Objects.requireNonNull(runId, "runId");
             Objects.requireNonNull(rowId, "rowId");
             Objects.requireNonNull(rowEvaluationId, "rowEvaluationId");
+        }
+    }
+
+    public record EvaluatorRerunScope(
+        UUID projectId,
+        UUID runId,
+        String evaluatorCode
+    ) implements OperationScope {
+
+        public EvaluatorRerunScope {
+            Objects.requireNonNull(projectId, "projectId");
+            Objects.requireNonNull(runId, "runId");
+            evaluatorCode = PushEvaluatorRerunContracts.evaluatorCode(
+                evaluatorCode
+            );
         }
     }
 

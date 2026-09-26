@@ -39,6 +39,7 @@ class PushQualityFailureApiMapperTest {
         assertThat(mapped.getReason()).isEqualTo("BOUNDED_REASON");
         assertThat(mapped.getCause()).isSameAs(failure);
         assertThat(failure.code()).isEqualTo("BOUNDED_REASON");
+        assertThat(failure.stablePublicErrorCode()).isEqualTo("BOUNDED_REASON");
     }
 
     @Test

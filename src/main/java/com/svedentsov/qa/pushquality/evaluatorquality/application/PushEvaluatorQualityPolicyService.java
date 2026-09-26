@@ -5,16 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizer;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.EvidenceSource;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.MetricCode;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.MetricThreshold;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.PolicyStatus;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.QualityPolicyVersion;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.RiskMode;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.StatisticalPolicy;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.TaskType;
-import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.TechnicalPolicy;
-import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
+import com.svedentsov.qa.pushquality.evaluatorquality.domain.PushEvaluatorQualityContracts.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -25,19 +17,11 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATION_POLICY_MANAGE;
 import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_EVALUATION_READ;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.CONFLICT;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.NOT_FOUND;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.PRECONDITION_FAILED;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY;
+import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.*;
 
 @Service
 public class PushEvaluatorQualityPolicyService {
@@ -67,8 +51,8 @@ public class PushEvaluatorQualityPolicyService {
             );
             if (belowThreshold.equals(atOrAboveThreshold)
                 || !Set.of("POSITIVE", "NEGATIVE").containsAll(Set.of(
-                    belowThreshold, atOrAboveThreshold
-                ))) {
+                belowThreshold, atOrAboveThreshold
+            ))) {
                 throw new IllegalArgumentException(
                     "numeric outcome mapping must map opposite sides to "
                         + "POSITIVE and NEGATIVE"
@@ -308,7 +292,7 @@ public class PushEvaluatorQualityPolicyService {
         UUID projectId,
         String evaluatorCode,
         PolicyDraft draft,
-        RequestIdentity identity,
+        PushActor identity,
         PolicyStatus status
     ) {
         if (status == PolicyStatus.PUBLISHED
@@ -387,12 +371,12 @@ public class PushEvaluatorQualityPolicyService {
         }
     }
 
-    private static String actor(RequestIdentity identity) {
+    private static String actor(PushActor identity) {
         if (identity.userId() != null && !identity.userId().isBlank()) {
             return identity.userId().trim();
         }
-        if (identity.username() != null && !identity.username().isBlank()) {
-            return identity.username().trim();
+        if (identity.username().orElse(null) != null && !identity.username().orElse(null).isBlank()) {
+            return identity.username().orElse(null).trim();
         }
         throw new PushQualityFailure(
             PushQualityFailure.FailureKind.UNAUTHORIZED,

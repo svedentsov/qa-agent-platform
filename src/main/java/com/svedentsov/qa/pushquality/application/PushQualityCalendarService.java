@@ -77,18 +77,18 @@ public final class PushQualityCalendarService {
     );
 
     private final PushProjectScopeAuthorizer authorizer;
-    private final PushEvaluationQueryPort evaluations;
+    private final PushRunReadPort runReads;
     private final PushMetricQueryService metrics;
     private final Clock clock;
 
     public PushQualityCalendarService(
         PushProjectScopeAuthorizer authorizer,
-        PushEvaluationQueryPort evaluations,
+        PushRunReadPort runReads,
         PushMetricQueryService metrics,
         Clock clock
     ) {
         this.authorizer = Objects.requireNonNull(authorizer, "authorizer");
-        this.evaluations = Objects.requireNonNull(evaluations, "evaluations");
+        this.runReads = Objects.requireNonNull(runReads, "runReads");
         this.metrics = Objects.requireNonNull(metrics, "metrics");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
@@ -129,7 +129,7 @@ public final class PushQualityCalendarService {
     }
 
     private Mono<HistorySlice> history(UUID projectId) {
-        return evaluations.findHistory(
+        return runReads.findHistory(
                 projectId,
                 0,
                 HISTORY_MAX_PAGE_SIZE,
@@ -147,7 +147,7 @@ public final class PushQualityCalendarService {
                     ));
                 }
                 return Flux.range(1, pageCount - 1)
-                    .concatMap(page -> evaluations.findHistory(
+                    .concatMap(page -> runReads.findHistory(
                         projectId,
                         page,
                         HISTORY_MAX_PAGE_SIZE,

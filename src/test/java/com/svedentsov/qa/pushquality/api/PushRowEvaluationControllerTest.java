@@ -4,6 +4,7 @@ import com.svedentsov.qa.pushquality.application.PushCorrectedRunService;
 import com.svedentsov.qa.pushquality.application
         .PushAuditTransportVersionService;
 import com.svedentsov.qa.pushquality.application.PushEvaluationLifecycleService;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorResultsQueryService;
 import com.svedentsov.qa.pushquality.application.PushMetricQueryService;
 import com.svedentsov.qa.pushquality.application.PushRowDetailService;
 import com.svedentsov.qa.pushquality.application.PushRowEvaluationService;
@@ -72,6 +73,7 @@ class PushRowEvaluationControllerTest {
                         new PushEvaluationFilterParser(),
                         mock(PushRowDetailService.class),
                         mock(PushSourceRowSummaryService.class),
+                        mock(PushEvaluatorResultsQueryService.class),
                         rowEvaluations,
                         mock(PushCorrectedRunService.class)
                 )

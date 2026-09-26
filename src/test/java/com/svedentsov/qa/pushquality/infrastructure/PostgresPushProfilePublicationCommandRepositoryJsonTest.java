@@ -12,11 +12,11 @@ import java.math.BigDecimal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
-class PostgresPushProfilePublicationLifecycleRepositoryJsonTest {
+class PostgresPushProfilePublicationCommandRepositoryJsonTest {
 
     @Test
     void comparesTypedDecimalsWithEquivalentJsonbNumbers() {
-        var repository = new PostgresPushProfilePublicationLifecycleRepository(
+        var repository = new PostgresPushProfilePublicationCommandRepository(
             mock(DatabaseClient.class),
             new ObjectMapper().findAndRegisterModules(),
             mock(PushProfilePublicationCompiler.class),

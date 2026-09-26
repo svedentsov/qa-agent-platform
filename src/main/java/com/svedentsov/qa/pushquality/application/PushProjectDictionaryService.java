@@ -3,20 +3,12 @@ package com.svedentsov.qa.pushquality.application;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
-import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
+import com.svedentsov.qa.pushquality.application.port.identity.PushActor;
+import com.svedentsov.qa.pushquality.application.port.identity.PushPermissionPort;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceEditor;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
-import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.CreateDictionaryDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.AbandonDictionaryDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.ProjectDictionaryDraft;
-import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.PublishDictionaryDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.PublishedProjectDictionaryVersion;
-import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.DictionaryEntry;
-import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.DictionaryEvaluatorUsage;
-import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.DictionaryTypeState;
-import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.UpdateDictionaryDraftCommand;
-import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.*;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -24,20 +16,14 @@ import reactor.core.publisher.Mono;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_READ;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_DICTIONARY_EDIT;
+import static com.svedentsov.qa.pushquality.application.port.identity.PushCapabilityCodes.DICTIONARY_EDIT;
+import static com.svedentsov.qa.pushquality.application.port.identity.PushCapabilityCodes.PROFILE_READ;
 import static com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.isDictionaryType;
 import static com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.dictionaryDescription;
 import static com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.dictionaryDisplayName;
@@ -77,7 +63,7 @@ public final class PushProjectDictionaryService {
     );
 
     private final PushProjectScopeAuthorizer projectAuthorizer;
-    private final PermissionDecisionService permissions;
+    private final PushPermissionPort permissions;
     private final PushProjectDictionaryPort dictionaries;
     private final Clock clock;
     private final ObjectMapper canonicalMapper;
@@ -85,7 +71,7 @@ public final class PushProjectDictionaryService {
 
     public PushProjectDictionaryService(
         PushProjectScopeAuthorizer projectAuthorizer,
-        PermissionDecisionService permissions,
+        PushPermissionPort permissions,
         PushProjectDictionaryPort dictionaries,
         Clock clock,
         ObjectMapper objectMapper
@@ -162,7 +148,7 @@ public final class PushProjectDictionaryService {
     }
 
     public Flux<DictionaryTypeState> listState(UUID projectId) {
-        return authorize(projectId, PUSH_QUALITY_PROFILE_READ)
+        return authorize(projectId, PROFILE_READ)
             .then(dictionaries.listEvaluatorUsages().collectMultimap(
                 DictionaryEvaluatorUsage::type
             ))
@@ -226,7 +212,7 @@ public final class PushProjectDictionaryService {
             baseVersionId,
             digest
         );
-        return authorize(projectId, PUSH_QUALITY_DICTIONARY_EDIT)
+        return authorize(projectId, DICTIONARY_EDIT)
             .flatMap(identity -> validateBase(
                 projectId,
                 type,
@@ -255,7 +241,7 @@ public final class PushProjectDictionaryService {
         UUID draftId
     ) {
         Objects.requireNonNull(draftId, "draftId");
-        return authorize(projectId, PUSH_QUALITY_PROFILE_READ)
+        return authorize(projectId, PROFILE_READ)
             .then(requireDraft(projectId, draftId));
     }
 
@@ -272,7 +258,7 @@ public final class PushProjectDictionaryService {
         String validatedDisplayName = dictionaryDisplayName(displayName);
         String validatedDescription = dictionaryDescription(description);
         rejectUnsafeMetadata(validatedDisplayName, validatedDescription);
-        return authorize(projectId, PUSH_QUALITY_DICTIONARY_EDIT)
+        return authorize(projectId, DICTIONARY_EDIT)
             .flatMap(identity -> requireDraft(projectId, draftId)
                 .flatMap(before -> {
                     List<DictionaryEntry> validated =
@@ -312,7 +298,7 @@ public final class PushProjectDictionaryService {
     ) {
         Objects.requireNonNull(draftId, "draftId");
         long expectedRevision = revision(ifMatch);
-        return authorize(projectId, PUSH_QUALITY_DICTIONARY_EDIT)
+        return authorize(projectId, DICTIONARY_EDIT)
             .flatMap(identity -> dictionaries.abandonDraft(
                 new AbandonDictionaryDraftCommand(
                     projectId,
@@ -343,7 +329,7 @@ public final class PushProjectDictionaryService {
             draftId,
             expectedRevision
         );
-        return authorize(projectId, PUSH_QUALITY_DICTIONARY_EDIT)
+        return authorize(projectId, DICTIONARY_EDIT)
             .flatMap(identity -> dictionaries.publishDraft(
                 new PublishDictionaryDraftCommand(
                     projectId,
@@ -365,7 +351,7 @@ public final class PushProjectDictionaryService {
         ReferenceType type
     ) {
         requireProjectType(type);
-        return authorize(projectId, PUSH_QUALITY_PROFILE_READ)
+        return authorize(projectId, PROFILE_READ)
             .thenMany(dictionaries.listPublished(projectId, type));
     }
 
@@ -376,7 +362,7 @@ public final class PushProjectDictionaryService {
     ) {
         requireProjectType(type);
         Objects.requireNonNull(versionId, "versionId");
-        return authorize(projectId, PUSH_QUALITY_PROFILE_READ)
+        return authorize(projectId, PROFILE_READ)
             .then(dictionaries.findPublished(
                 projectId,
                 type,
@@ -525,7 +511,7 @@ public final class PushProjectDictionaryService {
             )));
     }
 
-    private Mono<RequestIdentity> authorize(
+    private Mono<PushActor> authorize(
         UUID projectId,
         String permission
     ) {
@@ -631,14 +617,14 @@ public final class PushProjectDictionaryService {
         }
     }
 
-    private static String actor(RequestIdentity identity) {
+    private static String actor(PushActor identity) {
         Function<String, Boolean> present = value -> value != null
             && !value.isBlank();
         if (present.apply(identity.userId())) {
             return identity.userId().trim();
         }
-        if (present.apply(identity.username())) {
-            return identity.username().trim();
+        if (present.apply(identity.username().orElse(null))) {
+            return identity.username().orElse(null).trim();
         }
         throw new PushQualityFailure(
             FailureKind.UNAUTHORIZED,
