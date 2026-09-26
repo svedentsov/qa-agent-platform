@@ -3,6 +3,8 @@ package com.svedentsov.qa.pushquality.application;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess.EvaluationSubjectType;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess.ExpectedReference;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .AbstainReason;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
@@ -14,7 +16,25 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ClaimType;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorResult;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorScoreOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorScoreResult;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .EvidenceSpan;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorOutcome;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorReasonCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleGroup;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorScoreEvidence;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .FindingVerifyOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
@@ -47,10 +67,30 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .VerificationDecision;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .VerificationReason;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ContentTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ClaimVerificationCandidate;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.FindingVerifyTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.FailureAction;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.OutputConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreAnchor;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreDirection;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ScoreScale;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -59,6 +99,169 @@ class PushSemanticOutputFingerprintTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String CONTENT_HASH = "1".repeat(64);
     private static final String OTHER_CONTENT_HASH = "2".repeat(64);
+
+    @Test
+    void everyTaskTypeAndConfigurableShapeHasStableOutputDigest() {
+        SemanticContentItem item = new SemanticContentItem(
+                "item-1",
+                CONTENT_HASH,
+                "now!",
+                "",
+                List.of()
+        );
+        ContentTaskInput input = new ContentTaskInput(
+                SemanticTaskType.TONE_SAFETY_CLASSIFY,
+                List.of(item)
+        );
+        ToneSafetyOutput output = tone(
+                item.itemRef(),
+                item.contentHash(),
+                new ToneCandidate(
+                        ToneCategory.ARTIFICIAL_URGENCY,
+                        evidence(
+                                SemanticContentField.TITLE,
+                                0,
+                                4,
+                                "now!"
+                        ),
+                        RationaleCode.PRESSURE_OR_URGENCY
+                )
+        );
+        PushSemanticBatchVersions versions = new PushSemanticBatchVersions(
+                "push-content-v1",
+                "tone-safety-prompt-v1",
+                "3".repeat(64),
+                "tone-safety-rubric-v1",
+                "4".repeat(64),
+                "tone-safety-v1",
+                "5".repeat(64),
+                "local-model-v1",
+                "6".repeat(64),
+                PushSemanticBatchSanitizer.VERSION,
+                "content-only-v1",
+                PushSemanticResolvedInferenceManifest.resolve(
+                        input.taskType(),
+                        new ModelConfiguration(
+                                new BigDecimal("0.35"),
+                                1280
+                        )
+                )
+        );
+        PushSemanticBatchAccess access = new PushSemanticBatchAccess(
+                new UUID(1L, 1L),
+                new UUID(2L, 2L),
+                EvaluationSubjectType.BATCH_RUN,
+                new UUID(2L, 2L),
+                new UUID(3L, 3L),
+                new UUID(4L, 4L),
+                input.taskType(),
+                "7".repeat(64),
+                PushSemanticTaskInputFingerprint.digest(input),
+                versions,
+                Instant.parse("2027-01-01T00:00:00Z"),
+                List.of(new ExpectedReference(
+                        item.itemRef(),
+                        item.contentHash(),
+                        null
+                ))
+        );
+
+        PushSemanticOutputValidator.ValidatedOutput validated =
+                new PushSemanticOutputValidator().validate(
+                        access,
+                        input,
+                        output
+                );
+        String digest = PushSemanticOutputFingerprint.digest(
+                validated.output()
+        );
+        assertThat(validated.output())
+                .isInstanceOf(ToneSafetyOutput.class);
+        assertThat(digest).isEqualTo(
+                "c4c53b97b81a334eb69ac7fa7c6992987cfc8343681417927e36c9c76b2aa748"
+        );
+
+        PushSemanticOutputValidator validator =
+                new PushSemanticOutputValidator();
+        SemanticContentItem claimItem = new SemanticContentItem(
+                "item-1",
+                CONTENT_HASH,
+                "ordinary copy",
+                "",
+                List.of()
+        );
+        ContentTaskInput claimInput = new ContentTaskInput(
+                SemanticTaskType.CLAIM_EXTRACT,
+                List.of(claimItem)
+        );
+        captureDigest(
+                validator,
+                claimInput,
+                claimNoFindings(),
+                2,
+                "97c50aa1cf1bcb73968f1bec0ace7452743bfbab6a5c0bba55efa218438ca5ca"
+        );
+
+        ContentTaskInput languageInput = new ContentTaskInput(
+                SemanticTaskType.LANGUAGE_RELATION_EVALUATE,
+                List.of(claimItem)
+        );
+        captureDigest(
+                validator,
+                languageInput,
+                languageNoFindings(),
+                3,
+                "f032ca2b09c41f1f3989512d61b8831356c7e0d034afdaa5f78fc2814f7224df"
+        );
+
+        SemanticContentItem verificationItem = new SemanticContentItem(
+                "verify-item",
+                OTHER_CONTENT_HASH,
+                "ordinary copy",
+                "",
+                List.of()
+        );
+        ClaimCandidate verificationClaim = new ClaimCandidate(
+                ClaimType.PRICE,
+                evidence(
+                        SemanticContentField.TITLE,
+                        0,
+                        8,
+                        "ordinary"
+                ),
+                "ordinary",
+                RationaleCode.EXPLICIT_LITERAL
+        );
+        ClaimVerificationCandidate verificationCandidate =
+                new ClaimVerificationCandidate(
+                        "candidate-1",
+                        verificationItem.itemRef(),
+                        verificationItem.contentHash(),
+                        verificationClaim
+                );
+        FindingVerifyTaskInput verificationInput =
+                new FindingVerifyTaskInput(
+                        verificationItem,
+                        verificationCandidate
+                );
+        FindingVerifyOutput verificationOutput = new FindingVerifyOutput(
+                "finding-verify-v1",
+                verificationCandidate.candidateRef(),
+                ItemResultStatus.COMPLETED,
+                VerificationDecision.REJECT,
+                VerificationReason.EVIDENCE_DOES_NOT_SUPPORT_RULE
+        );
+        captureDigest(
+                validator,
+                verificationInput,
+                verificationOutput,
+                4,
+                "0f1e474eef1ba4bd70c29e438581eaf99647e81b9c1dcf5365ecf19f5b093948"
+        );
+
+        captureCategoricalDigest(validator);
+        captureNumericDigest(validator);
+    }
 
     @Test
     void claimFingerprintCoversReferenceContentStateAndCandidateFields() {
@@ -527,6 +730,253 @@ class PushSemanticOutputFingerprintTest {
                         "reasonCode",
                         "CANDIDATE_OUT_OF_SCOPE"
                 )
+        );
+    }
+
+    private void captureDigest(
+            PushSemanticOutputValidator validator,
+            SemanticTaskInput input,
+            PushSemanticTaskOutput output,
+            int sequence,
+            String expectedDigest
+    ) {
+        PushSemanticOutputValidator.ValidatedOutput validated =
+                validator.validate(access(input, output, sequence), input, output);
+        String digest = PushSemanticOutputFingerprint.digest(
+                validated.output()
+        );
+        assertThat(digest).isEqualTo(expectedDigest);
+    }
+
+    private static PushSemanticBatchAccess access(
+            SemanticTaskInput input,
+            PushSemanticTaskOutput output,
+            int sequence
+    ) {
+        PushSemanticBatchVersions versions = new PushSemanticBatchVersions(
+                "push-content-v1",
+                "semantic-vector-prompt-v1",
+                "3".repeat(64),
+                "semantic-vector-rubric-v1",
+                "4".repeat(64),
+                output.schemaVersion(),
+                "5".repeat(64),
+                "local-model-v1",
+                "6".repeat(64),
+                PushSemanticBatchSanitizer.VERSION,
+                "content-only-v1",
+                PushSemanticResolvedInferenceManifest.resolve(
+                        input.taskType(),
+                        ModelConfiguration.DEFAULT
+                )
+        );
+        UUID runId = new UUID(20L, 20L);
+        return new PushSemanticBatchAccess(
+                new UUID(10L, 10L),
+                runId,
+                EvaluationSubjectType.BATCH_RUN,
+                runId,
+                new UUID(30L, sequence),
+                new UUID(40L, sequence),
+                input.taskType(),
+                "7".repeat(64),
+                PushSemanticTaskInputFingerprint.digest(input),
+                versions,
+                Instant.parse("2027-01-01T00:00:00Z"),
+                expectedReferences(input)
+        );
+    }
+
+    private static List<ExpectedReference> expectedReferences(
+            SemanticTaskInput input
+    ) {
+        return switch (input) {
+            case ContentTaskInput content -> content.items().stream()
+                    .map(item -> new ExpectedReference(
+                            item.itemRef(),
+                            item.contentHash(),
+                            null
+                    ))
+                    .toList();
+            case ConfigurableEvaluatorTaskInput evaluator -> evaluator.items()
+                    .stream()
+                    .map(item -> new ExpectedReference(
+                            item.itemRef(),
+                            item.contentHash(),
+                            null
+                    ))
+                    .toList();
+            case FindingVerifyTaskInput verification -> List.of(
+                    new ExpectedReference(
+                            verification.item().itemRef(),
+                            verification.item().contentHash(),
+                            verification.candidate().candidateRef()
+                    )
+            );
+        };
+    }
+
+    private void captureCategoricalDigest(
+            PushSemanticOutputValidator validator
+    ) {
+        EvaluatorRuleGroup family = EvaluatorRuleGroup.valueOf("STYLE_GUIDE");
+        EvaluatorRuleCode ruleCode = EvaluatorRuleCode.of(
+                "CHECK_SIMPLE_LANGUAGE",
+                family
+        );
+        SemanticContentItem content = new SemanticContentItem(
+                "category-item",
+                CONTENT_HASH,
+                "plain copy",
+                "",
+                List.of()
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "category-item",
+                content.contentHash(),
+                ruleCode,
+                content,
+                List.of(new EvidenceSpan(
+                        SemanticContentField.TITLE,
+                        0,
+                        5,
+                        "plain"
+                ))
+        );
+        ConfigurableEvaluatorTaskInput input =
+                new ConfigurableEvaluatorTaskInput(
+                        family,
+                        "style-guide-v1",
+                        List.of(item),
+                        null,
+                        RuntimeConfiguration.DEFAULT_LLM
+                );
+        ConfigurableEvaluatorOutput output = new ConfigurableEvaluatorOutput(
+                OutputConfiguration.CATEGORICAL_SCHEMA_VERSION,
+                family,
+                input.evaluatorVersion(),
+                List.of(new ConfigurableEvaluatorResult(
+                        item.itemRef(),
+                        item.contentHash(),
+                        ruleCode,
+                        EvaluatorOutcome.COMPLIANT,
+                        EvaluatorReasonCode.RULE_COMPLIANT,
+                        null,
+                        null,
+                        null
+                ))
+        );
+        captureDigest(
+                validator,
+                input,
+                output,
+                5,
+                "1b184d3699a44ae758fe40eb31e69f221789848c73d319dd8a779cc94d31c691"
+        );
+    }
+
+    private void captureNumericDigest(
+            PushSemanticOutputValidator validator
+    ) {
+        EvaluatorRuleGroup family = EvaluatorRuleGroup.valueOf("STYLE");
+        EvaluatorRuleCode ruleCode = EvaluatorRuleCode.of(
+                "QUALITY_FRIENDLY",
+                family
+        );
+        String contentHash = "a".repeat(64);
+        SemanticContentItem content = new SemanticContentItem(
+                "evaluator:item-1",
+                contentHash,
+                "Bad title Bad",
+                "Description",
+                List.of()
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "evaluator:item-1",
+                contentHash,
+                ruleCode,
+                content,
+                List.of(new EvidenceSpan(
+                        SemanticContentField.TITLE,
+                        0,
+                        3,
+                        "Bad"
+                ))
+        );
+        List<BigDecimal> allowedScores = List.of(
+                BigDecimal.ZERO,
+                new BigDecimal("0.5"),
+                BigDecimal.ONE
+        );
+        ScoreScale scoreScale = new ScoreScale(
+                ScoreScale.LEGACY_VERSION,
+                ScoreDirection.HIGHER_IS_BETTER,
+                null,
+                allowedScores,
+                List.of(
+                        new ScoreAnchor(
+                                BigDecimal.ZERO,
+                                "Low",
+                                "Criterion is not met"
+                        ),
+                        new ScoreAnchor(
+                                new BigDecimal("0.5"),
+                                "Middle",
+                                "Criterion is partly met"
+                        ),
+                        new ScoreAnchor(
+                                BigDecimal.ONE,
+                                "High",
+                                "Criterion is fully met"
+                        )
+                )
+        );
+        RuntimeConfiguration runtime = new RuntimeConfiguration(
+                RuntimeConfiguration.NUMERIC_VERSION,
+                ExecutionMechanism.LLM,
+                RuntimeConfiguration.DEFAULT_LLM.inputs(),
+                new OutputConfiguration(
+                        OutputConfiguration.NUMERIC_SCHEMA_VERSION,
+                        Set.of(),
+                        false,
+                        scoreScale
+                ),
+                FailureAction.MARK_FAILED,
+                null,
+                null
+        );
+        ConfigurableEvaluatorTaskInput input =
+                new ConfigurableEvaluatorTaskInput(
+                        family,
+                        "evaluator-version:test:score-v2",
+                        List.of(item),
+                        "b".repeat(64),
+                        runtime
+                );
+        ConfigurableEvaluatorScoreOutput output =
+                new ConfigurableEvaluatorScoreOutput(
+                        OutputConfiguration.NUMERIC_SCHEMA_VERSION,
+                        family,
+                        input.evaluatorVersion(),
+                        List.of(new ConfigurableEvaluatorScoreResult(
+                                item.itemRef(),
+                                contentHash,
+                                ruleCode,
+                                new BigDecimal("0.5"),
+                                "A bounded explanation of the numeric score.",
+                                List.of(new EvaluatorScoreEvidence(
+                                        SemanticContentField.TITLE,
+                                        "Bad",
+                                        2
+                                ))
+                        ))
+                );
+        captureDigest(
+                validator,
+                input,
+                output,
+                6,
+                "f7632c8f91cf99d5a4bba4e609cba143d9d6c2261abf4a62a4f196815f457ef8"
         );
     }
 
