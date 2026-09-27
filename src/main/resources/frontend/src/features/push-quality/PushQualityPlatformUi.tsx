@@ -514,9 +514,9 @@ export const PushPageState = ({
 
 export interface PushProgressBarProps extends Omit<
   React.ProgressHTMLAttributes<HTMLProgressElement>,
-  'max'
+  'max' | 'value'
 > {
-  value?: number;
+  value?: number | null;
 }
 
 export const PushProgressBar = ({
@@ -524,7 +524,9 @@ export const PushProgressBar = ({
   className = '',
   ...props
 }: PushProgressBarProps) => {
-  const normalizedValue = Math.max(0, Math.min(1, value));
+  const normalizedValue = value == null
+    ? undefined
+    : Math.max(0, Math.min(1, value));
 
   return (
     <progress

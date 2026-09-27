@@ -516,6 +516,7 @@
 .failurePanel {
     position: sticky;
     top: 64px;
+    height: calc(100vh - 96px);
     max-height: calc(100vh - 96px);
     border: 1px solid hsl(var(--border-subtle));
     border-radius: 8px;
@@ -524,6 +525,12 @@
     flex-direction: column;
     overflow: hidden;
     min-width: 0;
+}
+
+.failurePanel .panelContent {
+    flex: initial;
+    overflow: visible;
+    padding: 0;
 }
 
 .failureError {
@@ -1706,6 +1713,7 @@
 
     .failurePanel {
         position: static;
+        height: auto;
         max-height: none;
     }
 

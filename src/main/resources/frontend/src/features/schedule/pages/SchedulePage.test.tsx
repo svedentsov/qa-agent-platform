@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as scheduleApi from '../api/scheduleApi';
@@ -398,6 +398,30 @@ describe('Дашборд сбоев расписаний', () => {
     expect(screen.getByText('AccountsService')).toBeTruthy();
     expect(screen.getAllByText(/ETIMEOUT/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Export|Import|Экспорт|Импорт/i)).toBeNull();
+  });
+
+  it('оставляет панель пустой после сброса выбранного сбоя', async () => {
+    vi.mocked(scheduleApi.getJobs).mockResolvedValue([]);
+    vi.mocked(scheduleApi.getStats).mockResolvedValue({
+      totalJobs: 0,
+      enabledJobs: 0,
+      runningJobs: 0,
+      completedToday: 0,
+      failedToday: 0,
+    });
+    vi.mocked(scheduleApi.getScheduleTimeline).mockResolvedValue(timelineDashboard);
+    vi.mocked(scheduleApi.getReliabilityLoadDashboard).mockResolvedValue(reliabilityDashboard);
+    vi.mocked(scheduleApi.getFailureDashboard).mockResolvedValue(failureDashboard);
+
+    window.history.pushState({}, '', '/schedule/failures');
+    renderPage();
+
+    const close = await screen.findByRole('button', { name: 'Сбросить выбор сбоя' });
+    fireEvent.click(close);
+
+    const panel = screen.getByRole('complementary', { name: 'Детали сбоя' });
+    expect(panel.querySelector('[data-details-drawer-heading]')?.textContent).toBe('Сбой не выбран');
+    expect(screen.queryByRole('button', { name: 'Сбросить выбор сбоя' })).toBeNull();
   });
 
   it('показывает панель надежности со стоимостью, ресурсными конфликтами и рекомендациями', async () => {

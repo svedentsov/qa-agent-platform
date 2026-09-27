@@ -602,15 +602,41 @@ test.describe('platform UI route accessibility and architecture gate', () => {
 
   test('Agents platform drawer restores focus after Escape', async ({ page }) => {
     const unhandled = await installTargetMocks(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/agents', { waitUntil: 'domcontentloaded' });
 
     const opener = page.getByRole('button', { name: 'accessibility-auditor' });
     await expect(opener).toBeVisible();
     await opener.click();
-    const drawer = page.getByRole('complementary', { name: 'Детали агента' });
+    const drawer = page.getByRole('dialog', { name: 'Детали агента' });
     await expect(drawer).toBeVisible();
     await expect(page.getByRole('button', { name: 'Закрыть панель' })).toBeFocused();
+
+    await drawer.getByRole('tab', { name: 'Знания' }).click();
+    await expect(drawer.getByRole('heading', { name: 'База знаний' })).toBeVisible();
+
+    const resizeHandle = drawer.getByRole('separator', { name: 'Изменить ширину панели деталей' });
+    const initialWidth = await drawer.evaluate((element) => element.getBoundingClientRect().width);
+    const handleBounds = await resizeHandle.boundingBox();
+    expect(handleBounds).not.toBeNull();
+    await page.mouse.move(handleBounds!.x + handleBounds!.width / 2, handleBounds!.y + 30);
+    await page.mouse.down();
+    await page.mouse.move(handleBounds!.x - 36, handleBounds!.y + 30);
+    await page.mouse.up();
+    await expect.poll(() => drawer.evaluate((element) => element.getBoundingClientRect().width))
+      .toBeGreaterThan(initialWidth + 20);
+
     await page.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+    await expect(opener).toBeFocused();
+
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await opener.click();
+    await expect(drawer).toBeVisible();
+    await expect.poll(() => drawer.evaluate((element) => getComputedStyle(element).position))
+      .toBe('fixed');
+    await expect(page.locator('[data-details-drawer-backdrop="true"]')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Закрыть панель' }).click();
     await expect(drawer).toHaveCount(0);
     await expect(opener).toBeFocused();
     expect(unhandled, 'Unhandled API requests in agents drawer flow').toEqual([]);

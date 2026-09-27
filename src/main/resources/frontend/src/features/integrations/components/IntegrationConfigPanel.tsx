@@ -1,10 +1,11 @@
 import React, { FC, useState, useEffect, useMemo } from 'react';
-import { X, Loader2, Save, Trash2, CheckCircle2, Activity } from 'lucide-react';
+import { Loader2, Save, Trash2, CheckCircle2, Activity } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { INTEGRATIONS_CONFIG, IntegrationTypeId } from '../IntegrationsConfig';
 import { integrationErrorMessage, parseIntegrationCustomParams } from '../integrationFormUtils';
 import { api, IntegrationDto } from '@/api';
 import { confirmAction } from '@/components/confirmation/confirmAction';
+import { DetailsDrawer } from '@/components';
 import styles from './IntegrationConfigPanel.module.css';
 
 interface IntegrationConfigPanelProps {
@@ -116,20 +117,6 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
 
         init();
     }, [isOpen, integrationId, initialType]);
-
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && isOpen) {
-                onClose();
-            }
-        };
-        if (isOpen) {
-            document.addEventListener('keydown', handleKeyDown);
-            return () => {
-                document.removeEventListener('keydown', handleKeyDown);
-            };
-        }
-    }, [isOpen, onClose]);
 
     useEffect(() => {
         setFormData(prev => ({
@@ -280,14 +267,16 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
     };
 
     return (
-        <>
-            <div className={`${styles.overlay} ${isOpen ? styles.visible : ''}`} onClick={onClose} />
-
-            <div className={`${styles.panel} ${isOpen ? styles.open : ''}`}>
-                <div className={styles.header}>
-                    <div className={styles.headerLeft}>
+        <DetailsDrawer
+            open={isOpen}
+            onOpenChange={(open) => { if (!open) onClose(); }}
+            modalType="modal"
+            width="500px"
+            ariaLabel="Настройка интеграции"
+            title={
+                <div className={styles.headerLeft}>
                         <div className={styles.iconBox}>
-                            {Icon && <Icon size={24} strokeWidth={1.5} />}
+                            {Icon && <Icon size={24} strokeWidth={1.5} aria-hidden="true" />}
                         </div>
                         <div className={styles.titleRow}>
                             <h3 className={styles.title}>
@@ -295,18 +284,25 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
                             </h3>
                             <span className={styles.category}>{configDef?.name || formData.type}</span>
                         </div>
-                    </div>
-                    <div style={{display: 'flex', gap: '0.5rem'}}>
-                        {integrationId && (
-                            <button className={styles.iconActionBtn} onClick={handleDelete} title="Удалить">
-                                <Trash2 size={18} />
-                            </button>
-                        )}
-                        <button className={styles.closeButton} onClick={onClose}>
-                            <X size={20} />
-                        </button>
-                    </div>
                 </div>
+            }
+            headerActions={integrationId && (
+                <button className={styles.iconActionBtn} onClick={handleDelete} title="Удалить" aria-label="Удалить интеграцию" type="button">
+                    <Trash2 size={18} />
+                </button>
+            )}
+            actions={(
+                <button
+                    className={styles.submitButton}
+                    onClick={handleSave}
+                    disabled={isSaving || isLoading}
+                    type="button"
+                >
+                    {isSaving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
+                    {integrationId ? 'Сохранить изменения' : 'Подключить'}
+                </button>
+            )}
+        >
 
                 <div className={`${styles.body} customScrollbar`}>
                     {isLoading ? (
@@ -439,17 +435,6 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
                     )}
                 </div>
 
-                <div className={styles.footer}>
-                    <button
-                        className={styles.submitButton}
-                        onClick={handleSave}
-                        disabled={isSaving || isLoading}
-                    >
-                        {isSaving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
-                        {integrationId ? 'Сохранить изменения' : 'Подключить'}
-                    </button>
-                </div>
-            </div>
-        </>
+        </DetailsDrawer>
     );
 };

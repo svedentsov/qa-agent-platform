@@ -37,8 +37,22 @@ vi.mock('../../hooks/useRouter', () => ({
 }));
 
 vi.mock('./PushQualitySectionShell', () => ({
-  PushQualitySectionShell: ({ children }: { children: ReactNode }) => (
-    <div>{children}</div>
+  PushQualitySectionShell: ({
+    children,
+    hideSectionNavigation,
+  }: {
+    children: ReactNode;
+    hideSectionNavigation?: boolean;
+  }) => (
+    <div>
+      {!hideSectionNavigation && (
+        <div
+          data-section-navigation="true"
+          data-push-quality-navigation-row="true"
+        />
+      )}
+      {children}
+    </div>
   ),
 }));
 
@@ -301,8 +315,10 @@ describe('PushAuditTriageWorkspace', () => {
     });
     const cell = matchingCells.find(candidate => candidate.hasAttribute('data-cell-key'));
     expect(cell).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Heatmap «строки × проверки»' }))
+    expect(screen.getByRole('heading', { name: 'Карта результатов «строки × проверки»' }))
       .toBeTruthy();
+    expect(document.querySelector('[data-push-quality-navigation-row="true"]'))
+      .not.toBeNull();
 
     fireEvent.click(cell!);
 
@@ -444,9 +460,9 @@ describe('PushAuditTriageWorkspace', () => {
 
     const evidence = await screen.findByTestId('push-triage-evidence');
     await waitFor(() => expect(within(evidence).getByText('APPLICABLE')).toBeTruthy());
-    expect(within(evidence).getByText('Outcome')).toBeTruthy();
+    expect(within(evidence).getByText('Результат обработки')).toBeTruthy();
     expect(within(evidence).getByText('execution-1')).toBeTruthy();
-    expect(within(evidence).getByText(/profile profile-v2 · prompt prompt-v2 · rubric rubric-v1/u)).toBeTruthy();
+    expect(within(evidence).getByText(/профиль profile-v2 · запрос prompt-v2 · правила rubric-v1/u)).toBeTruthy();
     expect(within(evidence).getByText('Структура сообщения соответствует требованиям.')).toBeTruthy();
   });
 });

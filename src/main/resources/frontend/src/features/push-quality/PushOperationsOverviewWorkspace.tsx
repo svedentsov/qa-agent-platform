@@ -308,7 +308,7 @@ const formatRiskBucket = (
 
 const windowDaysFromSearch = (search: string): WindowDays => {
   const requested = Number(new URLSearchParams(search).get('windowDays'));
-  return WINDOWS.find(value => value === requested) ?? 7;
+  return WINDOWS.find(value => value === requested) ?? 90;
 };
 
 const canonicalGranularityFromSearch = (search: string): CanonicalGranularity => {
@@ -2489,7 +2489,9 @@ export const PushOperationsOverviewWorkspace: React.FC = () => {
                     onChange={event => changeWindow(Number(event.target.value) as WindowDays)}
                   >
                     {WINDOWS.map(days => (
-                      <option key={days} value={days}>Последние {days} дней</option>
+                      <option key={days} value={days}>
+                        {days === 90 ? 'Последние 3 месяца' : `Последние ${days} дней`}
+                      </option>
                     ))}
                   </FilterSelect>
                 </FilterField>

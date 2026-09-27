@@ -2,7 +2,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ExternalLink,
-  PanelRightClose,
   RefreshCw,
   RotateCcw,
 } from 'lucide-react';
@@ -171,7 +170,14 @@ const runStatusLabel = (status: string | null | undefined): string => ({
   QUEUED: 'В очереди',
   FAILED: 'Ошибка',
   CANCELLED: 'Отменён',
-}[status ?? ''] ?? status ?? 'Н/Р');
+}[status ?? ''] ?? (status ? `Неизвестный статус запуска (${status})` : 'Н/Р'));
+
+const verdictLabel = (verdict: string | null | undefined): string => ({
+  PASS: 'Пройдено',
+  REVIEW: 'Нужна проверка',
+  BLOCK: 'Заблокировано',
+  WARN: 'Предупреждение',
+}[verdict ?? ''] ?? (verdict ? `Неизвестный вердикт (${verdict})` : 'Н/Р'));
 
 const statusTone = (status: string | null | undefined): PushStatusTone => {
   if (status === 'COMPLETED') return 'success';
@@ -335,18 +341,18 @@ const EvidenceRail = ({
         <section className={styles.railSection}>
           <h3>Исходная строка</h3>
           <dl className={styles.definitionList}>
-            <div><dt>Source state</dt><dd><code>{sourceState}</code></dd></div>
+            <div><dt>Состояние источника</dt><dd><code>{sourceState}</code></dd></div>
             <div><dt>Видимость</dt><dd><code>{contentVisibility}</code></dd></div>
           </dl>
           {!sourceContentAvailable ? (
             <PushFeedbackBanner
               intent="warning"
               title={sourceState === 'EXPIRED'
-                ? 'Исходный текст удалён по retention policy'
+                ? 'Исходный текст удалён по правилам хранения'
                 : 'Содержимое строки скрыто'}
             >
               <PushFeedbackBody>
-                <span>Heatmap и сохранённые результаты остаются доступны; клиент не восстанавливает скрытый текст.</span>
+                <span>Карта результатов и сохранённые данные остаются доступны; клиент не восстанавливает скрытый текст.</span>
               </PushFeedbackBody>
             </PushFeedbackBanner>
           ) : (
@@ -358,7 +364,7 @@ const EvidenceRail = ({
               </div>
               {(detail?.content?.insightTitle || row.row.content?.insightTitle) && (
                 <div>
-                  <dt>Insight</dt>
+                  <dt>Дополнительный контекст</dt>
                   <dd><strong>{detail?.content?.insightTitle ?? row.row.content?.insightTitle}</strong></dd>
                   <dd>{detail?.content?.insightDescription ?? row.row.content?.insightDescription ?? 'Н/Р'}</dd>
                 </div>
@@ -373,14 +379,14 @@ const EvidenceRail = ({
             <div><dt>Код</dt><dd><code>{column.evaluatorCode}</code></dd></div>
             <div><dt>Группа</dt><dd>{pushEvaluatorGroupForFamily(column.familyCode).label}</dd></div>
             <div><dt>Семейство</dt><dd><code>{column.familyCode}</code></dd></div>
-            <div><dt>Score group</dt><dd><code>{column.scoreGroupId}</code></dd></div>
+            <div><dt>Группа оценки</dt><dd><code>{column.scoreGroupId}</code></dd></div>
             <div><dt>Версия</dt><dd>{version ? `v${version}` : 'Н/Р'}</dd></div>
           </dl>
           {column.evaluatorDescription && <p className={styles.railCopy}>{column.evaluatorDescription}</p>}
           {staleEvaluatorVersion && (
-            <PushFeedbackBanner intent="warning" title="Версия результата отличается от frozen plan">
+            <PushFeedbackBanner intent="warning" title="Версия результата отличается от зафиксированного плана">
               <PushFeedbackBody>
-                <span>Результат v{result.evaluatorVersion}; ожидается v{version}. Не используйте его как актуальное решение без проверки lineage.</span>
+                <span>Результат v{result.evaluatorVersion}; ожидается v{version}. Не используйте его как актуальное решение без проверки происхождения данных.</span>
               </PushFeedbackBody>
             </PushFeedbackBanner>
           )}
@@ -426,8 +432,8 @@ const EvidenceRail = ({
               {result && (
                 <dl className={styles.definitionList}>
                   <div><dt>Применимость</dt><dd><code>{result.applicability}</code></dd></div>
-                  <div><dt>Outcome</dt><dd><code>{result.outcomeCode ?? 'Н/Р'}</code></dd></div>
-                  <div><dt>Execution</dt><dd><code>{result.executionStatus}</code></dd></div>
+                  <div><dt>Результат обработки</dt><dd><code>{result.outcomeCode ?? 'Н/Р'}</code></dd></div>
+                  <div><dt>Выполнение</dt><dd><code>{result.executionStatus}</code></dd></div>
                 </dl>
               )}
               <p className={styles.reasonText}>
@@ -460,8 +466,8 @@ const EvidenceRail = ({
             <div><dt>Попытка</dt><dd>{stage?.attemptNumber ?? 'Н/Р'}</dd></div>
             <div><dt>Начато</dt><dd>{formatDateTime(stage?.startedAt)}</dd></div>
             <div><dt>Завершено</dt><dd>{formatDateTime(stage?.completedAt)}</dd></div>
-            <div><dt>Execution ID</dt><dd><code>{stage?.semanticExecutionId ?? detail?.semanticExecutionRef ?? 'Н/Р'}</code></dd></div>
-            <div><dt>Lineage</dt><dd>{detail ? `profile ${detail.lineage.profileVersion ?? '—'} · prompt ${detail.lineage.promptVersion ?? '—'} · rubric ${detail.lineage.rubricVersion ?? '—'}` : 'Н/Р'}</dd></div>
+            <div><dt>Идентификатор выполнения</dt><dd><code>{stage?.semanticExecutionId ?? detail?.semanticExecutionRef ?? 'Н/Р'}</code></dd></div>
+            <div><dt>Происхождение</dt><dd>{detail ? `профиль ${detail.lineage.profileVersion ?? '—'} · запрос ${detail.lineage.promptVersion ?? '—'} · правила ${detail.lineage.rubricVersion ?? '—'}` : 'Н/Р'}</dd></div>
           </dl>
         </section>
     </PushQualityEvidenceRail>
@@ -1009,7 +1015,7 @@ export const PushAuditTriageWorkspace = ({ runId }: { runId: string }) => {
       <div className={styles.matrixHeading}>
         <div>
           <span className={styles.eyebrow}>Триаж строк</span>
-          <h1 ref={matrixHeadingRef} tabIndex={-1}>Heatmap «строки × проверки»</h1>
+          <h1 ref={matrixHeadingRef} tabIndex={-1}>Карта результатов «строки × проверки»</h1>
           <p>
             {visibleRows.length} из {projectedRows.length} строк на текущей странице · {visibleColumns.length} проверок
           </p>
@@ -1141,7 +1147,7 @@ export const PushAuditTriageWorkspace = ({ runId }: { runId: string }) => {
                       <div className={styles.rowMetrics}>
                         <span>{formatScore(item.row.qualityScore)}</span>
                         <PushStatusBadge tone={verdictTone(item.row.effectiveVerdict)}>
-                          {item.row.effectiveVerdict ?? 'Н/Р'}
+                          {verdictLabel(item.row.effectiveVerdict)}
                         </PushStatusBadge>
                         <span
                           className={styles.rowCompletion}
@@ -1222,7 +1228,7 @@ export const PushAuditTriageWorkspace = ({ runId }: { runId: string }) => {
                 <p>{rowDescription(item)}</p>
                 <div className={styles.mobileRowMeta}>
                   <PushStatusBadge tone={verdictTone(item.row.effectiveVerdict)}>
-                    {item.row.effectiveVerdict ?? 'Н/Р'}
+                    {verdictLabel(item.row.effectiveVerdict)}
                   </PushStatusBadge>
                   <span>{item.row.completedChecks}/{item.row.totalChecks} завершено</span>
                   <span>{item.attentionCount} требуют внимания</span>
@@ -1303,7 +1309,6 @@ export const PushAuditTriageWorkspace = ({ runId }: { runId: string }) => {
           </PushButton>
         </div>
       )}
-      hideSectionNavigation
     >
       <div ref={pageRef} className={styles.page} data-push-quality-page="triage">
         <span className={styles.visuallyHidden} aria-live="polite">
@@ -1322,7 +1327,7 @@ export const PushAuditTriageWorkspace = ({ runId }: { runId: string }) => {
             <small>{formatScore(completenessPercent)}% · scored {formatInteger(scoredCellCount)}</small>
           </dl>
           <dl><dt>Score</dt><dd>{formatScore(runQuery.data?.totalScore, 2)}</dd><small>server-owned · coverage {formatScore(completenessPercent)}%</small></dl>
-          <dl><dt>System verdict</dt><dd><PushStatusBadge tone={verdictTone(runQuery.data?.verdict)}>{runQuery.data?.verdict ?? 'Н/Р'}</PushStatusBadge></dd><small>не выводится из score</small></dl>
+          <dl><dt>Системный вердикт</dt><dd><PushStatusBadge tone={verdictTone(runQuery.data?.verdict)}>{verdictLabel(runQuery.data?.verdict)}</PushStatusBadge></dd><small>не выводится из оценки</small></dl>
           <dl>
             <dt>Вердикты строк</dt>
             <dd className={styles.verdictCounts}>
@@ -1646,16 +1651,6 @@ export const PushAuditTriageWorkspace = ({ runId }: { runId: string }) => {
           </footer>
         )}
 
-        {selectedRow && selectedColumn && selectedCell && (
-          <PushButton
-            className={styles.mobileRailClose}
-            appearance="transparent"
-            icon={<PanelRightClose aria-hidden="true" />}
-            tabIndex={-1}
-            onClick={closeEvidence}
-            aria-label="Закрыть панель доказательств"
-          />
-        )}
       </div>
     </PushQualitySectionShell>
   );

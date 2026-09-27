@@ -2,7 +2,7 @@ import type { FormEvent } from 'react';
 import {
   Badge,
   Button,
-  Drawer,
+  DetailsDrawer,
   FeedbackBanner,
   Field,
   Input,
@@ -244,13 +244,14 @@ export const TrajectoryWorkspace = ({
           </div>
         )}
 
-        <Drawer
-          isOpen={detailsOpen && Boolean(selectedTrajectory)}
-          onClose={() => onDetailsOpenChange(false)}
+        <DetailsDrawer
+          open={detailsOpen && Boolean(selectedTrajectory)}
+          onOpenChange={onDetailsOpenChange}
+          modalType="modal"
           title={selectedTrajectory ? `Запись ${compactId(selectedTrajectory.id)}` : 'Запись выполнения'}
           ariaLabel="Детали записи выполнения"
           width="720px"
-          footer={selectedTrajectory ? (
+          actions={selectedTrajectory ? (
             <Button
               appearance="primary"
               icon={<Play size={17} />}
@@ -349,7 +350,7 @@ export const TrajectoryWorkspace = ({
               <pre className={styles.artifact} tabIndex={0}>{safeJson(artifactValue)}</pre>
             </div>
           ) : null}
-        </Drawer>
+        </DetailsDrawer>
         </div>
       </div>
     </div>

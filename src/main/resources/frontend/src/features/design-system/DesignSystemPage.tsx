@@ -14,7 +14,7 @@ import { Field } from '../../components/FormFields';
 import { DateField, type IsoDate } from '../../components/DateField';
 import { SearchInput } from '../../components/SearchInput';
 import { Tabs } from '../../components/Tabs';
-import { Drawer } from '../../components/Drawer';
+import { DetailsDrawer } from '../../components/details-drawer';
 import { Modal } from '../../components/Modal';
 import { Tooltip } from '../../components/Tooltip';
 import { FeedbackBanner, PageState, type PageStateKind } from '../../components/feedback';
@@ -110,12 +110,12 @@ const catalogItems: CatalogItem[] = [
   },
   {
     id: 'overlays',
-    name: 'Modal + Drawer',
+    name: 'Modal + DetailsDrawer',
     layer: 'Оверлеи',
     status: 'Канонический',
     tone: 'success',
     purpose: 'Диалог подтверждения и панель деталей с управлением фокусом.',
-    source: 'components/{Modal,Drawer}.tsx',
+    source: 'components/Modal.tsx · components/details-drawer/DetailsDrawer.tsx',
   },
   {
     id: 'floating-surfaces',
@@ -748,9 +748,9 @@ export const DesignSystemPage = () => {
                 <div className={styles.sectionIntro}>
                   <div>
                     <h2>Оверлеи</h2>
-                    <p>Modal защищает фокус для подтверждения, а Drawer показывает детали поверх текущего контекста.</p>
+                    <p>Modal защищает фокус для подтверждения, а DetailsDrawer показывает детали поверх текущего контекста.</p>
                   </div>
-                  <code className={styles.sourcePath}>Modal · Drawer</code>
+                  <code className={styles.sourcePath}>Modal · DetailsDrawer</code>
                 </div>
                 <div className={styles.overlayActions}>
                   <Button
@@ -810,12 +810,13 @@ export const DesignSystemPage = () => {
         <p>Диалог подходит для действий, которые требуют явного решения и защищённого фокуса.</p>
       </Modal>
 
-      <Drawer
+      <DetailsDrawer
         ariaLabel={`Компонент: ${selectedComponent.name}`}
-        isOpen={isDrawerOpen}
-        onClose={() => setIsDrawerOpen(false)}
+        open={isDrawerOpen}
+        onOpenChange={setIsDrawerOpen}
+        modalType="modal"
         title={`Компонент: ${selectedComponent.name}`}
-        footer={<Button variant="primary" onClick={() => setIsDrawerOpen(false)}>Закрыть</Button>}
+        actions={<Button variant="primary" onClick={() => setIsDrawerOpen(false)}>Закрыть</Button>}
       >
         <div className={styles.drawerContent}>
           <Badge variant={selectedComponent.tone}>{selectedComponent.status}</Badge>
@@ -826,7 +827,7 @@ export const DesignSystemPage = () => {
           </dl>
           <p>Панель сохраняет результаты поиска и фильтры в фоне.</p>
         </div>
-      </Drawer>
+      </DetailsDrawer>
     </div>
   );
 };

@@ -9,20 +9,20 @@ export const PUSH_QUALITY_INPUT_COLUMN_WIDTHS = {
 
 export const PUSH_QUALITY_CONTENT_COLUMN_PRESETS = {
   pushTitle: {
-    width: PUSH_QUALITY_INPUT_COLUMN_WIDTHS.pushTitle,
+    width: 'minmax(240px, max-content)',
     stretch: false,
   },
   pushText: {
-    width: PUSH_QUALITY_INPUT_COLUMN_WIDTHS.pushText,
-    stretch: false,
+    width: 'minmax(240px, 1fr)',
+    stretch: true,
   },
   insightTitle: {
-    width: PUSH_QUALITY_INPUT_COLUMN_WIDTHS.insightTitle,
+    width: 'minmax(240px, max-content)',
     stretch: false,
   },
   insightDescription: {
-    width: PUSH_QUALITY_INPUT_COLUMN_WIDTHS.insightDescription,
-    stretch: false,
+    width: 'minmax(240px, 1fr)',
+    stretch: true,
   },
 } as const;
 

@@ -19,7 +19,6 @@ const classNames = {
 
 afterEach(() => {
   cleanup();
-  document.body.style.overflow = '';
 });
 
 describe('PushQualityEvidenceRail', () => {
@@ -52,8 +51,11 @@ describe('PushQualityEvidenceRail', () => {
     });
 
     await waitFor(() => expect(document.activeElement).toBe(heading));
+    expect(dialog.getAttribute('data-details-drawer')).toBe('true');
+    expect(dialog.getAttribute('data-modal-type')).toBe('modal');
     expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(document.body.style.overflow).toBe('hidden');
+    expect(document.querySelector('[data-details-drawer-backdrop]')).toBeTruthy();
+    expect(document.body.classList.contains('qa-body-scroll-locked')).toBe(true);
 
     fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(lastAction);
@@ -62,7 +64,7 @@ describe('PushQualityEvidenceRail', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
 
     view.unmount();
-    expect(document.body.style.overflow).toBe('');
+    expect(document.body.classList.contains('qa-body-scroll-locked')).toBe(false);
   });
 
   it('keeps the desktop rail a labelled complementary landmark', async () => {
@@ -87,7 +89,10 @@ describe('PushQualityEvidenceRail', () => {
     await waitFor(() => expect(document.activeElement).toBe(
       screen.getByRole('heading', { name: 'Доказательства' }),
     ));
+    expect(rail.getAttribute('data-details-drawer')).toBe('true');
+    expect(rail.getAttribute('data-inline')).toBe('true');
+    expect(document.querySelector('[data-details-drawer-backdrop]')).toBeNull();
     expect(rail.hasAttribute('aria-modal')).toBe(false);
-    expect(document.body.style.overflow).toBe('');
+    expect(document.body.classList.contains('qa-body-scroll-locked')).toBe(false);
   });
 });

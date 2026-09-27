@@ -9,7 +9,7 @@ import {
   AppHeader,
   Button,
   Checkbox,
-  Drawer,
+  DetailsDrawer,
   Modal,
   PageState as PlatformPageState,
 } from '../../../../components';
@@ -268,13 +268,6 @@ interface DetailsDrawerProps {
   suppressRestoreFocusRingOnEscape?: boolean;
 }
 
-const DRAWER_WIDTHS: Record<NonNullable<DetailsDrawerProps['size']>, string> = {
-  small: '360px',
-  medium: '560px',
-  large: '760px',
-  full: '100vw',
-};
-
 export const GovernanceDetailsDrawer = ({
   open,
   onOpenChange,
@@ -287,23 +280,20 @@ export const GovernanceDetailsDrawer = ({
   headerActions,
   drawerClassName,
 }: DetailsDrawerProps) => (
-  <Drawer
-    isOpen={open}
-    onClose={() => onOpenChange(false)}
-    title={(
-      <div className={styles.drawerHeaderActions}>
-        <span aria-label={ariaLabel}>{title}</span>
-        {headerActions}
-      </div>
-    )}
+  <DetailsDrawer
+    open={open}
+    onOpenChange={onOpenChange}
+    title={title}
     ariaLabel={ariaLabel}
-    width={DRAWER_WIDTHS[size]}
-    side={position === 'start' ? 'left' : 'right'}
-    footer={actions}
-    className={drawerClassName}
+    headerActions={headerActions}
+    size={size}
+    position={position}
+    modalType="modal"
+    actions={actions}
+    drawerClassName={drawerClassName}
   >
-    <div className={styles.drawerBody}>{children}</div>
-  </Drawer>
+    {children}
+  </DetailsDrawer>
 );
 
 interface FilterBarProps {

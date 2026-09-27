@@ -1,6 +1,6 @@
-import React, { FC, useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
-import { X, Download, CloudDownload } from 'lucide-react';
+import React, { FC, useEffect, useRef, useState } from 'react';
+import { CloudDownload, Download } from 'lucide-react';
+import { DetailsDrawer } from '../../../components/details-drawer/DetailsDrawer';
 import * as modelsApi from '../api/modelsApi';
 import toast from 'react-hot-toast';
 import styles from './PullModelPanel.module.css';
@@ -17,27 +17,24 @@ interface PullModelPanelProps {
 export const PullModelPanel: FC<PullModelPanelProps> = ({ isOpen, onClose, onPullStarted }) => {
     const [modelName, setModelName] = useState('gpt-oss:20b');
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const modelNameInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
-        if (isOpen) {
-            setModelName('gpt-oss:20b');
-            setIsSubmitting(false);
-        }
+        if (!isOpen) return undefined;
+
+        setModelName('gpt-oss:20b');
+        setIsSubmitting(false);
+
+        // DetailsDrawer focuses its close button as the modal opens. Focus the
+        // model field on the following frame to preserve this panel's input focus.
+        const focusFrame = window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => {
+                modelNameInputRef.current?.focus({ preventScroll: true });
+            });
+        });
+
+        return () => window.cancelAnimationFrame(focusFrame);
     }, [isOpen]);
-
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && isOpen) {
-                onClose();
-            }
-        };
-        if (isOpen) {
-            document.addEventListener('keydown', handleKeyDown);
-            return () => {
-                document.removeEventListener('keydown', handleKeyDown);
-            };
-        }
-    }, [isOpen, onClose]);
 
     const handlePull = async () => {
         if (!modelName.trim()) return;
@@ -54,69 +51,68 @@ export const PullModelPanel: FC<PullModelPanelProps> = ({ isOpen, onClose, onPul
         }
     };
 
-    const panelContent = (
-        <>
-            <div className={`${styles.overlay} ${isOpen ? styles.visible : ''}`} onClick={onClose} />
-            <div
-                className={`${styles.panel} ${isOpen ? styles.open : ''}`}
-                style={{ transform: isOpen ? 'translateX(0)' : 'translateX(100%)', transition: 'none' }}
-            >
-                <div className={styles.header}>
-                    <div className={styles.headerLeft}>
-                        <div className={styles.iconBox}>
-                            <CloudDownload size={24} strokeWidth={1.5} />
-                        </div>
-                        <div className={styles.titleRow}>
-                            <h3 className={styles.title}>Скачать модель</h3>
-                            <span className={styles.subtitle}>Ollama Library</span>
-                        </div>
+    return (
+        <DetailsDrawer
+            open={isOpen}
+            onOpenChange={(open) => {
+                if (!open) onClose();
+            }}
+            title={(
+                <div className={styles.headerLeft}>
+                    <div className={styles.iconBox}>
+                        <CloudDownload size={24} strokeWidth={1.5} />
                     </div>
-                    <button className={styles.closeButton} onClick={onClose} aria-label="Закрыть">
-                        <X size={20} />
-                    </button>
-                </div>
-
-                <div className={styles.body}>
-                    <div className={styles.fieldGroup}>
-                        <label className={styles.label} htmlFor="modelNameInput">Название модели (Tag)</label>
-                        <input
-                            id="modelNameInput"
-                            className={styles.input}
-                            value={modelName}
-                            onChange={(e) => setModelName(e.target.value)}
-                            placeholder="например: gpt-oss:20b"
-                            autoFocus
-                            onKeyDown={(e) => e.key === 'Enter' && handlePull()}
-                        />
-                    </div>
-
-                    <div className={styles.helperText}>
-                        <p>
-                            Введите название модели из библиотеки <a href="https://ollama.com/library" target="_blank" rel="noreferrer">Ollama Library</a>.
-                        </p>
-                        <p style={{ marginTop: '0.5rem' }}>
-                            Модель по умолчанию:
-                            <br/>• <span className={styles.codeExample}>gpt-oss:20b</span>
-                        </p>
+                    <div className={styles.titleRow}>
+                        <h3 className={styles.title}>Скачать модель</h3>
+                        <span className={styles.subtitle}>Ollama Library</span>
                     </div>
                 </div>
+            )}
+            ariaLabel="Скачать модель"
+            closeLabel="Закрыть"
+            width={500}
+            modalType="modal"
+            closeOnBackdrop
+            footerClassName={styles.footer}
+            actions={(
+                <button
+                    className={styles.submitButton}
+                    onClick={handlePull}
+                    disabled={!modelName || isSubmitting}
+                >
+                    {isSubmitting ? 'Запуск...' : (
+                        <>
+                            <Download size={18} /> Начать загрузку
+                        </>
+                    )}
+                </button>
+            )}
+        >
+            <div className={styles.body}>
+                <div className={styles.fieldGroup}>
+                    <label className={styles.label} htmlFor="modelNameInput">Название модели (Tag)</label>
+                    <input
+                        ref={modelNameInputRef}
+                        id="modelNameInput"
+                        className={styles.input}
+                        value={modelName}
+                        onChange={(e) => setModelName(e.target.value)}
+                        placeholder="например: gpt-oss:20b"
+                        autoFocus
+                        onKeyDown={(e) => e.key === 'Enter' && handlePull()}
+                    />
+                </div>
 
-                <div className={styles.footer}>
-                    <button
-                        className={styles.submitButton}
-                        onClick={handlePull}
-                        disabled={!modelName || isSubmitting}
-                    >
-                        {isSubmitting ? 'Запуск...' : (
-                            <>
-                                <Download size={18} /> Начать загрузку
-                            </>
-                        )}
-                    </button>
+                <div className={styles.helperText}>
+                    <p>
+                        Введите название модели из библиотеки <a href="https://ollama.com/library" target="_blank" rel="noreferrer">Ollama Library</a>.
+                    </p>
+                    <p style={{ marginTop: '0.5rem' }}>
+                        Модель по умолчанию:
+                        <br/>• <span className={styles.codeExample}>gpt-oss:20b</span>
+                    </p>
                 </div>
             </div>
-        </>
+        </DetailsDrawer>
     );
-
-    return createPortal(panelContent, document.body);
 };

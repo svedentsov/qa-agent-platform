@@ -277,5 +277,90 @@ describe('PushProblemAssociationsWorkspace', () => {
     expect(replace).toHaveBeenCalledWith(expect.stringContaining(
       'leftEvaluator=E101',
     ));
+
+    const inspector = screen.getByRole('complementary', {
+      name: 'Детализация пары: Наркотики и Оружие',
+    });
+    expect(inspector.getAttribute('data-inline')).toBe('true');
+    expect(inspector.getAttribute('aria-modal')).toBeNull();
+    expect(document.querySelector('[data-details-drawer-backdrop="true"]')).toBeNull();
+    expect(document.body.classList.contains('qa-body-scroll-locked')).toBe(false);
+
+    fireEvent.click(within(inspector).getByRole('button', {
+      name: 'Закрыть детализацию пары',
+    }));
+    await waitFor(() => expect(screen.queryByRole('complementary', {
+      name: 'Детализация пары: Наркотики и Оружие',
+    })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(mirroredCells[0]));
+    expect(replace.mock.calls.at(-1)?.[0]).not.toContain('leftEvaluator=');
+  });
+
+  it('uses a trapped mobile modal and restores focus when Escape closes the pair', async () => {
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+    renderWorkspace();
+
+    const trigger = await screen.findByRole('button', {
+      name: /Наркотики \(E101\) и Оружие \(E102\).*Jaccard = AB \/ U: 0,50/,
+    });
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Детализация пары: Наркотики и Оружие',
+    });
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(dialog.getAttribute('data-inline')).toBeNull();
+    expect(document.querySelector('[data-details-drawer-backdrop="true"]')).toBeTruthy();
+    expect(document.body.classList.contains('qa-body-scroll-locked')).toBe(true);
+    await waitFor(() => expect(document.activeElement).toBe(
+      within(dialog).getByRole('button', { name: 'Назад' }),
+    ));
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', {
+      name: 'Детализация пары: Наркотики и Оружие',
+    })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    expect(document.body.classList.contains('qa-body-scroll-locked')).toBe(false);
+    expect(replace.mock.calls.at(-1)?.[0]).not.toContain('leftEvaluator=');
+  });
+
+  it('keeps the mobile Back and shared close actions wired to pair selection', async () => {
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+    renderWorkspace();
+
+    const trigger = await screen.findByRole('button', {
+      name: /Наркотики \(E101\) и Оружие \(E102\).*Jaccard = AB \/ U: 0,50/,
+    });
+    fireEvent.click(trigger);
+    let dialog = await screen.findByRole('dialog', {
+      name: 'Детализация пары: Наркотики и Оружие',
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Назад' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', {
+      name: 'Детализация пары: Наркотики и Оружие',
+    })).toBeNull());
+    expect(replace.mock.calls.at(-1)?.[0]).not.toContain('leftEvaluator=');
+
+    fireEvent.click(trigger);
+    dialog = await screen.findByRole('dialog', {
+      name: 'Детализация пары: Наркотики и Оружие',
+    });
+    fireEvent.click(within(dialog).getByRole('button', {
+      name: 'Закрыть детализацию пары',
+    }));
+    await waitFor(() => expect(screen.queryByRole('dialog', {
+      name: 'Детализация пары: Наркотики и Оружие',
+    })).toBeNull());
+    expect(replace.mock.calls.at(-1)?.[0]).not.toContain('leftEvaluator=');
   });
 });

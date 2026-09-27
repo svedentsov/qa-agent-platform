@@ -7,7 +7,7 @@ import {
 import {
     Badge,
     DateField,
-    Drawer,
+    DetailsDrawer,
     Modal,
     PageState,
     type IsoDate,
@@ -286,6 +286,7 @@ export const ScheduleDrawer = ({
     position = 'end',
     size = 'medium',
     ariaLabel,
+    closeLabel,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -297,17 +298,19 @@ export const ScheduleDrawer = ({
     closeLabel?: string;
     ariaLabel?: string;
 }) => (
-    <Drawer
-        isOpen={open}
-        onClose={() => onOpenChange(false)}
+    <DetailsDrawer
+        open={open}
+        onOpenChange={onOpenChange}
         title={title}
         ariaLabel={ariaLabel}
-        footer={actions}
-        side={position === 'start' ? 'left' : 'right'}
+        closeLabel={closeLabel}
+        actions={actions}
+        position={position}
+        modalType="modal"
         width={drawerWidths[size]}
     >
         {children}
-    </Drawer>
+    </DetailsDrawer>
 );
 
 const toIsoDate = (date: Date | null | undefined): IsoDate | null => {

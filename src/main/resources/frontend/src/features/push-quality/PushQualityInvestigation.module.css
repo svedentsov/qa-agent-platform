@@ -931,11 +931,6 @@
 
 .evidenceScroll {
   min-height: 0;
-  flex: 1 1 auto;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-color: hsl(var(--border)) transparent;
-  scrollbar-width: thin;
 }
 
 .evidenceSection {
@@ -1110,10 +1105,6 @@
   white-space: nowrap;
 }
 
-.evidenceBackdrop {
-  display: none;
-}
-
 .skeleton {
   display: grid;
   min-height: 560px;
@@ -1238,23 +1229,6 @@
     box-shadow: -12px 0 32px -18px hsl(var(--foreground) / 0.28);
   }
 
-  .evidenceBackdrop {
-    position: fixed !important;
-    z-index: 89;
-    inset: var(--app-page-header-height, 56px) 0 0 0;
-    display: block !important;
-    width: 100% !important;
-    height: auto !important;
-    padding: 0 !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    background: hsl(var(--background) / 0.54) !important;
-    color: transparent !important;
-  }
-
-  .evidenceBackdrop svg {
-    display: none;
-  }
 }
 
 @media (max-width: 900px) {
@@ -1520,8 +1494,9 @@
     box-shadow: none;
   }
 
-  .evidenceBackdrop {
-    display: none !important;
+  .evidenceRail:global([data-details-drawer='true'][data-modal-type='modal']) {
+    width: 100vw !important;
+    max-width: 100vw !important;
   }
 
   .evidenceHeader {

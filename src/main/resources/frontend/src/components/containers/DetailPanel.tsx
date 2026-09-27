@@ -1,5 +1,6 @@
 import React from 'react';
 import { cspClassName } from '../../security/cspDynamicStyles';
+import { DetailsDrawer } from '../details-drawer';
 import { Heading } from '../elements';
 import styles from './DetailPanel.module.css';
 
@@ -49,10 +50,12 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   className = '',
   id,
 }) => {
-  const panelStyle: React.CSSProperties = {
-    width: typeof width === 'number' ? `${width}px` : width,
-    minWidth: typeof minWidth === 'number' ? `${minWidth}px` : minWidth,
-    maxWidth: typeof maxWidth === 'number' ? `${maxWidth}px` : maxWidth,
+  const toCssLength = (value: string | number) =>
+    typeof value === 'number' ? `${value}px` : value;
+  const panelStyle: Record<string, string> = {
+    '--detail-panel-width': toCssLength(width),
+    '--detail-panel-min-width': toCssLength(minWidth),
+    '--detail-panel-max-width': toCssLength(maxWidth),
   };
 
   const classNames = [
@@ -60,48 +63,45 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     animate && styles.detailPanelAnimated,
     className,
   ].filter(Boolean).join(' ');
+  const hasHeader = Boolean(title || actions || onClose);
+  const headerTitle = title || subtitle ? (
+    <div className={styles.detailPanelTitleWrapper}>
+      {typeof title === 'string' ? (
+        <Heading level={3} size="md" className={styles.detailPanelTitle}>
+          {title}
+        </Heading>
+      ) : (
+        title
+      )}
+      {subtitle && <span className={styles.detailPanelSubtitle}>{subtitle}</span>}
+    </div>
+  ) : null;
 
   return (
-    <aside
-      aria-label={typeof title === 'string' ? title : undefined}
-      className={cspClassName(panelStyle, classNames)}
+    <DetailsDrawer
+      open
+      inline
+      modalType="non-modal"
+      semanticRole="complementary"
+      ariaLabel={typeof title === 'string' ? title : undefined}
+      title={headerTitle}
+      headerActions={actions}
+      showHeader={hasHeader}
+      showCloseButton={Boolean(onClose)}
+      closeLabel="Закрыть"
+      headerClassName={styles.detailPanelHeader}
+      headerActionsClassName={styles.detailPanelActions}
+      closeButtonClassName={styles.closeButton}
+      onOpenChange={(open) => { if (!open) onClose?.(); }}
+      manageFocus={false}
+      dismissOnEscape={false}
+      drawerClassName={cspClassName(panelStyle, classNames)}
       id={id}
     >
-      {(title || actions || onClose) && (
-        <div className={styles.detailPanelHeader}>
-          <div className={styles.detailPanelTitleWrapper}>
-            {typeof title === 'string' ? (
-              <Heading level={3} size="md" className={styles.detailPanelTitle}>
-                {title}
-              </Heading>
-            ) : (
-              title
-            )}
-            {subtitle && <span className={styles.detailPanelSubtitle}>{subtitle}</span>}
-          </div>
-          <div className={styles.detailPanelActions}>
-            {actions}
-            {onClose && (
-              <button 
-                className={styles.closeButton} 
-                onClick={onClose}
-                aria-label="Закрыть"
-                data-button-height="auto"
-                data-button-width="auto"
-                type="button"
-              >
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M18 6L6 18M6 6l12 12" />
-                </svg>
-              </button>
-            )}
-          </div>
-        </div>
-      )}
       <div className={styles.detailPanelContent}>
         {children}
       </div>
-    </aside>
+    </DetailsDrawer>
   );
 };
 

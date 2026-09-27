@@ -999,10 +999,6 @@
 
 .railScroll {
   min-height: 0;
-  flex: 1 1 auto;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
 }
 
 .railSection {
@@ -1245,10 +1241,6 @@
   border-radius: 3px;
 }
 
-.mobileRailClose {
-  display: none;
-}
-
 @media (max-width: 1180px) {
   .runLedger {
     grid-template-columns: minmax(190px, 1.25fr) repeat(7, minmax(82px, 0.72fr));
@@ -1296,24 +1288,6 @@
     box-shadow: -12px 0 32px -16px rgb(2 8 23 / 30%);
   }
 
-  .mobileRailClose {
-    position: fixed;
-    z-index: 79;
-    inset: var(--app-page-header-height, 56px) 0 0 0;
-    display: block;
-    width: 100%;
-    height: auto;
-    padding: 0;
-    border: 0;
-    background: hsl(var(--background) / 0.42);
-    color: transparent;
-    cursor: default;
-    backdrop-filter: blur(1px);
-  }
-
-  .mobileRailClose svg {
-    display: none;
-  }
 }
 
 @media (max-width: 767px) {
@@ -1549,8 +1523,9 @@
     border-left: 0;
   }
 
-  .mobileRailClose {
-    display: none;
+  .evidenceRail:global([data-details-drawer='true'][data-modal-type='modal']) {
+    width: 100vw !important;
+    max-width: 100vw !important;
   }
 
   .railHeader {

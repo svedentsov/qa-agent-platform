@@ -60,6 +60,9 @@ describe('PushQualityPage v2 input states', () => {
     const startButton = await screen.findByRole('button', {
       name: 'Запустить аудит',
     });
+    const setupPanel = screen.getByRole('tabpanel', {
+      name: 'Настройка',
+    });
     const previewTable = screen.getByRole('table', {
       name: 'Строки загруженного файла',
     });
@@ -86,20 +89,25 @@ describe('PushQualityPage v2 input states', () => {
         + 'minmax(176px, 1fr) minmax(192px, 1fr) minmax(88px, 1fr) '
         + 'minmax(88px, 1fr) minmax(176px, 1fr) minmax(192px, 1fr) '
         + 'minmax(144px, 1fr) minmax(192px, 1fr)',
-      );
+    );
     expect((startButton as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText('Сопоставьте обязательные поля')).toBeTruthy();
+    expect(within(setupPanel).getByRole('combobox', {
+      name: 'Колонка для push_title',
+    })).toBeTruthy();
+    expect(within(setupPanel).getByRole('combobox', {
+      name: 'Колонка для push_text',
+    })).toBeTruthy();
     for (const header of ['id', 'insight_title', 'insight_description']) {
-      const optionalSelect = screen.getByRole('combobox', {
+      const optionalSelect = within(setupPanel).getByRole('combobox', {
         name: `Колонка для ${header}`,
       }) as HTMLSelectElement;
       expect(optionalSelect.options.item(0)?.textContent)
         .toBe('Не использовать');
     }
-    fireEvent.change(screen.getByRole('combobox', {
+    fireEvent.change(within(setupPanel).getByRole('combobox', {
       name: 'Колонка для push_title',
     }), { target: { value: 'title' } });
-    fireEvent.change(screen.getByRole('combobox', {
+    fireEvent.change(within(setupPanel).getByRole('combobox', {
       name: 'Колонка для push_text',
     }), { target: { value: 'description' } });
     await waitFor(() => expect(

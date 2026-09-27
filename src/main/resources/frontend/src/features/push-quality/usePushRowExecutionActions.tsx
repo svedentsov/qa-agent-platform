@@ -37,7 +37,7 @@ export type PushRowExecutionTarget = {
   latestIsBatch?: boolean;
 };
 
-type PushRowExecutionCommand = 'START' | 'RESTART' | 'STOP';
+type PushRowExecutionCommand = 'START' | 'RESTART' | 'RUN' | 'STOP';
 
 type CommandOutcome = {
   status: 'SUCCEEDED' | 'SKIPPED' | 'FAILED';
@@ -129,6 +129,7 @@ const commandLabel = (
   const suffix = count > 1 ? ` (${count})` : '';
   if (command === 'START') return `Запустить проверки${suffix}`;
   if (command === 'RESTART') return `Перезапустить проверки${suffix}`;
+  if (command === 'RUN') return 'Запуск проверки';
   return `Остановить проверки${suffix}`;
 };
 
@@ -138,6 +139,7 @@ const commandSuccessText = (
 ): string => {
   if (command === 'START') return `Запущено строк: ${succeeded}`;
   if (command === 'RESTART') return `Перезапущено строк: ${succeeded}`;
+  if (command === 'RUN') return `Запущено или перезапущено строк: ${succeeded}`;
   return `Остановлено строк: ${succeeded}`;
 };
 
@@ -208,6 +210,43 @@ const executeOne = async (
   target: PushRowExecutionTarget,
 ): Promise<void> => {
   const detail = await getPushRowDetail(runId, target.rowId);
+  if (command === 'RUN') {
+    if (detail.evaluationStatus === 'FAILED'
+      && allowed(detail, 'RETRY_TECHNICAL_FAILURE')) {
+      await runRetry(detail);
+      return;
+    }
+    if (activeStatus(detail.evaluationStatus)) {
+      throw new IneligibleRowCommandError(
+        disabledActionReason(
+          detail,
+          'REEVALUATE_SAME_CONTENT',
+          'Проверки строки уже выполняются',
+        ),
+      );
+    }
+    if (!allowed(detail, 'REEVALUATE_SAME_CONTENT')) {
+      throw new IneligibleRowCommandError(
+        disabledActionReason(
+          detail,
+          detail.evaluationStatus === 'FAILED'
+            ? 'RETRY_TECHNICAL_FAILURE'
+            : 'REEVALUATE_SAME_CONTENT',
+          'Строку нельзя запустить в текущем состоянии',
+        ),
+      );
+    }
+    const isFirstIndividualRun = detail.contributesToBatchVerdict
+      && detail.evaluationStatus !== 'FAILED';
+    await runCreate(
+      detail,
+      isFirstIndividualRun ? 'ALLOW_REUSE' : 'BYPASS',
+      isFirstIndividualRun
+        ? 'Запуск выбранной строки из таблицы аудита'
+        : 'Перезапуск выбранной строки из таблицы аудита',
+    );
+    return;
+  }
   if (command === 'START') {
     if (!detail.contributesToBatchVerdict
       || !allowed(detail, 'REEVALUATE_SAME_CONTENT')) {
@@ -400,8 +439,40 @@ export const usePushRowExecutionActions = (runId: string) => {
     ];
   }, [execute, pendingCommand]);
 
+  const getSourceRowActionItems = useCallback((
+    rawTargets: PushRowExecutionTarget[],
+  ): ContextMenuItem[] => {
+    const targets = uniqueTargets(rawTargets);
+    const canRun = targets.length > 0 && (!targets.every(
+      target => target.evaluationStatus,
+    ) || targets.some(target => !activeStatus(target.evaluationStatus)));
+
+    return [
+      {
+        key: 'push-row-run-check',
+        label: pendingCommand === 'RUN'
+          ? 'Запускаем проверку…'
+          : 'Запуск проверки',
+        icon: <Play size={16} aria-hidden="true" />,
+        disabled: Boolean(pendingCommand) || !canRun,
+        onClick: () => { void execute('RUN', targets); },
+      },
+      {
+        key: 'push-row-stop-checks',
+        label: pendingCommand === 'STOP'
+          ? 'Останавливаем проверки…'
+          : commandLabel('STOP', targets.length),
+        icon: <Square size={16} aria-hidden="true" />,
+        variant: 'danger',
+        disabled: Boolean(pendingCommand) || targets.length === 0,
+        onClick: () => { void execute('STOP', targets); },
+      },
+    ];
+  }, [execute, pendingCommand]);
+
   return useMemo(() => ({
     getExecutionActionItems,
+    getSourceRowActionItems,
     pendingCommand,
-  }), [getExecutionActionItems, pendingCommand]);
+  }), [getExecutionActionItems, getSourceRowActionItems, pendingCommand]);
 };

@@ -8,7 +8,7 @@ import {
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
-import { Button, Drawer, Field, Textarea } from '../../../../components';
+import { Button, DetailsDrawer, Field, Textarea } from '../../../../components';
 import { confirmAction } from '../../../../components/confirmation/confirmAction';
 import { GeneratedScenarioDetails, GeneratedScenarioSimilarity } from '../types';
 import styles from '../styles/ScenarioGeneratorPage.module.css';
@@ -54,9 +54,10 @@ export function ScenarioDetailsDrawer({
   }
 
   return (
-    <Drawer
-      isOpen={open}
-      onClose={onClose}
+    <DetailsDrawer
+      open={open}
+      onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}
+      modalType="modal"
       title={scenario?.title ?? 'Детали сценария'}
       width="760px"
       beforeClose={() => !reviewComment.trim() || confirmAction({
@@ -65,7 +66,7 @@ export function ScenarioDetailsDrawer({
         confirmLabel: 'Закрыть',
         tone: 'warning',
       })}
-      footer={scenario && !loading && !error ? (
+      actions={scenario && !loading && !error ? (
         <div className={styles.drawerFooter}>
           <Field label="Комментарий ревью" className={styles.reviewCommentField}>
             <Textarea
@@ -211,7 +212,7 @@ export function ScenarioDetailsDrawer({
 
           </>
         )}
-    </Drawer>
+    </DetailsDrawer>
   );
 }
 

@@ -150,6 +150,212 @@ describe('usePushRowExecutionActions', () => {
     expect(toast.success).toHaveBeenCalledWith('Запущено строк: 1');
   });
 
+  it('starts one source row through a single run action and reuses eligible work', async () => {
+    const rowDetail = detail(
+      ROW_ONE,
+      EVALUATION_ONE,
+      'COMPLETED',
+      true,
+      ['REEVALUATE_SAME_CONTENT'],
+    );
+    vi.mocked(pushApi.getPushRowDetail).mockResolvedValue(rowDetail);
+    vi.mocked(pushApi.createPushRowEvaluation).mockResolvedValue(
+      created(ROW_ONE, EVALUATION_TWO),
+    );
+    const { result } = renderHook(
+      () => usePushRowExecutionActions(RUN_ID),
+      { wrapper },
+    );
+    const targets: PushRowExecutionTarget[] = [{
+      rowId: ROW_ONE,
+      rowEvaluationId: EVALUATION_ONE,
+      evaluationStatus: 'COMPLETED',
+      latestIsBatch: true,
+    }];
+    const sourceActions = result.current.getSourceRowActionItems(targets);
+
+    expect(sourceActions).toHaveLength(2);
+    expect(action(sourceActions, 'push-row-run-check').label)
+      .toBe('Запуск проверки');
+    expect(sourceActions.map(item => item.key)).not.toContain(
+      'push-row-start-checks',
+    );
+    expect(sourceActions.map(item => item.key)).not.toContain(
+      'push-row-restart-checks',
+    );
+
+    act(() => action(sourceActions, 'push-row-run-check').onClick?.());
+
+    await waitFor(() => expect(pushApi.createPushRowEvaluation)
+      .toHaveBeenCalledTimes(1));
+    expect(pushApi.createPushRowEvaluation).toHaveBeenCalledWith(
+      rowDetail,
+      expect.objectContaining({ semanticCachePolicy: 'ALLOW_REUSE' }),
+      expect.stringMatching(/^push-op-v1:row-create:/),
+    );
+    expect(pushApi.retryPushRowEvaluation).not.toHaveBeenCalled();
+  });
+
+  it('uses one source run action for mixed selected rows and deduplicates targets', async () => {
+    const failed = detail(
+      ROW_ONE,
+      EVALUATION_ONE,
+      'FAILED',
+      false,
+      ['RETRY_TECHNICAL_FAILURE'],
+    );
+    const completed = detail(
+      ROW_TWO,
+      EVALUATION_TWO,
+      'COMPLETED',
+      false,
+      ['REEVALUATE_SAME_CONTENT'],
+    );
+    vi.mocked(pushApi.getPushRowDetail).mockImplementation(
+      async (_runId, rowId) => rowId === ROW_ONE ? failed : completed,
+    );
+    vi.mocked(pushApi.retryPushRowEvaluation).mockResolvedValue(
+      created(ROW_ONE, EVALUATION_ONE),
+    );
+    vi.mocked(pushApi.createPushRowEvaluation).mockResolvedValue(
+      created(ROW_TWO, EVALUATION_ONE),
+    );
+    const { result } = renderHook(
+      () => usePushRowExecutionActions(RUN_ID),
+      { wrapper },
+    );
+    const targets: PushRowExecutionTarget[] = [
+      { rowId: ROW_ONE },
+      { rowId: ROW_ONE },
+      { rowId: ROW_TWO },
+    ];
+    const run = action(
+      result.current.getSourceRowActionItems(targets),
+      'push-row-run-check',
+    );
+
+    act(() => run.onClick?.());
+
+    await waitFor(() => {
+      expect(pushApi.getPushRowDetail).toHaveBeenCalledTimes(2);
+      expect(pushApi.retryPushRowEvaluation).toHaveBeenCalledTimes(1);
+      expect(pushApi.createPushRowEvaluation).toHaveBeenCalledTimes(1);
+    });
+    expect(pushApi.retryPushRowEvaluation).toHaveBeenCalledWith(
+      failed,
+      expect.stringMatching(/^push-op-v1:row-retry:/),
+    );
+    expect(pushApi.createPushRowEvaluation).toHaveBeenCalledWith(
+      completed,
+      expect.objectContaining({ semanticCachePolicy: 'BYPASS' }),
+      expect.stringMatching(/^push-op-v1:row-create:/),
+    );
+  });
+
+  it('creates a new revision when a failed row permits reevaluation but not technical retry', async () => {
+    const failed = detail(
+      ROW_ONE,
+      EVALUATION_ONE,
+      'FAILED',
+      true,
+      ['REEVALUATE_SAME_CONTENT'],
+    );
+    vi.mocked(pushApi.getPushRowDetail).mockResolvedValue(failed);
+    vi.mocked(pushApi.createPushRowEvaluation).mockResolvedValue(
+      created(ROW_ONE, EVALUATION_TWO),
+    );
+    const { result } = renderHook(
+      () => usePushRowExecutionActions(RUN_ID),
+      { wrapper },
+    );
+    const run = action(result.current.getSourceRowActionItems([{
+      rowId: ROW_ONE,
+      evaluationStatus: 'FAILED',
+      latestIsBatch: true,
+    }]), 'push-row-run-check');
+
+    act(() => run.onClick?.());
+
+    await waitFor(() => expect(pushApi.createPushRowEvaluation)
+      .toHaveBeenCalledTimes(1));
+    expect(pushApi.createPushRowEvaluation).toHaveBeenCalledWith(
+      failed,
+      expect.objectContaining({ semanticCachePolicy: 'BYPASS' }),
+      expect.stringMatching(/^push-op-v1:row-create:/),
+    );
+    expect(pushApi.retryPushRowEvaluation).not.toHaveBeenCalled();
+  });
+
+  it('keeps the source run action disabled for active rows and validates server permissions', async () => {
+    const { result } = renderHook(
+      () => usePushRowExecutionActions(RUN_ID),
+      { wrapper },
+    );
+    const activeRun = action(result.current.getSourceRowActionItems([{
+      rowId: ROW_ONE,
+      evaluationStatus: 'EVALUATING',
+    }]), 'push-row-run-check');
+    expect(activeRun.disabled).toBe(true);
+
+    const forbidden = detail(
+      ROW_ONE,
+      EVALUATION_ONE,
+      'COMPLETED',
+      true,
+      [],
+    );
+    vi.mocked(pushApi.getPushRowDetail).mockResolvedValue(forbidden);
+    const run = action(result.current.getSourceRowActionItems([{
+      rowId: ROW_ONE,
+      evaluationStatus: 'COMPLETED',
+      latestIsBatch: true,
+    }]), 'push-row-run-check');
+
+    act(() => run.onClick?.());
+
+    await waitFor(() => expect(pushApi.getPushRowDetail)
+      .toHaveBeenCalledTimes(1));
+    expect(pushApi.createPushRowEvaluation).not.toHaveBeenCalled();
+    expect(pushApi.retryPushRowEvaluation).not.toHaveBeenCalled();
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
+  it('marks the source run action pending while authoritative row state loads', async () => {
+    let resolveDetail!: (value: PushRowDetail) => void;
+    vi.mocked(pushApi.getPushRowDetail).mockReturnValue(
+      new Promise<PushRowDetail>(resolve => { resolveDetail = resolve; }),
+    );
+    const { result } = renderHook(
+      () => usePushRowExecutionActions(RUN_ID),
+      { wrapper },
+    );
+    const targets: PushRowExecutionTarget[] = [{ rowId: ROW_ONE }];
+    const run = action(
+      result.current.getSourceRowActionItems(targets),
+      'push-row-run-check',
+    );
+
+    act(() => run.onClick?.());
+
+    await waitFor(() => {
+      const pendingRun = action(
+        result.current.getSourceRowActionItems(targets),
+        'push-row-run-check',
+      );
+      expect(pendingRun.label).toBe('Запускаем проверку…');
+      expect(pendingRun.disabled).toBe(true);
+    });
+    resolveDetail(detail(
+      ROW_ONE,
+      EVALUATION_ONE,
+      'COMPLETED',
+      true,
+      ['REEVALUATE_SAME_CONTENT'],
+    ));
+    await waitFor(() => expect(pushApi.createPushRowEvaluation)
+      .toHaveBeenCalledTimes(1));
+  });
+
   it('restarts multiple selected rows and deduplicates evaluator records', async () => {
     const failed = detail(
       ROW_ONE,

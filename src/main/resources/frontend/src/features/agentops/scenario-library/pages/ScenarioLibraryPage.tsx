@@ -4,7 +4,7 @@ import {
   Badge,
   Button,
   Checkbox,
-  Drawer,
+  DetailsDrawer,
   Field,
   Input,
   PageState,
@@ -1307,9 +1307,10 @@ export const ScenarioLibraryPage: React.FC = () => {
           </footer>
         </section>
 
-        <Drawer
-          isOpen={detailsOpen && Boolean(selectedPackage)}
-          onClose={() => setDetailsOpen(false)}
+        <DetailsDrawer
+          open={detailsOpen && Boolean(selectedPackage)}
+          onOpenChange={setDetailsOpen}
+          modalType="modal"
           title={selectedPackage?.name ?? 'Детали пакета сценариев'}
           ariaLabel="Детали пакета сценариев"
           width="760px"
@@ -1342,7 +1343,7 @@ export const ScenarioLibraryPage: React.FC = () => {
             qualityProfiles={data?.qualityProfiles ?? []}
             busy={runMutation.isPending || copyMutation.isPending || requestApprovalMutation.isPending || approveMutation.isPending || updateStatusMutation.isPending || updateQualityPolicyMutation.isPending}
           />
-        </Drawer>
+        </DetailsDrawer>
       </div>
       </div>
     </div>

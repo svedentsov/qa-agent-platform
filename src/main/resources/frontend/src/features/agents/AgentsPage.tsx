@@ -375,19 +375,6 @@ export const AgentsPage: FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectAgent, selectedAgent, sortedAgents]);
 
-  useEffect(() => {
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !selectedAgent) {
-        return;
-      }
-      event.preventDefault();
-      selectAgent(null);
-    };
-
-    window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
-  }, [selectedAgent, selectAgent]);
-
   return (
     <div className={containerClass}>
       <SidebarLayoutShell

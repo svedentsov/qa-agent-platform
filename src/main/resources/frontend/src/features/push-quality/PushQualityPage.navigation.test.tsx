@@ -65,7 +65,7 @@ describe('PushQualityPage navigation and history', () => {
       );
     expect(pushApi.listPushEvaluationHistory).not.toHaveBeenCalled();
     const uploadButton = screen.getByRole('button', {
-      name: 'Загрузить файл',
+      name: 'Новый аудит',
     }) as HTMLButtonElement;
     expect(uploadButton.disabled).toBe(true);
     const navigationRow = uploadButton.closest(
@@ -99,8 +99,9 @@ describe('PushQualityPage navigation and history', () => {
     expect(window.location.pathname).toBe('/ai-agent-testing/push-quality/audits');
 
     const fileLink = within(historyRow!).getByRole('link', {
-      name: historyItem.sourceFilename!,
+      name: new RegExp(historyItem.auditName),
     });
+    expect(fileLink.textContent).toContain(historyItem.sourceFilename);
     expect(fileLink.getAttribute('href')).toBe(
       `/ai-agent-testing/push-quality/${historyItem.runId}`
       + `?projectId=${project.id}`,
@@ -142,13 +143,14 @@ describe('PushQualityPage navigation and history', () => {
       name: 'Строки загруженного файла',
     });
     const pendingLayout = previewTable.closest(
-      '[data-pending-audit-layout="split"]',
+      '[data-pending-audit-layout="stacked"]',
     );
     const setupRail = screen.getByRole('complementary', {
       name: 'Настройка аудита',
     });
     expect(pendingLayout).toBeTruthy();
     expect(pendingLayout?.contains(setupRail)).toBe(true);
+    expect(pendingLayout?.firstElementChild).toBe(setupRail);
     expect(await within(previewTable).findByText('customer-42')).toBeTruthy();
     expect(within(previewTable).getByText('Скидка на кофе')).toBeTruthy();
     expect(within(previewTable).getByText('Только сегодня')).toBeTruthy();
@@ -160,6 +162,207 @@ describe('PushQualityPage navigation and history', () => {
     ) as HTMLSelectElement).value).toBe('id');
     expect(pushApi.getPushEvaluationDraftPreview)
       .toHaveBeenCalledWith(draft.runId);
+  });
+
+  it('shows the provisional setup navigation with empty disabled mappings', async () => {
+    const view = renderPage();
+    await waitForUploadReady();
+
+    const contextNavigation = screen.getByRole('navigation', {
+      name: 'Разделы выбранного файла',
+    });
+    expect(within(contextNavigation).getAllByRole('link').map(link => (
+      link.textContent?.trim()
+    ))).toEqual(['Обзор']);
+    expect(within(contextNavigation).getByRole('link', {
+      name: 'Обзор',
+    }).getAttribute('aria-current')).toBe('location');
+
+    const rail = screen.getByRole('complementary', {
+      name: 'Сводка аудита',
+    });
+    const setupTab = within(rail).getByRole('tab', { name: 'Настройка' });
+    expect(setupTab.getAttribute('aria-selected')).toBe('true');
+    const setupPanel = within(rail).getByRole('tabpanel', {
+      name: 'Настройка',
+    });
+    for (const header of [
+      'push_title', 'push_text', 'id', 'insight_title', 'insight_description',
+    ]) {
+      const mapping = within(setupPanel).getByRole('combobox', {
+        name: `Колонка для ${header}`,
+      }) as HTMLSelectElement;
+      expect(mapping.disabled).toBe(true);
+      expect(mapping.options).toHaveLength(1);
+    }
+    expect(within(setupPanel).getByLabelText(
+      'Контекст кампании (необязательно)',
+    )).toBeTruthy();
+    expect(screen.getByRole('heading', {
+      name: 'Предпросмотр строк файла',
+    })).toBeTruthy();
+    const emptyPreview = await screen.findByRole('table', {
+      name: 'Пустой предпросмотр строк файла',
+    });
+    expect(within(emptyPreview).getByRole('columnheader', {
+      name: 'Строка',
+    })).toBeTruthy();
+    expect(within(emptyPreview).getByRole('columnheader', {
+      name: 'Заголовок пуша',
+    })).toBeTruthy();
+    expect(emptyPreview.querySelectorAll('[data-row-id]')).toHaveLength(0);
+    expect(within(emptyPreview).getByText(
+      'Выберите CSV или XLSX, чтобы увидеть строки файла.',
+    )).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Экспорт строк файла' }))
+      .toBeNull();
+    expect(screen.queryByRole('button', { name: 'Обновить строки файла' }))
+      .toBeNull();
+    expect(screen.queryByText('customer-42')).toBeNull();
+    expect((screen.getByRole('button', {
+      name: 'Запустить аудит',
+    }) as HTMLButtonElement).disabled).toBe(true);
+    expect(view.container.querySelector('[data-provisional-summary-rail="true"]'))
+      .toBeTruthy();
+    expect(pushApi.getPushEvaluationStatus).not.toHaveBeenCalled();
+    expect(pushApi.getPushEvaluationDraftPreview).not.toHaveBeenCalled();
+    expect(pushApi.downloadPushSourceCsv).not.toHaveBeenCalled();
+    expect(pushApi.uploadPushEvaluationCsv).not.toHaveBeenCalled();
+  });
+
+  it('uses the shared right rail for an uploaded draft without showing an audit score', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      `/ai-agent-testing/push-quality/${draft.runId}`
+        + `?projectId=${project.id}`,
+    );
+    vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue(draft);
+
+    const { container } = renderPage(draft.runId);
+    const rail = await screen.findByRole('complementary', {
+      name: 'Сводка аудита',
+    });
+    const tabs = within(rail).getByRole('tablist', {
+      name: 'Навигация правой области аудита',
+    });
+    const summaryTab = within(tabs).getByRole('tab', { name: 'Сводка' });
+    const setupTab = within(tabs).getByRole('tab', { name: 'Настройка' });
+    const evidenceTab = within(tabs).getByRole('tab', {
+      name: 'Доказательства',
+    });
+
+    expect(container.querySelector('[data-run-summary="true"]')).toBeTruthy();
+    expect(screen.getByRole('separator', {
+      name: 'Изменить ширину сводки аудита',
+    })).toBeTruthy();
+    expect(within(tabs).getAllByRole('tab').map(tab => tab.textContent))
+      .toEqual(['Сводка', 'Настройка', 'Доказательства']);
+    expect(setupTab.getAttribute('aria-selected')).toBe('true');
+    const setupPanel = within(rail).getByRole('tabpanel', {
+      name: 'Настройка',
+    });
+    expect(within(setupPanel).getAllByRole('combobox').map(field => (
+      field.getAttribute('aria-label')
+    ))).toEqual([
+      'Колонка для push_title',
+      'Колонка для push_text',
+      'Колонка для id',
+      'Колонка для insight_title',
+      'Колонка для insight_description',
+    ]);
+    const mappingFields = within(setupPanel).getAllByRole('combobox');
+    const campaignContext = within(setupPanel).getByLabelText(
+      'Контекст кампании (необязательно)',
+    );
+    expect(mappingFields[4].compareDocumentPosition(campaignContext)
+      & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(within(setupPanel).queryByText(/Не участвуют в проверке:/))
+      .toBeNull();
+    expect(within(setupPanel).queryByRole('heading')).toBeNull();
+    expect(within(screen.getByRole('complementary', {
+      name: 'Настройка аудита',
+    })).queryByRole('combobox', { name: 'Колонка для push_title' }))
+      .toBeNull();
+    expect(screen.queryByRole('heading', {
+      name: 'Правила проверки',
+    })).toBeNull();
+    expect(screen.queryByText(
+      'AI-проверки используются как подсказки и не могут самостоятельно ужесточить итог.',
+    )).toBeNull();
+    expect(screen.queryByLabelText('Источник истины')).toBeNull();
+    const centralArea = container.querySelector(
+      '[data-pending-audit-main="true"]',
+    );
+    const setupRegion = screen.getByRole('complementary', {
+      name: 'Настройка аудита',
+    });
+    const setupFeedback = setupRegion.querySelector(
+      '[data-run-setup-feedback="true"]',
+    );
+    const setupHeading = within(setupRegion).getByRole('heading', {
+      name: 'Настройте аудит',
+    });
+    expect(setupHeading.parentElement?.parentElement?.nextElementSibling)
+      .toBe(setupFeedback);
+    const overviewTarget = container.querySelector(
+      '#push-quality-section-overview',
+    );
+    expect(setupFeedback?.contains(overviewTarget)).toBe(true);
+    expect(centralArea?.contains(overviewTarget)).toBe(false);
+    expect(centralArea).toBeTruthy();
+    ['Строк', 'Кодировка', 'Разделитель', 'SHA-256'].forEach((label) => {
+      expect(within(centralArea as HTMLElement).queryByText(label, {
+        exact: true,
+      })).toBeNull();
+    });
+    fireEvent.click(summaryTab);
+    expect(summaryTab.getAttribute('aria-selected')).toBe('true');
+    const summaryPanel = within(rail).getByRole('tabpanel', {
+      name: 'Сводка',
+    });
+    expect(within(summaryPanel).queryByText('из 100')).toBeNull();
+    expect(within(summaryPanel).getByRole('heading', {
+      name: 'Метаданные файла',
+    })).toBeTruthy();
+    for (const label of [
+      'Файл', 'Загружен', 'Строк', 'Кодировка', 'Разделитель', 'SHA-256', 'Источник',
+    ]) {
+      expect(within(summaryPanel).getAllByText(label, { exact: true })).toHaveLength(1);
+    }
+    expect(within(summaryPanel).getByText('Колонки push')).toBeTruthy();
+    expect(within(summaryPanel).getByText('Сопоставлены')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Настройте аудит' })).toBeTruthy();
+
+    fireEvent.click(setupTab);
+    fireEvent.change(within(setupPanel).getByRole('combobox', {
+      name: 'Колонка для push_title',
+    }), { target: { value: '' } });
+    expect((screen.getByRole('button', {
+      name: 'Запустить аудит',
+    }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(summaryTab);
+    expect(within(summaryPanel).getByText('Требуют настройки')).toBeTruthy();
+
+    fireEvent.click(evidenceTab);
+    expect(evidenceTab.getAttribute('aria-selected')).toBe('true');
+    const evidencePanel = within(rail).getByRole('tabpanel', {
+      name: 'Доказательства',
+    });
+    expect(within(evidencePanel).getByText(
+      'Доказательства появятся после запуска аудита.',
+    )).toBeTruthy();
+    expect(within(evidencePanel).queryByRole('heading', {
+      name: 'Метаданные файла',
+    })).toBeNull();
+    for (const label of [
+      'Файл', 'Загружен', 'Строк', 'Кодировка', 'Разделитель', 'SHA-256', 'Источник',
+    ]) {
+      expect(within(evidencePanel).queryByText(label, { exact: true })).toBeNull();
+    }
+    expect(within(evidencePanel).queryByText('Информация о запуске')).toBeNull();
+    fireEvent.click(summaryTab);
+    expect(summaryTab.getAttribute('aria-selected')).toBe('true');
   });
 
   it('renders one report and uses the navigation row as section anchors', async () => {
@@ -176,18 +379,15 @@ describe('PushQualityPage navigation and history', () => {
     const runNavigation = await screen.findByRole('navigation', {
       name: 'Разделы выбранного файла',
     });
-    expect(within(runNavigation).getAllByRole('link')).toHaveLength(5);
-    const sourceRowsLink = within(runNavigation).getByRole('link', {
-      name: 'Строки файла',
+    expect(within(runNavigation).getAllByRole('link')).toHaveLength(4);
+    const overviewLink = within(runNavigation).getByRole('link', {
+      name: 'Обзор',
     });
     await waitFor(() => {
-      expect(sourceRowsLink.getAttribute('aria-current')).toBe('location');
+      expect(overviewLink.getAttribute('aria-current')).toBe('location');
     });
-    expect(sourceRowsLink.getAttribute('href'))
-      .toBe('#push-quality-section-sourceRows');
-    expect(within(runNavigation).getByRole('link', {
-      name: 'Итоги',
-    }).getAttribute('aria-current')).toBeNull();
+    expect(overviewLink.getAttribute('href'))
+      .toBe('#push-quality-section-overview');
 
     const sourceRowsHeading = await screen.findByRole('heading', {
       name: 'Строки файла',
@@ -195,7 +395,7 @@ describe('PushQualityPage navigation and history', () => {
     const metricsHeading = await screen.findByRole('heading', {
       name: 'Качество push-контента',
     });
-    expect(sourceRowsHeading.compareDocumentPosition(metricsHeading)
+    expect(metricsHeading.compareDocumentPosition(sourceRowsHeading)
       & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(screen.queryByRole('heading', {
       name: 'Замечания по строкам',
@@ -206,9 +406,9 @@ describe('PushQualityPage navigation and history', () => {
     expect(screen.queryByRole('heading', {
       name: 'Общая оценка всего аудита',
     })).toBeNull();
-    expect(await screen.findByRole('heading', {
+    expect(screen.queryByRole('heading', {
       name: 'Сравнение запусков',
-    })).toBeTruthy();
+    })).toBeNull();
     expect(container.querySelector('#push-quality-section-overview'))
       .toBeTruthy();
     expect(container.querySelector('#push-quality-section-sourceRows'))
@@ -220,7 +420,7 @@ describe('PushQualityPage navigation and history', () => {
     expect(container.querySelector('#push-quality-section-score'))
       .toBeTruthy();
     expect(container.querySelector('#push-quality-section-comparison'))
-      .toBeTruthy();
+      .toBeNull();
 
     expect(within(runNavigation).getByRole('link', {
       name: 'Все проверки',
@@ -244,9 +444,9 @@ describe('PushQualityPage navigation and history', () => {
     expect(screen.getByRole('heading', {
       name: 'Строки файла',
     })).toBeTruthy();
-    expect(screen.getByRole('heading', {
-      name: 'Сравнение запусков',
-    })).toBeTruthy();
+    expect(within(runNavigation).queryByRole('link', {
+      name: 'Сравнение',
+    })).toBeNull();
   });
 
   it('keeps the first section active while a hashless report layout settles', async () => {
@@ -263,7 +463,6 @@ describe('PushQualityPage navigation and history', () => {
       'push-quality-section-evaluatorResults': 360,
       'push-quality-section-allEvaluatorResults': 480,
       'push-quality-section-overview': 0,
-      'push-quality-section-comparison': 600,
     };
     const geometry = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
       .mockImplementation(function mockReportGeometry(this: HTMLElement) {
@@ -275,17 +474,17 @@ describe('PushQualityPage navigation and history', () => {
       const runNavigation = await screen.findByRole('navigation', {
         name: 'Разделы выбранного файла',
       });
-      const sourceRowsLink = within(runNavigation).getByRole('link', {
-        name: 'Строки файла',
+      const overviewLink = within(runNavigation).getByRole('link', {
+        name: 'Обзор',
       });
 
       await act(async () => {
         await new Promise<void>((resolve) => window.setTimeout(resolve, 80));
       });
 
-      expect(sourceRowsLink.getAttribute('aria-current')).toBe('location');
+      expect(overviewLink.getAttribute('aria-current')).toBe('location');
       expect(within(runNavigation).getByRole('link', {
-        name: 'Итоги',
+        name: 'Строки файла',
       }).getAttribute('aria-current')).toBeNull();
       expect(window.location.hash).toBe('');
     } finally {
@@ -303,10 +502,10 @@ describe('PushQualityPage navigation and history', () => {
     vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue(retryable);
     vi.mocked(pushApi.getPushEvaluationRows).mockResolvedValue(sourceRowsPage);
     const sectionOffsets: Record<string, { height: number; top: number }> = {
-      'push-quality-section-sourceRows': { height: 460, top: 0 },
-      'push-quality-section-evaluatorResults': { height: 460, top: 460 },
-      'push-quality-section-allEvaluatorResults': { height: 460, top: 920 },
-      'push-quality-section-overview': { height: 400, top: 1_380 },
+      'push-quality-section-overview': { height: 400, top: 0 },
+      'push-quality-section-sourceRows': { height: 460, top: 400 },
+      'push-quality-section-evaluatorResults': { height: 460, top: 860 },
+      'push-quality-section-allEvaluatorResults': { height: 460, top: 1_320 },
     };
     const geometry = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
       .mockImplementation(function mockScrollableReportGeometry(this: HTMLElement) {
@@ -354,13 +553,13 @@ describe('PushQualityPage navigation and history', () => {
       expect(window.getComputedStyle(scrollRoot!).overflowY).toBe('auto');
 
       expect(within(runNavigation).getAllByRole('link').map(link => link.textContent))
-        .toEqual(['Строки файла', 'Проверки', 'Все проверки', 'Итоги']);
+        .toEqual(['Обзор', 'Строки файла', 'Проверки', 'Все проверки']);
 
       await act(async () => {
         await new Promise<void>((resolve) => window.setTimeout(resolve, 80));
       });
 
-      scrollRoot!.scrollTop = 500;
+      scrollRoot!.scrollTop = 900;
       fireEvent.scroll(scrollRoot!);
       await waitFor(() => expect(within(runNavigation).getByRole('link', {
         name: 'Проверки',
@@ -372,19 +571,19 @@ describe('PushQualityPage navigation and history', () => {
       scrollRoot!.scrollTop = 0;
       fireEvent.scroll(scrollRoot!);
       await waitFor(() => expect(within(runNavigation).getByRole('link', {
-        name: 'Строки файла',
+        name: 'Обзор',
       }).getAttribute('aria-current')).toBe('location'));
       expect(within(runNavigation).getByRole('link', {
-        name: 'Итоги',
+        name: 'Строки файла',
       }).getAttribute('aria-current')).toBeNull();
-      expect(window.location.hash).toBe('#push-quality-section-sourceRows');
+      expect(window.location.hash).toBe('#push-quality-section-overview');
 
       scrollRoot!.scrollTop = 964;
       fireEvent.scroll(scrollRoot!);
       await waitFor(() => expect(within(runNavigation).getByRole('link', {
-        name: 'Итоги',
+        name: 'Все проверки',
       }).getAttribute('aria-current')).toBe('location'));
-      expect(window.location.hash).toBe('#push-quality-section-overview');
+      expect(window.location.hash).toBe('#push-quality-section-allEvaluatorResults');
     } finally {
       computedStyle.mockRestore();
       geometry.mockRestore();
@@ -401,11 +600,10 @@ describe('PushQualityPage navigation and history', () => {
     vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue(completed);
     vi.mocked(pushApi.getPushEvaluationRows).mockResolvedValue(sourceRowsPage);
     const sectionOffsets: Record<string, { height: number; top: number }> = {
-      'push-quality-section-sourceRows': { height: 460, top: 0 },
-      'push-quality-section-evaluatorResults': { height: 460, top: 460 },
-      'push-quality-section-allEvaluatorResults': { height: 460, top: 920 },
-      'push-quality-section-overview': { height: 1_200, top: 1_380 },
-      'push-quality-section-comparison': { height: 400, top: 2_580 },
+      'push-quality-section-overview': { height: 1_200, top: 0 },
+      'push-quality-section-sourceRows': { height: 460, top: 1_200 },
+      'push-quality-section-evaluatorResults': { height: 460, top: 1_660 },
+      'push-quality-section-allEvaluatorResults': { height: 460, top: 2_120 },
     };
     const geometry = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
       .mockImplementation(function mockScrollableReportGeometry(this: HTMLElement) {
@@ -456,10 +654,10 @@ describe('PushQualityPage navigation and history', () => {
       });
 
       fireEvent.click(within(runNavigation).getByRole('link', {
-        name: 'Итоги',
+        name: 'Обзор',
       }));
       await waitFor(() => expect(within(runNavigation).getByRole('link', {
-        name: 'Итоги',
+        name: 'Обзор',
       }).getAttribute('aria-current')).toBe('location'));
 
       await act(async () => {
@@ -467,7 +665,7 @@ describe('PushQualityPage navigation and history', () => {
       });
       fireEvent(scrollRoot!, new Event('scrollend'));
       fireEvent.wheel(scrollRoot!, { deltaY: -900 });
-      scrollRoot!.scrollTop = 500;
+      scrollRoot!.scrollTop = 1_700;
       fireEvent.scroll(scrollRoot!);
 
       await waitFor(() => expect(within(runNavigation).getByRole('link', {
@@ -483,11 +681,10 @@ describe('PushQualityPage navigation and history', () => {
   });
 
   it.each([
-    ['overview', 'Итоги'],
+    ['overview', 'Обзор'],
     ['sourceRows', 'Строки файла'],
     ['evaluatorResults', 'Проверки'],
     ['allEvaluatorResults', 'Все проверки'],
-    ['comparison', 'Сравнение'],
   ] as const)(
     'restores the %s report section from the hash after a reload',
     async (view, label) => {
@@ -526,7 +723,7 @@ describe('PushQualityPage navigation and history', () => {
       name: 'Разделы выбранного файла',
     });
     expect(within(runNavigation).getByRole('link', {
-      name: 'Итоги',
+      name: 'Обзор',
     }).getAttribute('aria-current')).toBe('location');
 
     await act(async () => {
@@ -562,7 +759,7 @@ describe('PushQualityPage navigation and history', () => {
       name: 'Расчёт оценки',
     })).toBeNull();
     expect(within(runNavigation).getByRole('link', {
-      name: 'Итоги',
+      name: 'Обзор',
     }).getAttribute('aria-current')).toBe('location');
     expect(screen.queryByRole('link', {
       name: 'Открыть карточку показателей в AgentOps',
@@ -785,7 +982,7 @@ describe('PushQualityPage navigation and history', () => {
       name: 'Расчёт оценки',
     })).toBeNull();
     expect(within(runNavigation).getByRole('link', {
-      name: 'Итоги',
+      name: 'Обзор',
     }).getAttribute('aria-current')).toBe('location');
     expect(pushApi.getPushScoreExplanation)
       .toHaveBeenCalledWith(completed.runId);
@@ -810,83 +1007,18 @@ describe('PushQualityPage navigation and history', () => {
 
     renderPage();
 
-    await screen.findByRole('link', {
-      name: 'push-quality-3fc25d05-26ab-441e-becb-5269cec696da-annotated.csv',
+    const activeAuditLink = await screen.findByRole('link', {
+      name: /Проверка push-контента/,
     });
+    expect(activeAuditLink.textContent).toContain(
+      'push-quality-3fc25d05-26ab-441e-becb-5269cec696da-annotated.csv',
+    );
     const activeRow = document.querySelector(
       `[data-row-id="${activeHistoryItem.runId}"]`,
     );
     expect(activeRow?.querySelector('[data-column-key="durationMillis"]')
       ?.textContent).toBe('12:49:00');
     expect(activeRow?.textContent).not.toContain('В процессе');
-  });
-
-  it('shows audit actions in the shared table context menu', async () => {
-    renderPage();
-
-    await screen.findByText(
-      'push-quality-3fc25d05-26ab-441e-becb-5269cec696da-annotated.csv',
-    );
-    const historyRow = document.querySelector(
-      `[data-table-row="true"][data-row-id="${historyItem.runId}"]`,
-    );
-    expect(historyRow).toBeTruthy();
-
-    fireEvent.contextMenu(historyRow as HTMLElement, {
-      clientX: 240,
-      clientY: 180,
-    });
-
-    expect(screen.getByRole('menuitem', { name: 'Аудит' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', {
-      name: 'Повторный аудит',
-    })).toBeTruthy();
-    expect(screen.getByRole('menuitem', {
-      name: 'Скачать исходный CSV',
-    })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: 'Удалить' })).toBeTruthy();
-    expect(screen.queryByRole('button', {
-      name: `Действия запуска ${historyItem.runId}`,
-    })).toBeNull();
-  });
-
-  it('hides repeat audit when the uploaded file was never audited', async () => {
-    const neverStartedItem: PushEvaluationHistoryItem = {
-      ...historyItem,
-      status: 'UPLOADED',
-      startedAt: null,
-      completedAt: null,
-      durationMillis: 0,
-    };
-    vi.mocked(pushApi.listPushEvaluationHistory).mockResolvedValue({
-      projectId: project.id,
-      page: 0,
-      size: 50,
-      totalItems: 1,
-      totalPages: 1,
-      items: [neverStartedItem],
-    });
-
-    renderPage();
-
-    await screen.findByText(
-      'push-quality-3fc25d05-26ab-441e-becb-5269cec696da-annotated.csv',
-    );
-    const historyRow = document.querySelector(
-      `[data-table-row="true"][data-row-id="${neverStartedItem.runId}"]`,
-    );
-    expect(historyRow).toBeTruthy();
-    expect(historyRow?.querySelector('[data-column-key="durationMillis"]')
-      ?.textContent).toBe('—');
-    fireEvent.contextMenu(historyRow as HTMLElement, {
-      clientX: 240,
-      clientY: 180,
-    });
-
-    expect(screen.getByRole('menuitem', { name: 'Аудит' })).toBeTruthy();
-    expect(screen.queryByRole('menuitem', {
-      name: 'Повторный аудит',
-    })).toBeNull();
   });
 
 });

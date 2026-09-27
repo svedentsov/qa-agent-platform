@@ -1,5 +1,5 @@
 import React, { FC, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, BarChart3, BookOpen, Code2, FlaskConical, Loader2, Play, Sparkles, Wrench, X } from 'lucide-react';
+import { AlertCircle, BarChart3, BookOpen, Code2, FlaskConical, Loader2, Play, Sparkles, Wrench } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AgentRuntimeJsonObject } from '../../../types';
@@ -11,6 +11,7 @@ import { isCustomAgentDefinition } from '../customAgents';
 import { agentRunArgumentsErrorMessage, parseAgentRunArguments } from '../agentRunArguments';
 import { loadSkills, readSkills, SKILLS_CHANGED_EVENT, type SkillRecord } from '../../skills';
 import { cspClassName } from '../../../security/cspDynamicStyles';
+import { DetailsDrawer } from '../../../components/details-drawer/DetailsDrawer';
 import styles from './AgentDetailsDrawer.module.css';
 
 export type DrawerTab = 'prompt' | 'stats' | 'tools' | 'knowledge' | 'run';
@@ -449,7 +450,6 @@ export const AgentDetailsDrawer: FC<AgentDetailsDrawerProps> = ({
   onResize,
 }) => {
   const { navigate } = useRouter();
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const isCustomAgent = isCustomAgentDefinition(agent);
   const detailsQuery = useQuery({
@@ -460,22 +460,13 @@ export const AgentDetailsDrawer: FC<AgentDetailsDrawerProps> = ({
   });
 
   useEffect(() => {
-    if (!isOpen) return undefined;
+    if (!isOpen) return;
     const activeElement = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
-    if (activeElement && !activeElement.closest(`.${styles.drawer}`)) {
+    if (activeElement && !activeElement.closest('[data-details-drawer="true"]')) {
       openerRef.current = activeElement;
     }
-    const focusTimer = window.setTimeout(() => closeButtonRef.current?.focus(), 0);
-    return () => {
-      window.clearTimeout(focusTimer);
-      const focusTarget = openerRef.current;
-      openerRef.current = null;
-      window.setTimeout(() => {
-        if (focusTarget?.isConnected) focusTarget.focus({ preventScroll: true });
-      }, 0);
-    };
   }, [isOpen]);
 
   if (!isOpen || !agent) return null;
@@ -506,56 +497,67 @@ export const AgentDetailsDrawer: FC<AgentDetailsDrawerProps> = ({
   };
 
   return (
-    <aside className={cspClassName({ width: `${width}px` }, styles.drawer)} aria-label="Детали агента">
-      <div
-        className={styles.resizeHandle}
-        onMouseDown={handleResizeStart}
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Изменить ширину панели деталей"
-      />
-      <div className={styles.stickyStack}>
-        <div className={styles.headerSticky}>
-          <div className={styles.headerTop}>
-            <div className={styles.avatarTile}>
-              <Code2 size={22} />
-            </div>
-            <div className={styles.titleBlock}>
-              <h3 className={styles.agentName}>{effectiveAgent.name}</h3>
-              <p className={styles.shortDescription}>{buildDescription(effectiveAgent)}</p>
-              {showDraftTestbenchAction ? (
-                <button
-                  type="button"
-                  className={styles.testbenchButton}
-                  onClick={() => navigate(DRAFT_TESTBENCH_PATH)}
-                >
-                  <FlaskConical size={15} />
-                  Открыть стенд
-                </button>
-              ) : null}
-            </div>
-            <button ref={closeButtonRef} type="button" className={styles.closeButton} onClick={onClose} aria-label="Закрыть панель">
-              <X size={16} />
-            </button>
+    <DetailsDrawer
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={(
+        <div className={styles.headerTop}>
+          <div className={styles.avatarTile}>
+            <Code2 size={22} />
+          </div>
+          <div className={styles.titleBlock}>
+            <h3 className={styles.agentName}>{effectiveAgent.name}</h3>
+            <p className={styles.shortDescription}>{buildDescription(effectiveAgent)}</p>
+            {showDraftTestbenchAction ? (
+              <button
+                type="button"
+                className={styles.testbenchButton}
+                onClick={() => navigate(DRAFT_TESTBENCH_PATH)}
+              >
+                <FlaskConical size={15} />
+                Открыть стенд
+              </button>
+            ) : null}
           </div>
         </div>
-
-        <div className={styles.tabsSticky}>
-          <div className={styles.tabsRow} role="tablist" aria-label="Вкладки агента">
-            {TABS.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={activeTab === tab.id}
-                className={`${styles.tabButton} ${activeTab === tab.id ? styles.tabButtonActive : ''}`}
-                onClick={() => onTabChange(tab.id)}
-              >
-                <tab.icon size={14} />
-                {tab.label}
-              </button>
-            ))}
-          </div>
+      )}
+      ariaLabel="Детали агента"
+      closeLabel="Закрыть панель"
+      restoreFocusTarget={() => openerRef.current}
+      inline
+      modalType="non-modal"
+      headerActions={(
+        <div
+          className={styles.resizeHandle}
+          onMouseDown={handleResizeStart}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Изменить ширину панели деталей"
+        />
+      )}
+      headerClassName={styles.drawerHeader}
+      drawerClassName={cspClassName(
+        { '--agent-details-drawer-width': `${width}px` },
+        styles.drawer,
+      )}
+    >
+      <div className={styles.tabsSticky}>
+        <div className={styles.tabsRow} role="tablist" aria-label="Вкладки агента">
+          {TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              className={`${styles.tabButton} ${activeTab === tab.id ? styles.tabButtonActive : ''}`}
+              onClick={() => onTabChange(tab.id)}
+            >
+              <tab.icon size={14} />
+              {tab.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -587,6 +589,6 @@ export const AgentDetailsDrawer: FC<AgentDetailsDrawerProps> = ({
           <RunTabContent agent={effectiveAgent} />
         )}
       </div>
-    </aside>
+    </DetailsDrawer>
   );
 };

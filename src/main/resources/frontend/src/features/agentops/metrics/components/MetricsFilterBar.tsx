@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Filter, RefreshCw, RotateCcw } from 'lucide-react';
-import { Button, Drawer } from '../../../../components';
+import { Button, DetailsDrawer } from '../../../../components';
 import styles from './MetricsPlatform.module.css';
 
 interface MetricsFilterBarProps {
@@ -78,12 +78,13 @@ export const MetricsFilterBar = ({
         {appliedFilters ? <div className={styles.appliedFilters}>{appliedFilters}</div> : null}
       </section>
       {advancedFilters ? (
-        <Drawer
-          isOpen={advancedOpen}
-          onClose={() => setAdvancedOpen(false)}
+        <DetailsDrawer
+          open={advancedOpen}
+          onOpenChange={setAdvancedOpen}
+          modalType="modal"
           title="Дополнительные фильтры"
           width="420px"
-          footer={(
+          actions={(
             <div className={styles.filterActions}>
               {onReset && showReset ? <Button appearance="secondary" onClick={onReset}>Сбросить</Button> : null}
               <Button
@@ -100,7 +101,7 @@ export const MetricsFilterBar = ({
           )}
         >
           <div className={styles.drawerFields}>{advancedFilters}</div>
-        </Drawer>
+        </DetailsDrawer>
       ) : null}
     </>
   );

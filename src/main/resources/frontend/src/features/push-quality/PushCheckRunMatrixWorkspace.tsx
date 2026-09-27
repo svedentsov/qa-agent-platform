@@ -16,6 +16,7 @@ import React, {
   useState,
   type CSSProperties,
 } from 'react';
+import { DetailsDrawer } from '../../components/details-drawer/DetailsDrawer';
 import { SearchInput } from '../../components/SearchInput';
 import { FilterField, FilterSelect } from '../../components/table-toolbar';
 import { ToggleGroup } from '../../components/toggle-group';
@@ -76,6 +77,7 @@ const EVALUATOR_ROWS_PAGE_SIZE = 200;
 const MAX_RUNS = 16;
 const TREND_METRIC = 'batch_quality_score';
 const COMPACT_RAIL_QUERY = '(max-width: 767px)';
+const FLOATING_RAIL_QUERY = '(max-width: 900px)';
 
 const finite = (value: number | null | undefined): value is number => (
   typeof value === 'number' && Number.isFinite(value)
@@ -110,6 +112,10 @@ const formatDelta = (value: number | null | undefined): string => {
 
 const compactRailViewport = (): boolean => (
   typeof window !== 'undefined' && window.matchMedia(COMPACT_RAIL_QUERY).matches
+);
+
+const floatingRailViewport = (): boolean => (
+  typeof window !== 'undefined' && window.matchMedia(FLOATING_RAIL_QUERY).matches
 );
 
 const listPushCheckMatrixHistory = async (projectId: string) => {
@@ -269,6 +275,7 @@ export const PushCheckRunMatrixWorkspace: React.FC = () => {
     () => new URLSearchParams(search).get('changesOnly') === 'true',
   );
   const [compactRail, setCompactRail] = useState(compactRailViewport);
+  const [floatingRail, setFloatingRail] = useState(floatingRailViewport);
   const [selectedEvaluatorCode, setSelectedEvaluatorCode] = useState<string | null>(null);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [railOpen, setRailOpen] = useState(() => !compactRailViewport());
@@ -276,8 +283,6 @@ export const PushCheckRunMatrixWorkspace: React.FC = () => {
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
   const [expandedFamilies, setExpandedFamilies] = useState<Set<string>>(() => new Set());
   const matrixScrollerRef = useRef<HTMLDivElement | null>(null);
-  const detailRailRef = useRef<HTMLElement | null>(null);
-  const detailCloseRef = useRef<HTMLButtonElement | null>(null);
   const railReturnFocusRef = useRef<HTMLElement | null>(null);
 
   const replaceFilters = useCallback((overrides: Partial<{
@@ -363,16 +368,19 @@ export const PushCheckRunMatrixWorkspace: React.FC = () => {
       setCompactRail(event.matches);
       if (event.matches) setRailOpen(false);
     };
+    const floatingMedia = window.matchMedia(FLOATING_RAIL_QUERY);
+    const handleFloatingChange = (event: MediaQueryListEvent) => {
+      setFloatingRail(event.matches);
+    };
     setCompactRail(media.matches);
+    setFloatingRail(floatingMedia.matches);
     media.addEventListener('change', handleChange);
-    return () => media.removeEventListener('change', handleChange);
+    floatingMedia.addEventListener('change', handleFloatingChange);
+    return () => {
+      media.removeEventListener('change', handleChange);
+      floatingMedia.removeEventListener('change', handleFloatingChange);
+    };
   }, []);
-
-  useEffect(() => {
-    if (!compactRail || !railOpen) return;
-    const frame = window.requestAnimationFrame(() => detailCloseRef.current?.focus());
-    return () => window.cancelAnimationFrame(frame);
-  }, [compactRail, railOpen]);
 
   const dateWindow = useMemo(() => {
     const to = new Date(windowTo);
@@ -677,30 +685,14 @@ export const PushCheckRunMatrixWorkspace: React.FC = () => {
     railReturnFocusRef.current = opener;
     setRailOpen(true);
   };
-  const closeRail = () => {
-    setRailOpen(false);
-    window.requestAnimationFrame(() => railReturnFocusRef.current?.focus());
+  const handleRailOpenChange = (open: boolean) => {
+    setRailOpen(open);
+    if (!open && !compactRail) {
+      window.requestAnimationFrame(() => railReturnFocusRef.current?.focus());
+    }
   };
-  const handleRailKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      closeRail();
-      return;
-    }
-    if (!compactRail || event.key !== 'Tab') return;
-    const focusable = [...(detailRailRef.current?.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
-    ) ?? [])].filter(element => element.getClientRects().length > 0);
-    if (focusable.length === 0) return;
-    const first = focusable[0]!;
-    const last = focusable.at(-1)!;
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
+  const closeRail = () => {
+    handleRailOpenChange(false);
   };
   const handleCellKeyDown = (
     event: React.KeyboardEvent<HTMLButtonElement>,
@@ -1244,30 +1236,37 @@ export const PushCheckRunMatrixWorkspace: React.FC = () => {
             </footer>
           </section>
 
-          <aside
-            ref={detailRailRef}
-            className={styles.detailRail}
-            data-testid="check-run-matrix-detail"
-            role={compactRail ? 'dialog' : 'complementary'}
-            aria-modal={compactRail ? true : undefined}
-            aria-label="Детали выбранной ячейки"
-            aria-hidden={!railOpen}
-            onKeyDown={handleRailKeyDown}
-          >
-            <header className={styles.railHeader}>
-              <div>
+          <DetailsDrawer
+            open={railOpen}
+            onOpenChange={handleRailOpenChange}
+            title={(
+              <div className={styles.railTitle}>
                 <h2>{selectedRow?.evaluatorCode ?? 'Проверка не выбрана'}</h2>
                 <p>{selectedRow?.evaluatorName ?? 'Выберите ячейку матрицы'}</p>
               </div>
-              <PushSemanticButton
-                ref={detailCloseRef}
-                type="button"
-                aria-label="Закрыть детали"
-                onClick={closeRail}
-              >
-                <PanelRightClose aria-hidden="true" />
-              </PushSemanticButton>
-            </header>
+            )}
+            actions={selectedRow && selectedPoint && selectedRun ? (
+              <div className={styles.railActions}>
+                {selectedAuditHref && <PushButton as="a" href={selectedAuditHref} icon={<ExternalLink aria-hidden="true" />}>Открыть аудит</PushButton>}
+                {selectedEvaluatorHref && <PushButton as="a" appearance="secondary" href={selectedEvaluatorHref}>Открыть проверку</PushButton>}
+                {selectedRowHref && <PushButton as="a" appearance="subtle" href={selectedRowHref}>Показать строки</PushButton>}
+              </div>
+            ) : undefined}
+            position="end"
+            size="small"
+            width={360}
+            modalType={compactRail ? 'modal' : 'non-modal'}
+            semanticRole={compactRail ? 'dialog' : 'complementary'}
+            inline={!floatingRail}
+            manageFocus={compactRail}
+            restoreFocusTarget={() => railReturnFocusRef.current}
+            closeLabel="Закрыть детали"
+            ariaLabel="Детали выбранной ячейки"
+            headerClassName={styles.railHeader}
+            footerClassName={styles.railFooter}
+            drawerClassName={styles.detailDrawer}
+            testId="check-run-matrix-detail"
+          >
             {selectedRow && selectedPoint && selectedRun ? (
               <>
                 <div className={styles.railBadges}>
@@ -1392,16 +1391,11 @@ export const PushCheckRunMatrixWorkspace: React.FC = () => {
                     </section>
                   )}
                 </div>
-                <footer className={styles.railActions}>
-                  {selectedAuditHref && <PushButton as="a" href={selectedAuditHref} icon={<ExternalLink aria-hidden="true" />}>Открыть аудит</PushButton>}
-                  {selectedEvaluatorHref && <PushButton as="a" appearance="secondary" href={selectedEvaluatorHref}>Открыть проверку</PushButton>}
-                  {selectedRowHref && <PushButton as="a" appearance="subtle" href={selectedRowHref}>Показать строки</PushButton>}
-                </footer>
               </>
             ) : (
               <div className={styles.railEmpty}>Выберите ячейку, чтобы увидеть coverage, строки и версию проверки.</div>
             )}
-          </aside>
+          </DetailsDrawer>
         </div>
       </div>
     </PushQualitySectionShell>

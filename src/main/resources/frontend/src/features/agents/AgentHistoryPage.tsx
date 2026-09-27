@@ -5,7 +5,7 @@ import { useAgentHistoryStore } from './useAgentHistoryStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useRouter } from '../../hooks/useRouter';
 import { formatDateTime } from '../../utils/formatters';
-import { Button, Drawer, Heading, PageState, SectionHeader } from '../../components';
+import { Button, DetailsDrawer, Heading, PageState, SectionHeader } from '../../components';
 import {
   ColumnDef,
   DataTable,
@@ -55,9 +55,10 @@ const ExecutionDetailPanel: FC<{
   onClose: () => void;
 }> = ({ execution, onClose }) => {
   return (
-    <Drawer
-      isOpen
-      onClose={onClose}
+    <DetailsDrawer
+      open
+      onOpenChange={(open) => { if (!open) onClose(); }}
+      modalType="modal"
       title={<span className={styles.detailTitle}><Bot size={18} aria-hidden="true" /> {execution.agentName}</span>}
       ariaLabel={`Детали запуска агента ${execution.agentName}`}
       width="720px"
@@ -119,7 +120,7 @@ const ExecutionDetailPanel: FC<{
           </div>
         )}
       </div>
-    </Drawer>
+    </DetailsDrawer>
   );
 };
 

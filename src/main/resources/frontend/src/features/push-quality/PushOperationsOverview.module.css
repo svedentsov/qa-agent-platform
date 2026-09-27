@@ -14,9 +14,9 @@
   --overview-panel-header-height: 44px;
 
   box-sizing: border-box;
-  width: min(100%, 1520px);
+  width: 100%;
   min-width: 0;
-  margin: 0 auto;
+  margin: 0;
   padding: 20px var(--page-side-padding) 40px;
 }
 

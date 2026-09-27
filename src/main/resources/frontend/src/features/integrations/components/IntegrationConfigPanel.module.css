@@ -1,48 +1,3 @@
-.overlay {
-    position: fixed;
-    inset: 0;
-    background-color: transparent;
-    z-index: 19;
-    opacity: 0;
-    visibility: hidden;
-    backdrop-filter: none;
-}
-
-.overlay.visible {
-    opacity: 1;
-    visibility: visible;
-}
-
-.panel {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: 500px;
-    background-color: hsl(var(--background));
-    border-left: 1px solid hsl(var(--border));
-    box-shadow: none;
-    z-index: 20;
-    display: flex;
-    flex-direction: column;
-    transform: translateX(100%);
-    will-change: transform;
-}
-
-.panel.open {
-    transform: translateX(0);
-}
-
-.header {
-    padding: 0.75rem 1rem;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 1px solid hsl(var(--border));
-    height: 60px;
-    box-sizing: border-box;
-}
-
 .headerLeft {
     display: flex;
     gap: 1rem;
@@ -78,7 +33,7 @@
     color: hsl(var(--muted-foreground));
 }
 
-.closeButton, .iconActionBtn {
+.iconActionBtn {
     background: transparent;
     border: none;
     color: hsl(var(--muted-foreground));
@@ -91,20 +46,13 @@
     justify-content: center;
 }
 
-.closeButton:hover {
-    background-color: hsl(var(--secondary));
-    color: hsl(var(--foreground));
-}
-
 .iconActionBtn:hover {
     background-color: hsl(var(--destructive) / 0.1);
     color: hsl(var(--destructive));
 }
 
 .body {
-    flex-grow: 1;
-    overflow-y: auto;
-    padding: 1.5rem;
+    min-width: 0;
 }
 
 .formContent {
@@ -205,15 +153,6 @@
     align-items: center;
     height: 100%;
     color: hsl(var(--muted-foreground));
-}
-
-.footer {
-    padding: 1.25rem 1.5rem;
-    border-top: 1px solid hsl(var(--border));
-    background-color: hsl(var(--background));
-    position: sticky;
-    bottom: 0;
-    z-index: 5;
 }
 
 .submitButton {

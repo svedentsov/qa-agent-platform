@@ -37,6 +37,7 @@ import {
   getPushHumanSummaryUrl,
 } from './api';
 import { PushDataTable } from './PushDataTable';
+import { PushEvaluatorRerunPicker } from './PushEvaluatorRerunPicker';
 import { PushFindingsFilters } from './PushFindingsFilters';
 import { PushScoreBadge } from './PushScoreBadge';
 import { savePushDownload } from './pushQualityDownloads';
@@ -52,6 +53,7 @@ import {
 } from './pushQualityLabels';
 import { pushIdentityQuery, pushQualityKeys } from './pushQualityQueryKeys';
 import { buildPushQualityRowNextRoute } from './pushQualityRowNextRoute';
+import { usePushEvaluatorRerunAction } from './usePushEvaluatorRerunAction';
 import styles from './PushQualityPage.module.css';
 
 const MAX_PAGE_SIZE = 200;
@@ -97,6 +99,7 @@ export const PushFindingsTable: React.FC<Props> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [downloadBusy, setDownloadBusy] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [rerunPickerOpen, setRerunPickerOpen] = useState(false);
   const filters = controlledFilters ?? localFilters;
   const columns = useMemo<ColumnDef<PushEvaluationRow>[]>(() => [
     {
@@ -261,14 +264,29 @@ export const PushFindingsTable: React.FC<Props> = ({
   const openRowInNewTab = useCallback((row: PushEvaluationRow) => {
     window.open(rowDetailHref(row), '_blank', 'noopener,noreferrer');
   }, [rowDetailHref]);
+  const { getRerunActionItems, runAuditRerun } = usePushEvaluatorRerunAction(runId);
   const getRowActionItems = useCallback((
     row: PushEvaluationRow,
-  ): ContextMenuItem[] => [{
-    key: 'open',
-    label: 'Открыть оценку',
-    icon: <ExternalLink />,
-    onClick: () => openRow(row),
-  }], [openRow]);
+  ): ContextMenuItem[] => {
+    const navigationItems: ContextMenuItem[] = [{
+      key: 'open',
+      label: 'Открыть оценку',
+      icon: <ExternalLink />,
+      onClick: () => openRow(row),
+    }];
+    return [
+      ...navigationItems,
+      {
+        key: 'row-command-divider',
+        label: '-',
+        type: 'divider',
+      },
+      ...getRerunActionItems(
+        filters.evaluatorCode,
+        () => setRerunPickerOpen(true),
+      ),
+    ];
+  }, [filters.evaluatorCode, getRerunActionItems, openRow]);
 
   useEffect(() => {
     if (controlledFilters) {
@@ -587,8 +605,8 @@ export const PushFindingsTable: React.FC<Props> = ({
             <PushFeedbackBanner intent="warning" data-push-stale-snapshot-banner>
               <PushFeedbackBody>
                 Доступна новая версия результата. Таблица, диаграммы и экспорт
-                пока остаются согласованными со старым снимком; используйте
-                «Обновить снимок» для явного перехода.
+                пока остаются согласованными со старым снимком; перезагрузите
+                страницу для перехода на новый срез.
               </PushFeedbackBody>
             </PushFeedbackBanner>
           )}
@@ -682,6 +700,13 @@ export const PushFindingsTable: React.FC<Props> = ({
           />
         </>
       )}
+      <PushEvaluatorRerunPicker
+        runId={runId}
+        isOpen={rerunPickerOpen}
+        initialEvaluatorCode={filters.evaluatorCode}
+        onClose={() => setRerunPickerOpen(false)}
+        onRun={runAuditRerun}
+      />
     </section>
   );
 };

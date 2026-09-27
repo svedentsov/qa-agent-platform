@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useRouter } from '../../../../hooks/useRouter';
@@ -392,6 +392,30 @@ describe('EvidenceTracePage', () => {
     expect(screen.getByText('1 / 0 / 0 из 1')).toBeTruthy();
     expect(screen.getByText('0 / 0 / 1 из 1')).toBeTruthy();
     expect(screen.getAllByText('req_8.1.2').length).toBeGreaterThan(0);
+  });
+
+  it('keeps the inline inspector nonmodal and clears the selected evidence on close', async () => {
+    const user = userEvent.setup();
+    const { navigate } = mockPage('?runId=run-1&selectedEvidenceId=link-2');
+
+    render(<EvidenceTracePage />);
+
+    const inspector = screen.getByRole('complementary', {
+      name: 'Инспектор доказательств',
+    });
+    expect(inspector.getAttribute('data-inline')).toBe('true');
+    expect(document.querySelector('[data-details-drawer-backdrop="true"]')).toBeNull();
+    expect(document.body.classList.contains('qa-body-scroll-locked')).toBe(false);
+    expect(within(inspector).getByText('Покрытие по типам связей')).toBeTruthy();
+
+    await user.click(within(inspector).getByRole('button', { name: 'Закрыть выбор' }));
+
+    const navigatedPath = navigate.mock.calls.at(-1)?.[0];
+    expect(navigatedPath).toContain('/agentops/evidence-trace');
+    expect(navigatedPath).not.toContain('selectedEvidenceId=');
+    expect(screen.getByRole('complementary', {
+      name: 'Инспектор доказательств',
+    })).toBeTruthy();
   });
 
   it('обновляет выбранное доказательство при клике по проблемной связи', async () => {

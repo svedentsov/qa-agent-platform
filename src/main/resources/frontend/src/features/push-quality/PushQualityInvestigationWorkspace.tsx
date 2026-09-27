@@ -8,7 +8,6 @@ import {
   Copy,
   ExternalLink,
   Info,
-  PanelRightClose,
   RefreshCw,
   RotateCcw,
   TableProperties,
@@ -1661,16 +1660,6 @@ export const PushQualityInvestigationWorkspace: React.FC = () => {
               minimumMainWidth={720}
               maximumRailWidth={520}
             />
-            {compactEvidence && (
-              <PushButton
-                className={styles.evidenceBackdrop}
-                appearance="transparent"
-                icon={<PanelRightClose aria-hidden="true" />}
-                tabIndex={-1}
-                aria-label="Закрыть панель доказательств"
-                onClick={closeEvidence}
-              />
-            )}
           </>
         ) : content}
       </main>

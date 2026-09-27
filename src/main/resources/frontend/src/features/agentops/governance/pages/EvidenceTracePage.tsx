@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useRouter } from '../../../../hooks/useRouter';
+import { DetailsDrawer } from '../../../../components/details-drawer';
 import { useBulkUpdateEvidenceLinkReview, useEvidenceTrace, useUpdateEvidenceLinkReview } from '../hooks/useAgentOpsGovernanceQueries';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import {
@@ -1156,17 +1157,29 @@ export const EvidenceTracePage: React.FC = () => {
             </section>
           </div>
 
-          <aside className={styles.evidenceTraceInspector}>
-            <div className={styles.evidenceTraceInspectorTop}>
+          <DetailsDrawer
+            open
+            inline
+            modalType="non-modal"
+            semanticRole="complementary"
+            ariaLabel="Инспектор доказательств"
+            title={(
               <div>
                 <span className={styles.evidenceTraceEyebrow}>Выбрана метрика</span>
                 <h2>{displayMetricName(metric?.metricCode, metric?.metricName)}</h2>
               </div>
-              <Button type="button" className={styles.evidenceTraceIconButton} onClick={() => updateQuery({ selectedEvidenceId: undefined }, false)} title="Закрыть выбор">
-                <XCircle size={16} />
-              </Button>
-            </div>
-
+            )}
+            closeLabel="Закрыть выбор"
+            closeButtonClassName={styles.evidenceTraceIconButton}
+            headerClassName={`${styles.evidenceTraceInspectorTop} ${styles.evidenceTraceInspectorHeader}`}
+            drawerClassName={styles.evidenceTraceInspector}
+            onOpenChange={(open) => {
+              if (!open) updateQuery({ selectedEvidenceId: undefined }, false);
+            }}
+            manageFocus={false}
+            dismissOnEscape={false}
+          >
+            <div className={styles.evidenceTraceInspectorContent}>
             <div className={styles.evidenceTraceMetricScore}>
               <span className={styles.evidenceTraceMetricIcon}><GitBranch size={20} /></span>
               <div>
@@ -1439,7 +1452,8 @@ export const EvidenceTracePage: React.FC = () => {
                 Открыть ревью
               </Button>
             </section>
-          </aside>
+            </div>
+          </DetailsDrawer>
         </div>
       </div>
     </AgentOpsGovernanceTemplate>

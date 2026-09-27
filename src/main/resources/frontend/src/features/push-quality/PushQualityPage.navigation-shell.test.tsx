@@ -4,11 +4,15 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  draft,
+  getPushApi,
   project,
   renderPage,
 } from './PushQualityPage.testHarness';
+
+const pushApi = getPushApi();
 
 describe('PushQualityPage navigation shell', () => {
   beforeEach(() => {
@@ -63,8 +67,8 @@ describe('PushQualityPage navigation shell', () => {
     const dictionariesTab = within(tabList).getByRole('tab', {
       name: 'Справочники',
     });
-    const uploadButton = screen.getByRole('button', {
-      name: 'Загрузить файл',
+    const newAuditButton = screen.getByRole('button', {
+      name: 'Новый аудит',
     });
     const navigationRow = sectionNav.parentElement;
     const pageHeader = document.querySelector(
@@ -140,10 +144,10 @@ describe('PushQualityPage navigation shell', () => {
     expect(navigationRow?.getAttribute('data-push-quality-navigation-row'))
       .toBe('true');
     expect(navigationRow?.contains(sidebarToggle)).toBe(false);
-    expect(navigationRow?.contains(uploadButton)).toBe(true);
-    expect(uploadButton.querySelector('svg.lucide-file-up')).toBeTruthy();
+    expect(navigationRow?.contains(newAuditButton)).toBe(true);
+    expect(newAuditButton.querySelector('svg.lucide-plus')).toBeTruthy();
     expect(
-      sectionNav.compareDocumentPosition(uploadButton)
+      sectionNav.compareDocumentPosition(newAuditButton)
       & Node.DOCUMENT_POSITION_FOLLOWING,
     ).not.toBe(0);
 
@@ -196,6 +200,34 @@ describe('PushQualityPage navigation shell', () => {
       expect(new URLSearchParams(window.location.search).get('projectId'))
         .toBe(project.id);
     });
+  });
+
+  it('keeps only the selected-file navigation and its start action on an uploaded draft', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      `/ai-agent-testing/push-quality/${draft.runId}?projectId=${project.id}`,
+    );
+    vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue(draft);
+
+    renderPage(draft.runId);
+
+    const fileNavigation = await screen.findByRole('navigation', {
+      name: 'Разделы выбранного файла',
+    });
+
+    expect(screen.queryByRole('navigation', {
+      name: 'Разделы аудита push-контента',
+    })).toBeNull();
+    expect(within(fileNavigation).getAllByRole('link').map(link => (
+      link.textContent?.trim()
+    ))).toEqual(['Обзор']);
+    const startAction = screen.getByRole('button', {
+      name: 'Запустить аудит',
+    });
+    expect(startAction.closest(
+      '[data-push-quality-file-context-navigation="true"]',
+    )).toBe(fileNavigation.parentElement);
   });
 
   it('opens an overview destination from the shared option layer', async () => {

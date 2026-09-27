@@ -1,5 +1,5 @@
 import React, { FC, useState, useEffect, useMemo } from 'react';
-import { X, Loader2, Save, Settings } from 'lucide-react';
+import { Loader2, Save, Settings } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api, SystemSettingsMap } from '../../../api';
@@ -10,6 +10,7 @@ import {
     DEFAULT_VALUES,
 } from '../config/config.constants';
 import { validateField } from '../config/config.validation';
+import { DetailsDrawer } from '../../../components';
 import styles from './KnowledgeConfigPanel.module.css';
 
 interface KnowledgeConfigPanelProps {
@@ -54,23 +55,16 @@ export const KnowledgeConfigPanel: FC<KnowledgeConfigPanelProps> = ({
         }
     }, [isOpen, serverSettings]);
 
-    // Handle escape key and animation
+    // Keep the field-label entrance timing when the shared drawer opens.
     useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && isOpen) {
-                onClose();
-            }
-        };
         if (isOpen) {
-            document.addEventListener('keydown', handleKeyDown);
             setAnimationReady(false);
             const timer = setTimeout(() => setAnimationReady(true), 450);
             return () => {
-                document.removeEventListener('keydown', handleKeyDown);
                 clearTimeout(timer);
             };
         }
-    }, [isOpen, onClose]);
+    }, [isOpen]);
 
     const saveMutation = useMutation({
         mutationFn: async (changes: SystemSettingsMap) => {
@@ -158,25 +152,46 @@ export const KnowledgeConfigPanel: FC<KnowledgeConfigPanelProps> = ({
     }
 
     return (
-        <>
-            <div className={`${styles.overlay} ${isOpen ? styles.visible : ''}`} onClick={onClose} />
-            <div className={`${styles.panel} ${isOpen ? styles.open : ''}`}>
-                <div className={styles.header}>
-                    <div className={styles.headerLeft}>
-                        <div className={styles.iconBox}>
-                            <Settings size={20} strokeWidth={1.5} />
-                        </div>
-                        <div className={styles.titleRow}>
-                            <h3 className={styles.title}>Конфигурация</h3>
-                            <span className={styles.category}>База знаний</span>
-                        </div>
+        <DetailsDrawer
+            open={isOpen}
+            onOpenChange={(open) => { if (!open) onClose(); }}
+            modalType="modal"
+            width="500px"
+            title={
+                <div className={styles.headerLeft}>
+                    <div className={styles.iconBox}>
+                        <Settings size={20} strokeWidth={1.5} aria-hidden="true" />
                     </div>
-                    <button className={styles.closeButton} onClick={onClose}>
-                        <X size={20} />
-                    </button>
+                    <div className={styles.titleRow}>
+                        <h3 className={styles.title}>Конфигурация</h3>
+                        <span className={styles.category}>База знаний</span>
+                    </div>
                 </div>
-
-                <div className={`${styles.body} customScrollbar`}>
+            }
+            ariaLabel="Конфигурация базы знаний"
+            actions={(
+                <>
+                    <button
+                        className={styles.resetButton}
+                        onClick={handleReset}
+                        disabled={isSaving || isLoading}
+                        type="button"
+                    >
+                        Сбросить
+                    </button>
+                    <button
+                        className={styles.submitButton}
+                        onClick={handleSave}
+                        disabled={isSaving || isLoading || !hasChanges || hasErrors}
+                        type="button"
+                    >
+                        {isSaving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
+                        Сохранить
+                    </button>
+                </>
+            )}
+        >
+                <div className={styles.body}>
                     {isLoading ? (
                         <div className={styles.loadingState}>
                             <Loader2 className="animate-spin" size={32} />
@@ -295,25 +310,6 @@ export const KnowledgeConfigPanel: FC<KnowledgeConfigPanelProps> = ({
                     )}
                 </div>
 
-                <div className={styles.footer}>
-                    <button
-                        className={styles.resetButton}
-                        onClick={handleReset}
-                        disabled={isSaving || isLoading}
-                        type="button"
-                    >
-                        Сбросить
-                    </button>
-                    <button
-                        className={styles.submitButton}
-                        onClick={handleSave}
-                        disabled={isSaving || isLoading || !hasChanges || hasErrors}
-                    >
-                        {isSaving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
-                        Сохранить
-                    </button>
-                </div>
-            </div>
-        </>
+        </DetailsDrawer>
     );
 };

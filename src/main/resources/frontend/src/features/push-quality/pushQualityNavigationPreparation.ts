@@ -1,0 +1,965 @@
+import type {
+  QueryClient,
+  QueryKey,
+} from '@tanstack/react-query';
+import { loadRouteModuleWithRecovery } from '../../routing/routeModuleRecovery';
+import { useTestCasesStore } from '../tms/useTestCasesStore';
+import type { PushQualityPreparedRoute } from './pushQualityRoutes';
+
+type TimedPushQualityRoute = 'operations' | 'overview';
+type PreparedWindowContext = {
+  hash?: string;
+  window?: object;
+};
+
+let preparedWindowTo = new WeakMap<object, Map<string, string>>();
+
+const currentWindow = (): object => (
+  typeof window === 'undefined' ? globalThis : window
+);
+
+const currentHash = (): string => (
+  typeof window === 'undefined' ? '' : window.location.hash
+);
+
+const windowReservationKey = (
+  kind: TimedPushQualityRoute,
+  pathname: string,
+  search: string,
+  hash: string,
+): string => `${kind}:${pathname}${search}${hash}`;
+
+const reservationsFor = (owner: object): Map<string, string> => {
+  const current = preparedWindowTo.get(owner);
+  if (current) return current;
+  const created = new Map<string, string>();
+  preparedWindowTo.set(owner, created);
+  return created;
+};
+
+export const reservePreparedPushQualityWindowTo = (
+  kind: TimedPushQualityRoute,
+  pathname: string,
+  search: string,
+  value = new Date().toISOString(),
+  context: PreparedWindowContext = {},
+): string => {
+  const reservations = reservationsFor(context.window ?? currentWindow());
+  const key = windowReservationKey(
+    kind,
+    pathname,
+    search,
+    context.hash ?? currentHash(),
+  );
+  reservations.set(key, value);
+  if (reservations.size > 8) {
+    const oldest = reservations.keys().next().value;
+    if (oldest) reservations.delete(oldest);
+  }
+  return value;
+};
+
+export const getPreparedPushQualityWindowTo = (
+  kind: TimedPushQualityRoute,
+  pathname: string,
+  search: string,
+  context: PreparedWindowContext = {},
+): string => reservationsFor(context.window ?? currentWindow()).get(
+  windowReservationKey(
+    kind,
+    pathname,
+    search,
+    context.hash ?? currentHash(),
+  ),
+) ?? new Date().toISOString();
+
+export const clearPreparedPushQualityWindowsForTests = (): void => {
+  preparedWindowTo = new WeakMap<object, Map<string, string>>();
+};
+
+const ensureQuery = async <T>(
+  queryClient: QueryClient,
+  queryKey: QueryKey,
+  queryFn: () => Promise<T>,
+): Promise<T | undefined> => {
+  try {
+    return await queryClient.ensureQueryData({
+      queryKey,
+      queryFn,
+      retry: false,
+    });
+  } catch {
+    // The target owns its normal error state. Preparation only prevents a
+    // successful navigation from flashing an avoidable loading placeholder.
+    return undefined;
+  }
+};
+
+type PushProject = {
+  id: string;
+  name: string;
+};
+
+const prepareProject = async (
+  queryClient: QueryClient,
+  route: PushQualityPreparedRoute,
+): Promise<{ projectId: string; projects: PushProject[] }> => {
+  const [{ listPushEvaluationProjects }, queryKeys] = await Promise.all([
+    import('./api'),
+    import('./pushQualityQueryKeys'),
+  ]);
+  const projects = await ensureQuery(
+    queryClient,
+    queryKeys.pushQualityKeys.projects(),
+    listPushEvaluationProjects,
+  ) ?? [];
+  const requested = new URLSearchParams(route.search).get('projectId') ?? '';
+  const stored = useTestCasesStore.getState().selectedProjectId;
+  const projectId = queryKeys.resolvePushQualityProjectId(
+    requested,
+    '',
+    stored,
+    projects,
+  ) || requested || stored || '';
+  return { projectId, projects };
+};
+
+const warmRouteModule = (
+  route: PushQualityPreparedRoute,
+): Promise<unknown> => {
+  switch (route.kind) {
+    case 'overview':
+      return import('./PushOperationsOverviewPage');
+    case 'operations':
+      return import('./PushOperationalDashboardPage');
+    case 'control-room':
+      return import('./PushQualityControlRoomPage');
+    case 'investigation':
+      return import('./PushQualityInvestigationPage');
+    case 'calendar':
+      return import('./PushQualityCalendarPage');
+    case 'dynamics':
+      return import('./PushQualityDynamicsPage');
+    case 'regressions':
+      return import('./PushQualityRegressionPage');
+    case 'efficiency':
+      return import('./PushQualityEfficiencyPage');
+    case 'stability':
+      return import('./PushQualityStabilityPage');
+    case 'transitions':
+      return import('./PushQualityTransitionsPage');
+    case 'health':
+      return import('./PushEvaluatorHealthPage');
+    case 'coverage':
+      return import('./PushCoverageDebuggerPage');
+    case 'matrix':
+      return import('./PushCheckRunMatrixPage');
+    case 'related-issues':
+      return import('./PushProblemAssociationsPage');
+    case 'audits':
+    case 'run':
+      return import('./PushQualityPage');
+    case 'profiles':
+      return import('./PushProfileBuilderPage');
+    case 'evaluators':
+      return import('./PushEvaluatorLibraryPage');
+    case 'datasets':
+      return import('./PushDatasetsPage');
+    case 'evaluator-detail':
+      return import('./PushEvaluatorDetailPage');
+    case 'evaluator-comparison':
+      return import('./PushEvaluatorQualityComparisonPage');
+    case 'annotation-batch':
+      return import('./PushQualityAnnotationPage');
+    case 'references':
+      return import('./PushReferenceSnapshotsPage');
+    case 'dictionaries':
+      return import('./PushDictionariesPage');
+    case 'personalization':
+      return import('./PushPersonalizationLabPage');
+    case 'row-next':
+      return import('./PushQualityRowNextPage');
+    case 'triage':
+      return import('./PushAuditTriagePage');
+  }
+};
+
+const prepareProfiles = async (
+  queryClient: QueryClient,
+  route: PushQualityPreparedRoute,
+  projectId: string,
+): Promise<void> => {
+  if (!projectId) return;
+  const [api, keys, evaluatorApi, qualityKeys] = await Promise.all([
+    import('./pushProfileApi'),
+    import('./pushProfileQueryKeys'),
+    import('./pushEvaluatorApi'),
+    import('./pushQualityQueryKeys'),
+  ]);
+  const work: Array<Promise<unknown>> = [
+    ensureQuery(
+      queryClient,
+      keys.pushProfileKeys.catalog(projectId),
+      () => api.getPushProfileCatalog(projectId),
+    ),
+    ensureQuery(
+      queryClient,
+      keys.pushProfileKeys.capabilities(projectId),
+      () => api.getPushProfileCapabilities(projectId),
+    ),
+  ];
+  if (route.profileDraftId) {
+    work.push(
+      ensureQuery(
+        queryClient,
+        keys.pushProfileKeys.draft(projectId, route.profileDraftId),
+        () => api.getPushProfileDraft(projectId, route.profileDraftId!),
+      ),
+      ensureQuery(
+        queryClient,
+        qualityKeys.pushQualityKeys.evaluatorCatalog(projectId, {
+          limit: 100,
+          lifecycle: 'ACTIVE',
+        }),
+        () => evaluatorApi.listPushEvaluators(projectId, {
+          limit: 100,
+          lifecycle: 'ACTIVE',
+        }),
+      ),
+    );
+  } else if (route.familyId && route.profileVersion) {
+    work.push(
+      ensureQuery(
+        queryClient,
+        keys.pushProfileKeys.version(
+          projectId,
+          route.familyId,
+          route.profileVersion,
+        ),
+        () => api.getPushProfileVersion(
+          projectId,
+          route.familyId!,
+          route.profileVersion!,
+        ),
+      ),
+      ensureQuery(
+        queryClient,
+        keys.pushProfileKeys.versions(projectId, route.familyId),
+        () => api.listPushProfileVersions(projectId, route.familyId!),
+      ),
+      ensureQuery(
+        queryClient,
+        qualityKeys.pushQualityKeys.evaluatorCatalog(projectId, {
+          limit: 100,
+          lifecycle: 'ACTIVE',
+        }),
+        () => evaluatorApi.listPushEvaluators(projectId, {
+          limit: 100,
+          lifecycle: 'ACTIVE',
+        }),
+      ),
+    );
+  } else if (!route.pathname.endsWith('/new')
+    && !route.pathname.endsWith('/new/')) {
+    work.push(ensureQuery(
+      queryClient,
+      keys.pushProfileKeys.families(projectId),
+      () => api.listPushProfileFamilies(projectId),
+    ));
+  }
+  await Promise.all(work);
+};
+
+const DICTIONARY_TYPES = [
+  'COUNTRY_POLICY',
+  'HOLIDAY_POLICY',
+  'LEGAL_REFERENCE',
+  'EMOJI_COMPATIBILITY_POLICY',
+  'PRODUCT_CATALOG',
+  'EDITORIAL_LEXICON',
+  'PAIN_WORD_LIST',
+  'BRAND_DICTIONARY',
+  'WORD_REPLACEMENTS',
+  'EXCEPTIONS',
+  'EMOJI_ALLOWLIST',
+] as const;
+
+const prepareDictionaries = async (
+  queryClient: QueryClient,
+  projectId: string,
+): Promise<void> => {
+  if (!projectId) return;
+  const [api, keys] = await Promise.all([
+    import('./pushProfileApi'),
+    import('./pushProfileQueryKeys'),
+  ]);
+  await Promise.all([
+    ensureQuery(
+      queryClient,
+      keys.pushProfileKeys.catalog(projectId),
+      () => api.getPushProfileCatalog(projectId),
+    ),
+    ensureQuery(
+      queryClient,
+      keys.pushProfileKeys.capabilities(projectId),
+      () => api.getPushProfileCapabilities(projectId),
+    ),
+    ensureQuery(
+      queryClient,
+      keys.pushProfileKeys.dictionaries(projectId),
+      () => api.listPushProjectDictionaries(projectId),
+    ),
+    ...DICTIONARY_TYPES.map(type => ensureQuery(
+      queryClient,
+      keys.pushProfileKeys.dictionaryVersions(projectId, type),
+      () => api.listPushProjectDictionaryVersions(projectId, type),
+    )),
+  ]);
+};
+
+const prepareReferences = async (
+  queryClient: QueryClient,
+  projectId: string,
+): Promise<void> => {
+  if (!projectId) return;
+  const [api, keys] = await Promise.all([
+    import('./api'),
+    import('./pushQualityQueryKeys'),
+  ]);
+  await ensureQuery(
+    queryClient,
+    keys.pushQualityKeys.referenceSnapshots(projectId),
+    () => api.listPushReferenceSnapshots(projectId),
+  );
+};
+
+const preparePersonalization = async (
+  queryClient: QueryClient,
+  projectId: string,
+): Promise<void> => {
+  if (!projectId) return;
+  const [api, keys] = await Promise.all([
+    import('./api'),
+    import('./pushQualityQueryKeys'),
+  ]);
+  await Promise.all([
+    ensureQuery(
+      queryClient,
+      keys.pushQualityKeys.personalizationContexts(projectId),
+      () => api.listPushUserContexts(projectId),
+    ),
+    ensureQuery(
+      queryClient,
+      keys.pushQualityKeys.personalizationActions(projectId),
+      () => api.listPushPersonalizationActions(projectId),
+    ),
+    ensureQuery(
+      queryClient,
+      keys.pushQualityKeys.personalizationExperiments(projectId),
+      () => api.listPushPersonalizationExperiments(projectId),
+    ),
+  ]);
+};
+
+const prepareEvaluatorLibrary = async (
+  queryClient: QueryClient,
+  _route: PushQualityPreparedRoute,
+  projectId: string,
+): Promise<void> => {
+  const [{ pushEvaluatorCatalogQuery }, { useUserStore }] = await Promise.all([
+    import('./pushEvaluatorCatalogQuery'), import('../../state/useUserStore'),
+  ]);
+  const options = pushEvaluatorCatalogQuery(useUserStore.getState().user, projectId);
+  if (!options.enabled) return;
+  await ensureQuery(
+    queryClient,
+    options.queryKey,
+    options.queryFn,
+  );
+};
+
+const prepareEvaluatorDetail = async (
+  queryClient: QueryClient,
+  projectId: string,
+  evaluatorCode: string,
+): Promise<void> => {
+  if (!projectId || !evaluatorCode) return;
+  const [{ pushEvaluatorDefinitionQuery }, { useUserStore }] = await Promise.all([
+    import('./pushEvaluatorDefinitionQuery'), import('../../state/useUserStore'),
+  ]);
+  const options = pushEvaluatorDefinitionQuery(useUserStore.getState().user, projectId, evaluatorCode);
+  await ensureQuery(
+    queryClient,
+    options.queryKey,
+    options.queryFn,
+  );
+};
+
+const prepareDatasets = async (
+  queryClient: QueryClient,
+  route: PushQualityPreparedRoute,
+  projectId: string,
+): Promise<void> => {
+  if (!projectId) return;
+  const [store, keys, datasetRoute] = await Promise.all([
+    import('./pushDatasetMvpStore'),
+    import('./pushQualityQueryKeys'),
+    import('./pushDatasetRoute'),
+  ]);
+  const match = datasetRoute.matchPushDatasetRoute(route.pathname);
+  if (!match) return;
+  if (match.kind === 'catalog') {
+    await ensureQuery(
+      queryClient,
+      keys.pushQualityKeys.datasets(projectId),
+      () => store.listPushDatasetsMvp(projectId),
+    );
+    return;
+  }
+
+  if (match.kind === 'item') {
+    await ensureQuery(
+      queryClient,
+      keys.pushQualityKeys.dataset(projectId, match.datasetId),
+      () => store.getPushDatasetMvp(projectId, match.datasetId),
+    );
+    return;
+  }
+
+  const [api, profilePublicationApi] = await Promise.all([
+    import('./api'),
+    import('./pushEvaluatorProfileV1Api'),
+  ]);
+  const [dataset, profiles] = await Promise.all([
+    ensureQuery(
+      queryClient,
+      keys.pushQualityKeys.dataset(projectId, match.datasetId),
+      () => store.getPushDatasetMvp(projectId, match.datasetId),
+    ),
+    ensureQuery(
+      queryClient,
+      ['push-dataset-profiles', projectId],
+      () => api.listPushEvaluationProfiles(projectId),
+    ),
+    ensureQuery(
+      queryClient,
+      ['push-dataset-revisions', projectId, match.datasetId],
+      () => store.listPushDatasetRevisions(projectId, match.datasetId),
+    ),
+    ensureQuery(
+      queryClient,
+      ['push-dataset-test-runs', projectId, match.datasetId],
+      () => store.listPushDatasetTestRuns(projectId, match.datasetId),
+    ),
+  ]);
+  if (!dataset) return;
+  const selectedProfile = profiles?.find(profile => profile.defaultProfile)
+    ?? profiles?.[0];
+  if (!selectedProfile) return;
+  await ensureQuery(
+    queryClient,
+    [
+      'push-dataset-profile-publication',
+      projectId,
+      selectedProfile.id,
+      selectedProfile.version,
+    ],
+    () => profilePublicationApi.getPushEvaluatorProfileV1Publication(
+      projectId,
+      selectedProfile.id,
+      selectedProfile.version,
+    ),
+  );
+};
+
+const prepareAudits = async (
+  queryClient: QueryClient,
+  route: PushQualityPreparedRoute,
+  projectId: string,
+  projects: PushProject[],
+): Promise<void> => {
+  const [api, keys, contract, evaluatorApi, globalEvaluatorApi] = await Promise.all([
+    import('./api'),
+    import('./pushQualityQueryKeys'),
+    import('./pushQualityApiContract.generated'),
+    import('./pushEvaluatorApi'),
+    import('./pushGlobalEvaluatorApi'),
+  ]);
+  if (route.kind === 'run' && route.runId) {
+    const run = await ensureQuery(
+      queryClient,
+      keys.pushQualityKeys.run(route.runId),
+      () => api.getPushEvaluationStatus(route.runId!),
+    );
+    const runProjectId = run?.projectId ?? projectId;
+    if (runProjectId) {
+      const work: Array<Promise<unknown>> = [
+        ensureQuery(
+          queryClient,
+          keys.pushQualityKeys.profiles(runProjectId),
+          () => api.listPushEvaluationProfiles(runProjectId),
+        ),
+        ensureQuery(
+          queryClient,
+          keys.pushQualityKeys.referenceSnapshots(runProjectId),
+          () => api.listPushReferenceSnapshots(runProjectId),
+        ),
+      ];
+      if (run?.evaluatorPlan?.bindings.length) {
+        const filters = {
+          lifecycle: 'ALL' as const,
+          sort: 'POLICY_ORDER' as const,
+          limit: 200,
+          offset: 0,
+        };
+        work.push(
+          ensureQuery(
+            queryClient,
+            keys.pushQualityKeys.evaluatorCatalog(runProjectId, filters),
+            () => evaluatorApi.listPushEvaluators(runProjectId, filters),
+          ),
+          ensureQuery(
+            queryClient,
+            ['push-evaluator-template-catalog'],
+            globalEvaluatorApi.listGlobalPushEvaluators,
+          ),
+        );
+      }
+      await Promise.all(work);
+    }
+    return;
+  }
+
+  const pageSize = contract.PUSH_QUALITY_PAGE_LIMITS.history.uiDefault;
+  const allProjects = new URLSearchParams(route.search).get('scope') === 'all';
+  const work: Array<Promise<unknown>> = [ensureQuery(
+    queryClient,
+    ['token-costs'],
+    api.getTokenCosts,
+  )];
+  if (allProjects) {
+    const signature = [...projects]
+      .sort((left, right) => left.id.localeCompare(right.id))
+      .map(project => `${project.id}:${project.name}`)
+      .join('|');
+    work.push(ensureQuery(
+      queryClient,
+      keys.pushQualityKeys.systemHistory(signature, 0, pageSize),
+      () => api.listPushEvaluationHistoryAcrossProjects(projects, 0, pageSize),
+    ));
+  } else if (projectId) {
+    work.push(
+      ensureQuery(
+        queryClient,
+        keys.pushQualityKeys.profiles(projectId),
+        () => api.listPushEvaluationProfiles(projectId),
+      ),
+      ensureQuery(
+        queryClient,
+        keys.pushQualityKeys.referenceSnapshots(projectId),
+        () => api.listPushReferenceSnapshots(projectId),
+      ),
+      ensureQuery(
+        queryClient,
+        keys.pushQualityKeys.history(projectId, 0, pageSize),
+        () => api.listPushEvaluationHistory(projectId, 0, pageSize),
+      ),
+    );
+  }
+  await Promise.all(work);
+};
+
+const prepareRow = async (
+  queryClient: QueryClient,
+  route: PushQualityPreparedRoute,
+): Promise<void> => {
+  if (!route.runId || !route.rowId) return;
+  const [api, keys] = await Promise.all([
+    import('./api'),
+    import('./pushQualityQueryKeys'),
+  ]);
+  await ensureQuery(
+    queryClient,
+    keys.pushQualityKeys.row(
+      route.runId,
+      route.rowId,
+      route.rowEvaluationId,
+    ),
+    () => api.getPushRowDetail(
+      route.runId!,
+      route.rowId!,
+      route.rowEvaluationId,
+    ),
+  );
+};
+
+const overviewWindow = (
+  search: string,
+  toValue: string,
+): {
+  comparisonMode: 'prevPeriod' | 'none';
+  from: string;
+  granularity: '5m' | '15m' | 'hour' | 'day' | 'week';
+  modelName: string;
+  to: string;
+  windowDays: 7 | 30 | 90;
+} => {
+  const params = new URLSearchParams(search);
+  const requestedDays = Number(params.get('windowDays'));
+  const windowDays = requestedDays === 7
+    || requestedDays === 30
+    || requestedDays === 90
+    ? requestedDays : 90;
+  const requestedGranularity = params.get('granularity');
+  const granularity = requestedGranularity === '5m'
+    || requestedGranularity === '15m'
+    || requestedGranularity === 'hour'
+    || requestedGranularity === 'week'
+    ? requestedGranularity : 'day';
+  const comparisonMode = params.get('compare') === 'none'
+    ? 'none' : 'prevPeriod';
+  const to = new Date(toValue);
+  const from = new Date(to);
+  from.setUTCDate(from.getUTCDate() - windowDays);
+  return {
+    comparisonMode,
+    from: from.toISOString(),
+    granularity,
+    modelName: params.get('model')?.trim() ?? '',
+    to: to.toISOString(),
+    windowDays,
+  };
+};
+
+const prepareOverview = async (
+  queryClient: QueryClient,
+  route: PushQualityPreparedRoute,
+  projectId: string,
+  hash: string,
+): Promise<void> => {
+  const params = new URLSearchParams(route.search);
+  const allProjects = params.get('scope') === 'all';
+  if (!projectId && !allProjects) return;
+  const to = reservePreparedPushQualityWindowTo(
+    'overview',
+    route.pathname,
+    route.search,
+    undefined,
+    { hash },
+  );
+  const window = overviewWindow(route.search, to);
+  const compareDuration = Date.parse(window.to) - Date.parse(window.from);
+  const compareTo = new Date(window.from);
+  const compareFrom = new Date(compareTo.getTime() - compareDuration);
+  const metricsScopeKey = allProjects ? 'all-projects' : projectId;
+  const granularityCodes = {
+    '5m': '5m',
+    '15m': '15m',
+    hour: '1h',
+    day: '1d',
+    week: '1w',
+  } as const;
+  const [api, keys, riskModule, economicsModule, settingsModule] = await Promise.all([
+    import('./api'),
+    import('./pushQualityQueryKeys'),
+    import('../agentops/governance/api/agentOpsGovernanceMetricRiskDashboardApi'),
+    import('../agentops/observability/api/observabilityApi'),
+    import('../models/api/modelsApi'),
+  ]);
+  const loadRisk = (modelName: string) => (
+    riskModule.agentOpsGovernanceMetricRiskDashboardApi.getMetricRiskDashboard(
+      'push_content_canonical_score',
+      {
+        ...(projectId ? { projectId } : {}),
+        agentName: 'push-content-quality-gate',
+        start: window.from,
+        end: window.to,
+        ...(window.comparisonMode === 'prevPeriod' ? {
+          compareStart: compareFrom.toISOString(),
+          compareEnd: compareTo.toISOString(),
+        } : {}),
+        ...(modelName ? { modelName } : {}),
+        granularity: granularityCodes[window.granularity],
+        limit: Math.max(20, window.windowDays + 1),
+      },
+    )
+  );
+  const loadEconomics = (modelName: string) => (
+    economicsModule.observabilityApi.getCostPerformanceDashboard({
+      start: window.from,
+      end: window.to,
+      ...(window.comparisonMode === 'prevPeriod' ? {
+        compareStart: compareFrom.toISOString(),
+        compareEnd: compareTo.toISOString(),
+      } : {}),
+      granularity: window.granularity,
+      ...(projectId ? { projectId } : {}),
+      ...(allProjects ? { scope: 'push-quality' } : {}),
+      ...(modelName ? { model: modelName } : {}),
+    })
+  );
+  const work: Array<Promise<unknown>> = [
+    ensureQuery(queryClient, ['systemSettings'], settingsModule.getSystemSettings),
+    ensureQuery(
+      queryClient,
+      [
+        'push-quality-agentops-risk',
+        'push_content_canonical_score',
+        metricsScopeKey,
+        window.from,
+        window.to,
+        window.granularity,
+        window.comparisonMode,
+        'all-models',
+      ],
+      () => loadRisk(''),
+    ),
+    ensureQuery(
+      queryClient,
+      [
+        'push-quality-overview-economics',
+        metricsScopeKey,
+        window.from,
+        window.to,
+        window.granularity,
+        window.comparisonMode,
+        'all-models',
+      ],
+      () => loadEconomics(''),
+    ),
+  ];
+  if (projectId) {
+    work.push(ensureQuery(
+      queryClient,
+      keys.pushQualityKeys.operationalDashboard(
+        projectId,
+        window.from,
+        window.to,
+      ),
+      () => api.getPushOperationalDashboard(
+        projectId,
+        window.from,
+        window.to,
+      ),
+    ));
+  }
+  if (window.modelName) {
+    work.push(
+      ensureQuery(
+        queryClient,
+        [
+          'push-quality-agentops-risk',
+          'push_content_canonical_score',
+          metricsScopeKey,
+          window.from,
+          window.to,
+          window.granularity,
+          window.comparisonMode,
+          window.modelName,
+        ],
+        () => loadRisk(window.modelName),
+      ),
+      ensureQuery(
+        queryClient,
+        [
+          'push-quality-overview-economics',
+          metricsScopeKey,
+          window.from,
+          window.to,
+          window.granularity,
+          window.comparisonMode,
+          window.modelName,
+        ],
+        () => loadEconomics(window.modelName),
+      ),
+    );
+  }
+  await Promise.all(work);
+};
+
+const prepareOperations = async (
+  queryClient: QueryClient,
+  route: PushQualityPreparedRoute,
+  projectId: string,
+  hash: string,
+): Promise<void> => {
+  if (!projectId) return;
+  const params = new URLSearchParams(route.search);
+  const requestedDays = Number(params.get('windowDays'));
+  const windowDays = requestedDays === 7 || requestedDays === 90
+    ? requestedDays : 30;
+  const toValue = reservePreparedPushQualityWindowTo(
+    'operations',
+    route.pathname,
+    route.search,
+    undefined,
+    { hash },
+  );
+  const to = new Date(toValue);
+  const from = new Date(to);
+  from.setUTCDate(from.getUTCDate() - windowDays);
+  const duration = to.getTime() - from.getTime();
+  const compareTo = new Date(from);
+  const compareFrom = new Date(compareTo.getTime() - duration);
+  const [api, keys, riskModule] = await Promise.all([
+    import('./api'),
+    import('./pushQualityQueryKeys'),
+    import('../agentops/governance/api/agentOpsGovernanceMetricRiskDashboardApi'),
+  ]);
+  await Promise.all([
+    ensureQuery(
+      queryClient,
+      keys.pushQualityKeys.operationalDashboard(
+        projectId,
+        from.toISOString(),
+        to.toISOString(),
+      ),
+      () => api.getPushOperationalDashboard(
+        projectId,
+        from.toISOString(),
+        to.toISOString(),
+      ),
+    ),
+    ensureQuery(
+      queryClient,
+      [
+        'push-quality-agentops-risk',
+        'push_content_canonical_score',
+        projectId,
+        from.toISOString(),
+        to.toISOString(),
+      ],
+      () => riskModule.agentOpsGovernanceMetricRiskDashboardApi
+        .getMetricRiskDashboard('push_content_canonical_score', {
+          projectId,
+          agentName: 'push-content-quality-gate',
+          start: from.toISOString(),
+          end: to.toISOString(),
+          compareStart: compareFrom.toISOString(),
+          compareEnd: compareTo.toISOString(),
+          granularity: '1d',
+          limit: 20,
+        }),
+    ),
+  ]);
+};
+
+const prepareCalendar = async (
+  queryClient: QueryClient,
+  route: PushQualityPreparedRoute,
+  projectId: string,
+): Promise<void> => {
+  if (!projectId) return;
+  const params = new URLSearchParams(route.search);
+  const requestedDays = Number(params.get('windowDays'));
+  const windowDays = requestedDays === 7 || requestedDays === 30
+    ? requestedDays : 90;
+  const requestedScope = params.get('runScope');
+  const runScope = requestedScope === 'all' || requestedScope === 'corrections'
+    ? requestedScope : 'batch';
+  const requestedMetric = params.get('metric');
+  const metric = requestedMetric === 'review-block-rate'
+    || requestedMetric === 'near-duplicate-rate'
+    || requestedMetric === 'execution-completeness'
+    ? requestedMetric : 'overall-score';
+  let browserTimeZone = 'Europe/Moscow';
+  try {
+    browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || browserTimeZone;
+  } catch {
+    // The stable product fallback keeps route preparation available in limited runtimes.
+  }
+  const filters = {
+    windowDays,
+    timeZone: params.get('timeZone') || browserTimeZone,
+    runScope,
+    metric,
+  } as const;
+  const [api, keys] = await Promise.all([
+    import('./api'),
+    import('./pushQualityQueryKeys'),
+  ]);
+  await ensureQuery(
+    queryClient,
+    keys.pushQualityKeys.calendar(projectId, filters),
+    () => api.getPushQualityCalendar(projectId, filters),
+  );
+};
+
+const prepareRouteData = async (
+  queryClient: QueryClient,
+  route: PushQualityPreparedRoute,
+  hash: string,
+): Promise<void> => {
+  if (route.kind === 'row-next') {
+    await prepareRow(queryClient, route);
+    return;
+  }
+  if (route.kind === 'investigation') {
+    return;
+  }
+  if (route.kind === 'evaluator-comparison' || route.kind === 'annotation-batch') {
+    return;
+  }
+  const { projectId, projects } = await prepareProject(queryClient, route);
+  switch (route.kind) {
+    case 'profiles':
+      await prepareProfiles(queryClient, route, projectId);
+      return;
+    case 'dictionaries':
+      await prepareDictionaries(queryClient, projectId);
+      return;
+    case 'references':
+      await prepareReferences(queryClient, projectId);
+      return;
+    case 'personalization':
+      await preparePersonalization(queryClient, projectId);
+      return;
+    case 'evaluators':
+      await prepareEvaluatorLibrary(queryClient, route, projectId);
+      return;
+    case 'datasets':
+      await prepareDatasets(queryClient, route, projectId);
+      return;
+    case 'evaluator-detail':
+      await prepareEvaluatorDetail(
+        queryClient,
+        projectId,
+        route.evaluatorCode ?? '',
+      );
+      return;
+    case 'audits':
+    case 'run':
+      await prepareAudits(queryClient, route, projectId, projects);
+      return;
+    case 'triage':
+      return;
+    case 'overview':
+      await prepareOverview(queryClient, route, projectId, hash);
+      return;
+    case 'operations':
+      await prepareOperations(queryClient, route, projectId, hash);
+      return;
+    case 'calendar':
+      await prepareCalendar(queryClient, route, projectId);
+      return;
+    case 'matrix':
+    case 'related-issues':
+    case 'transitions':
+      return;
+  }
+};
+
+export const preparePushQualityRoute = async (
+  queryClient: QueryClient,
+  route: PushQualityPreparedRoute,
+  target: string,
+  hash: string,
+): Promise<void> => {
+  await Promise.all([
+    loadRouteModuleWithRecovery(
+      () => warmRouteModule(route),
+      target,
+    ).catch(() => undefined),
+    prepareRouteData(queryClient, route, hash),
+  ]);
+};

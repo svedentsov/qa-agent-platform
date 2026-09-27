@@ -1168,6 +1168,22 @@ describe('PushOperationsOverviewPage', () => {
     ));
   });
 
+  it('defaults to three months when the URL has no period', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      `/ai-agent-testing/push-quality/overview?projectId=${projectId}`,
+    );
+
+    renderPage();
+
+    const period = await screen.findByRole('combobox', { name: 'Период' });
+    expect((period as HTMLSelectElement).value).toBe('90');
+    expect(within(period).getByRole('option', {
+      name: 'Последние 3 месяца',
+    })).toBeTruthy();
+  });
+
   it('changes the canonical score step from five minutes through one week and keeps it in the URL', async () => {
     window.history.replaceState(
       {},

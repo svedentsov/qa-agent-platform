@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { promptAction } from '@/components/confirmation/confirmAction';
-import { Checkbox, DateField, Drawer, Field, PageState, RadioGroup, SearchInput, Select, type IsoDate } from '../../../../components';
+import { Checkbox, DateField, DetailsDrawer, Field, PageState, RadioGroup, SearchInput, Select, type IsoDate } from '../../../../components';
 import {
   AlertTriangle,
   BarChart3,
@@ -576,9 +576,10 @@ const SettingsPanel: React.FC<{
   onColorModeChange: (colorMode: MatrixColorMode) => void;
   onClose: () => void;
 }> = ({ columns, visibleDimensions, density, colorMode, onChange, onDensityChange, onColorModeChange, onClose }) => (
-  <Drawer
-    isOpen
-    onClose={onClose}
+  <DetailsDrawer
+    open
+    onOpenChange={(open) => { if (!open) onClose(); }}
+    modalType="modal"
     title="Настроить матрицу"
     width="440px"
   >
@@ -625,7 +626,7 @@ const SettingsPanel: React.FC<{
         </Checkbox>
       ))}
     </div>
-  </Drawer>
+  </DetailsDrawer>
 );
 
 const SavedViewsBar: React.FC<{

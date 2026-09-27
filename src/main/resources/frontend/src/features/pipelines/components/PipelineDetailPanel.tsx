@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, FC, useCallback } from 'react';
-import { 
-    ArrowLeft, ChevronUp, ChevronDown, Play, BarChart3, Trash2, 
-    Loader2, X, CheckCircle, XCircle, Clock, Sparkles, Loader2 as Spinner 
+import {
+    ChevronUp, ChevronDown, Play, BarChart3, Trash2,
+    Loader2, CheckCircle, XCircle, Clock, Loader2 as Spinner
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { PipelineDefinition, PipelineExecution, PipelineStats } from '../types/pipelineApiTypes';
@@ -9,6 +9,7 @@ import { api } from '../../../api';
 import { usePipelinesStore } from '../usePipelinesStore';
 import { PipelineGraph } from './PipelineGraph';
 import { PipelineStatsChart } from './PipelineStatsChart';
+import { DetailsDrawer } from '../../../components/details-drawer/DetailsDrawer';
 import styles from '../PipelinesPage.module.css';
 
 interface PipelineDetailPanelProps {
@@ -123,11 +124,6 @@ export const PipelineDetailPanel: FC<PipelineDetailPanelProps> = ({
 
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-            if (event.key === 'Escape') {
-                event.preventDefault();
-                onClose();
-                return;
-            }
             if (isTypingTarget(event.target)) return;
 
             if (event.key === 'ArrowUp' && hasPrev) {
@@ -144,7 +140,7 @@ export const PipelineDetailPanel: FC<PipelineDetailPanelProps> = ({
 
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [handleNext, handlePrev, hasNext, hasPrev, onClose]);
+    }, [handleNext, handlePrev, hasNext, hasPrev]);
 
     const handleRun = () => {
         try {
@@ -160,13 +156,16 @@ export const PipelineDetailPanel: FC<PipelineDetailPanelProps> = ({
         : 0;
 
     return (
-        <div className={styles.detailPanelContainer}>
-            <div className={styles.detailPanelHeader}>
-                <button className={styles.detailBackButton} onClick={onClose}>
-                    <ArrowLeft size={14} />
-                    Назад
-                </button>
-                
+        <DetailsDrawer
+            open
+            inline
+            modalType="non-modal"
+            title={pipeline.name}
+            ariaLabel={`Детали пайплайна ${pipeline.name}`}
+            closeLabel="Закрыть панель"
+            onOpenChange={(open) => { if (!open) onClose(); }}
+            drawerClassName={styles.detailPanelContainer}
+            headerActions={<>
                 {allPipelines.length > 0 && (
                     <div className={styles.detailNavigation}>
                         <span className={styles.detailNavCounter}>
@@ -208,11 +207,11 @@ export const PipelineDetailPanel: FC<PipelineDetailPanelProps> = ({
                         <Trash2 size={14} />
                     </button>
                 </div>
-            </div>
+            </>}
+        >
 
             <div className={styles.detailPanelContent}>
                 <div className={styles.detailTitleSection}>
-                    <h2 className={styles.detailPipelineName}>{pipeline.name}</h2>
                     <p className={styles.detailPipelineDesc}>
                         {pipeline.description || 'Нет описания'}
                     </p>
@@ -328,6 +327,6 @@ export const PipelineDetailPanel: FC<PipelineDetailPanelProps> = ({
                     </div>
                 )}
             </div>
-        </div>
+        </DetailsDrawer>
     );
 };

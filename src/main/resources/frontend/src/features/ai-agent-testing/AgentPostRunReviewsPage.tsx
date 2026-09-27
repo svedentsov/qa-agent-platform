@@ -4,7 +4,7 @@ import { platformToast as toast } from '../../components/toast';
 import { Activity, AlertTriangle, ArrowDownUp, ExternalLink, Info, RefreshCw, RotateCcw, Search } from 'lucide-react';
 import {
   Button,
-  Drawer,
+  DetailsDrawer,
   Field,
   Input,
   Modal,
@@ -768,9 +768,10 @@ export const AgentPostRunReviewsPage: React.FC = () => {
             )}
           </div>
 
-          <Drawer
-            isOpen={detailsOpen && Boolean(selectedReview)}
-            onClose={() => setDetailsOpen(false)}
+          <DetailsDrawer
+            open={detailsOpen && Boolean(selectedReview)}
+            onOpenChange={setDetailsOpen}
+            modalType="modal"
             title={selectedReview ? `Ревью ${shortId(selectedReview.id)}` : 'Детали ревью'}
             ariaLabel="Детали ревью после прогона"
             width="720px"
@@ -854,7 +855,7 @@ export const AgentPostRunReviewsPage: React.FC = () => {
                 <pre className={styles.artifact}>{jsonBlock(selectedReview)}</pre>
               </>
             )}
-          </Drawer>
+          </DetailsDrawer>
         </section>
         <Modal
           isOpen={retryDialogOpen}

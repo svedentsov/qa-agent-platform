@@ -10,10 +10,10 @@ const featureFile = (fileName: string): string => readFileSync(
 );
 
 describe('Push Quality evaluator column widths', () => {
-  it('keeps the evaluator summary table measurements as the module defaults', () => {
+  it('sizes evaluator names by content and descriptions by available space', () => {
     expect(PUSH_QUALITY_EVALUATOR_COLUMN_WIDTHS).toEqual({
-      name: '168px',
-      description: '192px',
+      name: 'minmax(240px, max-content)',
+      description: 'minmax(240px, 1fr)',
     });
   });
 

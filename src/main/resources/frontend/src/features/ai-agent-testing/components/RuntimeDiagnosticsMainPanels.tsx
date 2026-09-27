@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, Drawer, Field, SearchInput, Select } from '../../../components';
+import { Button, DetailsDrawer as PlatformDetailsDrawer, Field, SearchInput, Select } from '../../../components';
 import {
   Activity,
   ChevronLeft,
@@ -296,12 +296,13 @@ export const DetailsDrawer: React.FC<{
   const displayedEvent = event ?? lastEventRef.current;
 
   return (
-    <Drawer
-      isOpen={Boolean(event)}
+    <PlatformDetailsDrawer
+      open={Boolean(event)}
+      modalType="modal"
       width="560px"
       title={displayedEvent?.eventType ?? 'Детали события'}
       ariaLabel="Детали события"
-      onClose={onClose}
+      onOpenChange={(open) => { if (!open) onClose(); }}
     >
       {displayedEvent ? (
         <>
@@ -327,7 +328,7 @@ export const DetailsDrawer: React.FC<{
         <pre className={styles.payloadBlock}>{jsonPreview(displayedEvent.payload)}</pre>
         </>
       ) : null}
-    </Drawer>
+    </PlatformDetailsDrawer>
   );
 };
 

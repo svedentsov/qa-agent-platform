@@ -11,4 +11,10 @@ export type {
   DetailsDrawerActionAlignment,
   DetailsDrawerActionBarProps,
 } from './DetailsDrawerActionBar';
+export { DetailsDrawerPeekHeader } from './DetailsDrawerPeekHeader';
+export type {
+  DetailsDrawerPeekHeaderMetadata,
+  DetailsDrawerPeekHeaderMetadataItem,
+  DetailsDrawerPeekHeaderProps,
+} from './DetailsDrawerPeekHeader';
 

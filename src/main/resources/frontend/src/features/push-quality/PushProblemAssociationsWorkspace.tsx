@@ -7,7 +7,6 @@ import {
   ExternalLink,
   RefreshCw,
   SlidersHorizontal,
-  X,
 } from 'lucide-react';
 import React, {
   memo,
@@ -18,6 +17,7 @@ import React, {
   useState,
 } from 'react';
 import { SearchInput } from '../../components/SearchInput';
+import { DetailsDrawer } from '../../components/details-drawer';
 import { TablePagination } from '../../components/table';
 import { FilterField, FilterSelect } from '../../components/table-toolbar';
 import { ToggleGroup } from '../../components/toggle-group';
@@ -647,7 +647,6 @@ export const PushProblemAssociationsWorkspace: React.FC = () => {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const pairReturnFocusRef = useRef<HTMLElement | null>(null);
-  const inspectorRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const parsed = parsePushProblemAssociationUrlState(search);
@@ -916,53 +915,10 @@ export const PushProblemAssociationsWorkspace: React.FC = () => {
       rightEvaluator: '',
       detailTab: 'rows',
     }));
-    window.requestAnimationFrame(() => pairReturnFocusRef.current?.focus());
-  }, [updateUrlState]);
-
-  useEffect(() => {
-    if (!mobile || !selectedPairKey) return undefined;
-    const previousOverflow = document.documentElement.style.overflow;
-    document.documentElement.style.overflow = 'hidden';
-    const focusFrame = window.requestAnimationFrame(() => {
-      inspectorRef.current
-        ?.querySelector<HTMLElement>('[data-mobile-inspector-back="true"]')
-        ?.focus();
-    });
-    return () => {
-      window.cancelAnimationFrame(focusFrame);
-      document.documentElement.style.overflow = previousOverflow;
-    };
-  }, [mobile, selectedPairKey]);
-
-  const handleInspectorKeyDown = useCallback((event: React.KeyboardEvent<HTMLElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      closeInspector();
-      return;
+    if (!mobile) {
+      window.requestAnimationFrame(() => pairReturnFocusRef.current?.focus());
     }
-    if (!mobile || event.key !== 'Tab') return;
-    const inspector = inspectorRef.current;
-    if (!inspector) return;
-    const focusable = Array.from(inspector.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), '
-      + 'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    )).filter(element => element.getAttribute('aria-hidden') !== 'true');
-    if (!focusable.length) {
-      event.preventDefault();
-      inspector.focus();
-      return;
-    }
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }, [closeInspector, mobile]);
+  }, [mobile, updateUrlState]);
 
   const setLocalState = useCallback((updates: Partial<
   Pick<PushProblemAssociationUrlState, 'metric' | 'grouping' | 'view' | 'query'>>
@@ -991,9 +947,6 @@ export const PushProblemAssociationsWorkspace: React.FC = () => {
         className={styles.page}
         data-push-quality-page="true"
         data-push-quality-scroll-container="true"
-        onKeyDown={event => {
-        if (event.key === 'Escape' && selectedPair) closeInspector();
-        }}
       >
         <div className={styles.srOnly} role="status" aria-live="polite">{announcement}</div>
         <header className={styles.heading}>
@@ -1494,28 +1447,17 @@ export const PushProblemAssociationsWorkspace: React.FC = () => {
         )}
 
         {selectedPair && selectedLeft && selectedRight && (
-          <section
-            ref={inspectorRef}
-            className={styles.inspector}
-            aria-labelledby="pair-inspector-title"
-            role={mobile ? 'dialog' : undefined}
-            aria-modal={mobile || undefined}
-            tabIndex={mobile ? -1 : undefined}
-            onKeyDown={handleInspectorKeyDown}
-          >
-            <header className={styles.inspectorHeader}>
-              {mobile && (
-                <PushButton
-                  className={styles.mobileBackButton}
-                  appearance="subtle"
-                  icon={<ArrowLeft aria-hidden="true" />}
-                  data-mobile-inspector-back="true"
-                  onClick={closeInspector}
-                >
-                  Назад
-                </PushButton>
-              )}
-              <div>
+          <DetailsDrawer
+            open
+            onOpenChange={open => {
+              if (!open) closeInspector();
+            }}
+            inline={!mobile}
+            modalType={mobile ? 'modal' : 'non-modal'}
+            semanticRole={mobile ? 'dialog' : 'complementary'}
+            ariaLabel={`Детализация пары: ${selectedLeft.evaluatorName} и ${selectedRight.evaluatorName}`}
+            title={(
+              <div className={styles.inspectorTitle}>
                 <h2 id="pair-inspector-title">
                   <span className={styles.srOnly}>Выбрана пара: </span>
                   {selectedLeft.evaluatorName} <code>{selectedLeft.evaluatorCode}</code>
@@ -1524,23 +1466,37 @@ export const PushProblemAssociationsWorkspace: React.FC = () => {
                 </h2>
                 <p>Связь показывает совместные наблюдения и не доказывает общую причину.</p>
               </div>
-              <dl className={styles.pairSummary}>
-                <div><dt>{metricLabel(urlState.metric)}</dt><dd>{formatPushProblemAssociationMetric(selectedPair, urlState.metric)}</dd></div>
-                <div><dt>AB / N</dt><dd>{selectedPair.coAffectedRows} / {selectedPair.eligibleRows}</dd></div>
-                <div><dt>Union</dt><dd>{selectedPair.unionProblemRows}</dd></div>
-                <div><dt>Runs</dt><dd>{selectedPair.supportRuns}</dd></div>
-                <div><dt>Последнее</dt><dd>{formatDateTime(selectedPair.latestOccurrenceAt)}</dd></div>
-              </dl>
-              {!mobile && (
-                <PushButton
-                  className={styles.desktopCloseButton}
-                  appearance="transparent"
-                  icon={<X aria-hidden="true" />}
-                  aria-label="Закрыть детализацию пары"
-                  onClick={closeInspector}
-                />
-              )}
-            </header>
+            )}
+            headerActions={(
+              <>
+                {mobile && (
+                  <PushButton
+                    className={styles.mobileBackButton}
+                    appearance="subtle"
+                    icon={<ArrowLeft aria-hidden="true" />}
+                    onClick={closeInspector}
+                  >
+                    Назад
+                  </PushButton>
+                )}
+                <dl className={styles.pairSummary}>
+                  <div><dt>{metricLabel(urlState.metric)}</dt><dd>{formatPushProblemAssociationMetric(selectedPair, urlState.metric)}</dd></div>
+                  <div><dt>AB / N</dt><dd>{selectedPair.coAffectedRows} / {selectedPair.eligibleRows}</dd></div>
+                  <div><dt>Union</dt><dd>{selectedPair.unionProblemRows}</dd></div>
+                  <div><dt>Runs</dt><dd>{selectedPair.supportRuns}</dd></div>
+                  <div><dt>Последнее</dt><dd>{formatDateTime(selectedPair.latestOccurrenceAt)}</dd></div>
+                </dl>
+              </>
+            )}
+            closeLabel="Закрыть детализацию пары"
+            closeButtonClassName={styles.desktopCloseButton}
+            headerClassName={styles.inspectorHeader}
+            headerActionsClassName={styles.inspectorHeaderActions}
+            drawerClassName={styles.inspector}
+            restoreFocusTarget={() => pairReturnFocusRef.current}
+            manageFocus={mobile}
+            dismissOnEscape
+          >
             <div className={styles.inspectorTabs} role="tablist" aria-label="Детализация пары">
               {([
                 ['runs', `Запуски (${occurrenceQuery.data?.runs.length ?? selectedPair.supportRuns})`],
@@ -1710,7 +1666,7 @@ export const PushProblemAssociationsWorkspace: React.FC = () => {
                 ))}
               </div>
             )}
-          </section>
+          </DetailsDrawer>
         )}
       </div>
     </PushQualitySectionShell>

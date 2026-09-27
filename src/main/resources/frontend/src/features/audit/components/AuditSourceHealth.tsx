@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Clock3 } from 'lucide-react';
-import { Badge, Button, Drawer, FeedbackBanner } from '../../../components';
+import { Badge, Button, DetailsDrawer, FeedbackBanner } from '../../../components';
 import type { AuditSourceHealth as SourceHealth } from '../api/auditApiTypes';
 import styles from '../pages/AuditPage.module.css';
 
@@ -39,10 +39,11 @@ export const AuditSourceHealth = ({ sources }: { sources: SourceHealth[] }) => {
         actions={<Button variant="ghost" onClick={() => setDetailsOpen(true)}>Подробнее</Button>}
       />
 
-      <Drawer
-        isOpen={detailsOpen}
-        onClose={() => setDetailsOpen(false)}
+      <DetailsDrawer
+        open={detailsOpen}
+        onOpenChange={setDetailsOpen}
         title="Состояние источников аудита"
+        modalType="modal"
         width="560px"
       >
         <p className={styles.muted}>
@@ -61,7 +62,7 @@ export const AuditSourceHealth = ({ sources }: { sources: SourceHealth[] }) => {
             </li>
           ))}
         </ul>
-      </Drawer>
+      </DetailsDrawer>
     </>
   );
 };

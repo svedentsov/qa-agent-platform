@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
-import { MoreHorizontal, X } from 'lucide-react';
+import { MoreHorizontal } from 'lucide-react';
 import { Field, SearchInput } from '../../../components';
+import { DetailsDrawer } from '../../../components/details-drawer/DetailsDrawer';
 import { Button, Select } from '../../../components/elements';
 import { DropdownMenu } from '../../../components/menu';
 import {
@@ -154,18 +155,20 @@ const FailureDetailPanel = ({
     onClose: () => void;
     onAction: ScheduleFailuresViewProps['onAction'];
 }) => (
-    <aside className={styles.failurePanel} aria-label="Детали сбоя">
-        <div className={styles.panelHeader}>
-            <h3 className={styles.panelTitle}>{failure ? failure.jobName : 'Сбой не выбран'}</h3>
-            {failure && (
-                <Button
-                    appearance="subtle"
-                    icon={<X size={18} aria-hidden="true" />}
-                    aria-label="Сбросить выбор сбоя"
-                    onClick={onClose}
-                />
-            )}
-        </div>
+    <div className={styles.failurePanel}>
+      <DetailsDrawer
+        open
+        inline
+        modalType="non-modal"
+        semanticRole="complementary"
+        title={failure ? failure.jobName : 'Сбой не выбран'}
+        ariaLabel="Детали сбоя"
+        closeLabel="Сбросить выбор сбоя"
+        showCloseButton={Boolean(failure)}
+        manageFocus={false}
+        dismissOnEscape={false}
+        onOpenChange={(open) => { if (!open) onClose(); }}
+      >
         {!failure ? (
             <SchedulePageState kind="empty" title="Сбой не выбран" description="Выберите строку сбоя, чтобы увидеть детали." />
         ) : (
@@ -233,7 +236,8 @@ const FailureDetailPanel = ({
                 <FailureCodeBlock title="Стек вызовов" value={failure.stackTrace} />
             </div>
         )}
-    </aside>
+      </DetailsDrawer>
+    </div>
 );
 
 export const ScheduleFailuresView = ({

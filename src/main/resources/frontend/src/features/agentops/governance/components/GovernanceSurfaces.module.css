@@ -149,16 +149,14 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.pageActions,
-.drawerHeaderActions {
+.pageActions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.375rem;
 }
 
-.dialogBody,
-.drawerBody {
+.dialogBody {
   min-width: 0;
 }
 

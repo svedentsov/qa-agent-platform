@@ -63,7 +63,8 @@ export const SchedulePage: React.FC = () => {
     const [failureQuery, setFailureQuery] = useState('');
     const [failureStatus, setFailureStatus] = useState('');
     const [failureType, setFailureType] = useState('');
-    const [selectedFailureId, setSelectedFailureId] = useState<number | null>(null);
+    // undefined keeps the dashboard's initial selection; null is an explicit close.
+    const [selectedFailureId, setSelectedFailureId] = useState<number | null | undefined>(undefined);
     const [timeoutDialog, setTimeoutDialog] = useState<TimeoutDialogState | null>(null);
     const [timeoutDraft, setTimeoutDraft] = useState('');
     const [timeoutError, setTimeoutError] = useState('');
@@ -123,8 +124,10 @@ export const SchedulePage: React.FC = () => {
         query: failureQuery || undefined,
         limit: 25,
     });
-    const { data: selectedFailureDetail } = useScheduleFailureDetail(selectedFailureId, dashboardWindow);
-    const selectedFailure = selectedFailureDetail ?? failureDashboard?.selectedFailure ?? null;
+    const { data: selectedFailureDetail } = useScheduleFailureDetail(selectedFailureId ?? null, dashboardWindow);
+    const selectedFailure = selectedFailureId === undefined
+        ? failureDashboard?.selectedFailure ?? null
+        : selectedFailureId === null ? null : selectedFailureDetail ?? null;
     const selectedJob = jobs.find((job) => job.id === selectedJobId);
 
     const confirmDelete = () => {
@@ -163,7 +166,7 @@ export const SchedulePage: React.FC = () => {
 
     const handleReliabilityOpenFailures = (jobName: string) => {
         setFailureQuery(jobName);
-        setSelectedFailureId(null);
+        setSelectedFailureId(undefined);
         navigate(scheduleViewPaths.failures);
     };
 
@@ -334,7 +337,7 @@ export const SchedulePage: React.FC = () => {
                                     query={failureQuery}
                                     status={failureStatus}
                                     failureType={failureType}
-                                    selectedFailureId={selectedFailureId}
+                                    selectedFailureId={selectedFailure?.executionId ?? null}
                                     actionPending={failureActions.retryNowMutation.isPending
                                         || failureActions.cancelMutation.isPending
                                         || failureActions.timeoutMutation.isPending
