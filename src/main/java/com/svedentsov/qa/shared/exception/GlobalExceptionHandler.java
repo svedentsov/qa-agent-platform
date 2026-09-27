@@ -9,7 +9,6 @@ import com.svedentsov.qa.shared.task.BusySessionException;
 import com.svedentsov.qa.orchestration.runtime.admission.RuntimeAdmissionRejectedException;
 import com.svedentsov.qa.orchestration.runtime.admission.RuntimeAdmissionRejectionReason;
 import com.svedentsov.qa.assistant.contract.AssistantErrorCode;
-import com.svedentsov.qa.pushquality.application.PushQualityFailure;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.web.reactive.error.ErrorWebExceptionHandler;
@@ -23,6 +22,7 @@ import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
 import org.springframework.web.bind.support.WebExchangeBindException;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.server.ServerWebInputException;
 import org.springframework.web.server.ServerWebExchange;
 import org.slf4j.MDC;
 import reactor.core.publisher.Mono;
@@ -57,13 +57,13 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
 
         ProblemDetail problemDetail = createProblemDetailForException(ex);
         AssistantErrorCode errorCode = errorCode(ex, problemDetail.getStatus());
-        PushQualityFailure pushQualityFailure = pushQualityFailure(ex);
+        String stablePublicErrorCode = stablePublicErrorCode(ex);
         String diagnosticReference = "http-error-" + UUID.randomUUID();
         problemDetail.setProperty(
                 "code",
-                pushQualityFailure == null
+                stablePublicErrorCode == null
                         ? errorCode.name()
-                        : pushQualityFailure.code()
+                        : stablePublicErrorCode
         );
         problemDetail.setProperty("category", errorCode.category());
         problemDetail.setProperty("retryable", errorCode.retryable());
@@ -88,8 +88,15 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
             }
         } else if (!isClientAbortException(ex)) {
             StackTraceElement origin = ex.getStackTrace().length == 0 ? null : ex.getStackTrace()[0];
-            log.warn("Ошибка обработки запроса ({}), failureType={}, failureOrigin={}, diagnosticReference={}",
-                    problemDetail.getTitle(), ex.getClass().getName(), origin, diagnosticReference);
+            try (var typeContext = MDC.putCloseable("failureType", ex.getClass().getName());
+                 var originContext = MDC.putCloseable("failureOrigin", origin == null ? "" :
+                         origin.getClassName() + "#" + origin.getMethodName() + ":" + origin.getLineNumber());
+                 var referenceContext = MDC.putCloseable("diagnosticReference", diagnosticReference)) {
+                // The production encoder deliberately drops arguments and messages.
+                // Emit only typed source metadata, never the exception body or inputs.
+                log.warn("Ошибка обработки запроса ({}), failureType={}, failureOrigin={}, diagnosticReference={}",
+                        problemDetail.getTitle(), ex.getClass().getName(), origin, diagnosticReference);
+            }
         } else {
             log.info("Клиент разорвал соединение: {}", ex.getMessage());
             return Mono.empty();
@@ -113,6 +120,11 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
     }
 
     private ProblemDetail createProblemDetailForException(Throwable ex) {
+        // Request decoding failures are client errors, unlike response serialization failures.
+        // Do not echo Jackson's path, rejected value or source body in the public problem.
+        if (ex instanceof ServerWebInputException && hasJsonProcessingCause(ex)) {
+            return createProblemDetail(HttpStatus.BAD_REQUEST, "Некорректное тело запроса", "Тело запроса не соответствует контракту.");
+        }
         if (hasJsonProcessingCause(ex)) {
             return createProblemDetail(
                     HttpStatus.INTERNAL_SERVER_ERROR,
@@ -218,10 +230,13 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
         return createProblemDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Внутренняя ошибка сервера", "Произошла внутренняя ошибка сервера.");
     }
 
-    private static PushQualityFailure pushQualityFailure(Throwable error) {
+    private static String stablePublicErrorCode(Throwable error) {
         Throwable current = error;
         for (int depth = 0; current != null && depth < 8; depth++) {
-            if (current instanceof PushQualityFailure failure) return failure;
+            if (current instanceof StablePublicErrorCode failure) {
+                String code = failure.stablePublicErrorCode();
+                return code == null || code.isBlank() ? null : code;
+            }
             current = current.getCause();
         }
         return null;
@@ -243,7 +258,11 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
     }
 
     private boolean isClientAbortException(Throwable ex) {
-        if (ex instanceof JsonProcessingException) {
+        // A mapped HTTP/domain failure remains an error response even when its
+        // cause is storage I/O. Missing reference files are not client aborts.
+        if (ex instanceof JsonProcessingException
+                || ex instanceof ResponseStatusException
+                || ex instanceof StablePublicErrorCode) {
             return false;
         }
         if (ex instanceof CancellationException || ex instanceof IOException) {

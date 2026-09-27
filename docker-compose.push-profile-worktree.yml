@@ -1,0 +1,211 @@
+name: ${COMPOSE_PROJECT_NAME:-qa-push-profile-decision}
+
+services:
+  document-parser:
+    build:
+      context: .
+      dockerfile: Dockerfile.tika
+    image: ${PUSH_PROFILE_PARSER_IMAGE:-qa-document-parser:push-profile-decision-policy}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m,uid=35002,gid=35002,mode=0700
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9998'"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    networks:
+      - runtime
+
+  postgres:
+    build:
+      context: .
+      dockerfile: Dockerfile.postgres-worktree
+    image: ${PUSH_PROFILE_POSTGRES_IMAGE:-qa-postgres:push-profile-decision-policy}
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres-superuser-password
+      POSTGRES_DB: ${PUSH_PROFILE_DB_NAME:-ragdb_push_profile_decision}
+    secrets:
+      - source: postgres_superuser_password
+        target: postgres-superuser-password
+      - source: db_migration_password
+        target: db-migration-password
+      - source: db_runtime_password
+        target: db-runtime-password
+      - source: db_audit_query_password
+        target: db-audit-query-password
+      - source: db_audit_retention_password
+        target: db-audit-retention-password
+    ports:
+      - "127.0.0.1:${PUSH_PROFILE_POSTGRES_PORT:-55433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    networks:
+      - runtime
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        GRADLE_MAX_WORKERS: ${PUSH_PROFILE_GRADLE_MAX_WORKERS:-4}
+        SKIP_FRONTEND_BUILD: ${PUSH_PROFILE_SKIP_FRONTEND_BUILD:-false}
+    image: ${PUSH_PROFILE_BACKEND_IMAGE:-qa-agent-platform:push-profile-decision-policy}
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-production}
+      SPRING_FLYWAY_ENABLED: "true"
+      SERVER_PORT: ${PUSH_PROFILE_BACKEND_PORT:-18081}
+      SERVER_FORWARD_HEADERS_STRATEGY: none
+      MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS: never
+      APP_INSTANCE_ID: ${PUSH_PROFILE_INSTANCE_ID:-push-profile-decision-policy}
+      APP_SOURCE_REF: ${PUSH_PROFILE_SOURCE_REF:-master}
+      APP_EXPECTED_DATABASE_NAME: ${PUSH_PROFILE_DB_NAME:-ragdb_push_profile_decision}
+      APP_EXPECTED_DATABASE_HOST: postgres
+      APP_EXPECTED_DATABASE_PORT: "5432"
+      APP_RUNTIME_ISOLATION_REQUIRED: "true"
+      APP_DB_RUNTIME_R2DBC_URL: r2dbc:postgresql://postgres:5432/${PUSH_PROFILE_DB_NAME:-ragdb_push_profile_decision}
+      APP_DB_RUNTIME_JDBC_URL: jdbc:postgresql://postgres:5432/${PUSH_PROFILE_DB_NAME:-ragdb_push_profile_decision}?sslmode=disable
+      APP_DB_RUNTIME_USERNAME: qa_runtime
+      APP_DB_MIGRATION_JDBC_URL: jdbc:postgresql://postgres:5432/${PUSH_PROFILE_DB_NAME:-ragdb_push_profile_decision}?sslmode=disable
+      APP_DB_MIGRATION_USERNAME: qa_migrator
+      APP_DB_AUDIT_QUERY_R2DBC_URL: r2dbc:postgresql://postgres:5432/${PUSH_PROFILE_DB_NAME:-ragdb_push_profile_decision}
+      APP_DB_AUDIT_QUERY_USERNAME: qa_audit_query
+      APP_DB_AUDIT_RETENTION_R2DBC_URL: r2dbc:postgresql://postgres:5432/${PUSH_PROFILE_DB_NAME:-ragdb_push_profile_decision}
+      APP_DB_AUDIT_RETENTION_USERNAME: qa_audit_retention_operator
+      APP_FILE_STORAGE_UPLOAD_DIR: /app/state/uploads
+      APP_PROJECT_BASE_PATH: /app/state/agent-workspace
+      APP_SECURITY_DEPLOYMENT_EXPECTED_REPLICAS: "1"
+      APP_SECURITY_DEPLOYMENT_TRUSTED_PROXY_FORWARDED_HEADERS: "false"
+      APP_SECURITY_AGENT_TEST_ENDPOINT_ENABLED: "false"
+      APP_SECURITY_IAM_BOOTSTRAP_ENABLED: "false"
+      APP_SECURITY_IAM_AUDIT_ACCESS_OWNER: Platform Operations
+      APP_SECURITY_IAM_AUDIT_PII_OWNER: Data Protection Owner
+      APP_SECURITY_IAM_AUDIT_POLICY_REFERENCE: SEC-IAM-POLICY-2026-07
+      APP_SECURITY_IAM_AUDIT_RETENTION_OWNER: Security Operations
+      APP_SECURITY_IAM_AUDIT_RETENTION_DAYS: "365"
+      APP_SECURITY_INTEGRATION_ENCRYPTION_KEY_FILE: /run/secrets/integration-encryption-key
+      APP_INTEGRATIONS_GITHUB_WEBHOOK_SECRET_FILE: /run/secrets/github-webhook-secret
+      APP_INTEGRATIONS_JIRA_WEBHOOK_SECRET_FILE: /run/secrets/jira-webhook-secret
+      APP_PUSHQUALITY_WORKER_ENABLED: "false"
+      APP_PUSHQUALITY_EXPORT_WORKER_ENABLED: "false"
+      APP_PUSHQUALITY_RETENTION_WORKER_ENABLED: "false"
+      APP_PUSHQUALITY_AGENTOPS_PUBLICATION_WORKER_ENABLED: "false"
+      APP_AGENT_WORKFLOW_SOURCE_INGESTION_WORKER_ENABLED: "false"
+      APP_AGENT_WORKFLOW_LEGACY_SOURCE_BACKFILL_STARTUP_ENABLED: "false"
+      APP_AGENT_EXPERIENCE_MEMORY_ENABLED: "false"
+      APP_AGENT_LEARNING_ENABLED: "false"
+      SPRING_AI_OLLAMA_BASE_URL: http://host.docker.internal:11434
+      APP_INTEGRATIONS_NEO4J_URI: bolt://host.docker.internal:7687
+      APP_INTEGRATIONS_NEO4J_USERNAME: neo4j
+      APP_SECURITY_DOCUMENT_PARSER_BASE_URL: http://document-parser:9998
+    ports:
+      - "127.0.0.1:${PUSH_PROFILE_BACKEND_PORT:-18081}:${PUSH_PROFILE_BACKEND_PORT:-18081}"
+    volumes:
+      - backend-state:/app/state
+    secrets:
+      - source: integration_encryption_key
+        target: integration-encryption-key
+      - source: github_webhook_secret
+        target: github-webhook-secret
+      - source: jira_webhook_secret
+        target: jira-webhook-secret
+      - source: db_runtime_password
+        target: spring.r2dbc.password
+      - source: db_runtime_password
+        target: spring.datasource.password
+      - source: db_migration_password
+        target: spring.flyway.password
+      - source: db_audit_query_password
+        target: app.audit.query.database.password
+      - source: db_audit_retention_password
+        target: app.audit.retention.database.password
+      - source: audit_cursor_hmac_secret
+        target: app.audit.cursor.hmac-secret
+      - source: login_throttle_hmac_secret
+        target: app.security.auth.login-throttle.hmac-secret
+      - source: signed_context_packet_secret
+        target: app.agent-workflow.signed-context-packet-secret
+      - source: pushquality_integrity_hmac_secret
+        target: app.pushquality.integrity.hmac-secret
+      - source: iam_bootstrap_password
+        target: app.security.iam.bootstrap.password
+      - source: neo4j_password
+        target: app.integrations.neo4j.password
+    depends_on:
+      postgres:
+        condition: service_healthy
+      document-parser:
+        condition: service_healthy
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=1g,uid=1000,gid=1000,mode=0700
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/$${SERVER_PORT}'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+    networks:
+      - runtime
+
+volumes:
+  postgres-data:
+    name: ${COMPOSE_PROJECT_NAME:-qa-push-profile-decision}-postgres-data
+  backend-state:
+    name: ${COMPOSE_PROJECT_NAME:-qa-push-profile-decision}-backend-state
+
+networks:
+  runtime:
+    name: ${COMPOSE_PROJECT_NAME:-qa-push-profile-decision}-runtime
+
+secrets:
+  integration_encryption_key:
+    file: "${QA_SHARED_SECRET_ROOT:?Set QA_SHARED_SECRET_ROOT}/integration-encryption-key"
+  github_webhook_secret:
+    file: "${QA_SHARED_SECRET_ROOT:?Set QA_SHARED_SECRET_ROOT}/github-webhook-secret"
+  jira_webhook_secret:
+    file: "${QA_SHARED_SECRET_ROOT:?Set QA_SHARED_SECRET_ROOT}/jira-webhook-secret"
+  postgres_superuser_password:
+    file: "${QA_SHARED_SECRET_ROOT:?Set QA_SHARED_SECRET_ROOT}/postgres-superuser-password"
+  db_migration_password:
+    file: "${QA_SHARED_SECRET_ROOT:?Set QA_SHARED_SECRET_ROOT}/db-migration-password"
+  db_runtime_password:
+    file: "${QA_SHARED_SECRET_ROOT:?Set QA_SHARED_SECRET_ROOT}/db-runtime-password"
+  db_audit_query_password:
+    file: "${QA_SHARED_SECRET_ROOT:?Set QA_SHARED_SECRET_ROOT}/db-audit-query-password"
+  db_audit_retention_password:
+    file: "${QA_SHARED_SECRET_ROOT:?Set QA_SHARED_SECRET_ROOT}/db-audit-retention-password"
+  audit_cursor_hmac_secret:
+    file: "${QA_SHARED_SECRET_ROOT:?Set QA_SHARED_SECRET_ROOT}/audit-cursor-hmac-secret"
+  login_throttle_hmac_secret:
+    file: "${QA_SHARED_SECRET_ROOT:?Set QA_SHARED_SECRET_ROOT}/login-throttle-hmac-secret"
+  signed_context_packet_secret:
+    file: "${QA_SHARED_SECRET_ROOT:?Set QA_SHARED_SECRET_ROOT}/signed-context-packet-secret"
+  pushquality_integrity_hmac_secret:
+    file: "${QA_SHARED_SECRET_ROOT:?Set QA_SHARED_SECRET_ROOT}/pushquality-integrity-hmac-secret"
+  iam_bootstrap_password:
+    file: "${QA_SHARED_SECRET_ROOT:?Set QA_SHARED_SECRET_ROOT}/iam-bootstrap-password"
+  neo4j_password:
+    file: "${QA_SHARED_SECRET_ROOT:?Set QA_SHARED_SECRET_ROOT}/neo4j-password"

@@ -1,5 +1,27 @@
 services:
   rag-app:
+    # Локальный стенд используется для полного Golden-конвейера, включая
+    # readiness и контроль. Проверки прав и project scope остаются обязательны.
+    environment:
+      # Локальный HTTP-стенд не является production ingress: production-профиль
+      # принудительно помечает cookies Secure, из-за чего браузер не может
+      # сохранить сессию на http://localhost:8080. Явный local-профиль сохраняет
+      # штатную session/CSRF-модель, включая throttling и project scope, но
+      # использует разрешённые для локального HTTP cookie defaults.
+      SPRING_PROFILES_ACTIVE: local
+      SERVER_FORWARD_HEADERS_STRATEGY: none
+      APP_SECURITY_DEPLOYMENT_TRUSTED_PROXY_FORWARDED_HEADERS: "false"
+      APP_SECURITY_SESSION_COOKIE_SECURE: "false"
+      APP_SECURITY_CSRF_COOKIE_SECURE: "false"
+      APP_PUSHQUALITY_EVALUATOR_QUALITY_COMMANDS_ENABLED: "true"
+      APP_PUSHQUALITY_EVALUATOR_TEST_RUN_API_COMMANDS_ENABLED: "true"
+      APP_PUSHQUALITY_EVALUATOR_TEST_RUN_WORKER_ENABLED: "true"
+      # При лимите контейнера 6 GiB Java по умолчанию получает только 1.5 GiB.
+      # Полный DB-only Golden reference scope требует большего heap; 2 GiB
+      # остаются для metaspace, direct buffers и прочей native memory.
+      # Fatal OOM должен завершать процесс, а не оставлять живой HTTP/heartbeat
+      # с остановленным worker. Docker восстановит тот же DB checkpoint.
+      JAVA_TOOL_OPTIONS: "-Xmx4g -XX:+ExitOnOutOfMemoryError -XX:-HeapDumpOnOutOfMemoryError"
     # Live-контейнер не должен читать изменяемый build/libs/app.jar: параллельная
     # Gradle-сборка может заменить его до очередного restart. Deploy-LocalRagApp
     # публикует проверенный JAR в этот стабильный read-only bind mount.

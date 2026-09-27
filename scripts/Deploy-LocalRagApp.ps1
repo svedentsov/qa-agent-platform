@@ -3,6 +3,8 @@ param(
     [switch]$SkipFrontendBuild,
     [switch]$SkipBuild,
     [switch]$EvaluatorQualityReadOnly,
+    [switch]$EvaluatorQualityPolicyWrite,
+    [switch]$EvaluatorQualityDraftWrite,
     [string]$CandidateJar,
     [ValidateRange(30, 900)]
     [int]$HealthTimeoutSeconds = 240
@@ -16,6 +18,10 @@ $composeFile = Join-Path $repoRoot 'docker-compose.yml'
 $localComposeFile = Join-Path $repoRoot 'docker-compose.local-backend.yml'
 $evaluatorQualityReadOnlyComposeFile = Join-Path $repoRoot `
     'docker-compose.evaluator-quality-readonly.yml'
+$evaluatorQualityPolicyWriteComposeFile = Join-Path $repoRoot `
+    'docker-compose.evaluator-quality-policy-write.yml'
+$evaluatorQualityDraftWriteComposeFile = Join-Path $repoRoot `
+    'docker-compose.evaluator-quality-draft-write.yml'
 $runtimeRoot = Join-Path $repoRoot '.local-runtime\rag-app'
 $stableJar = Join-Path $runtimeRoot 'app.jar'
 $previousJar = Join-Path $runtimeRoot 'app.jar.previous'
@@ -30,12 +36,24 @@ $expectedEvaluatorQualityReadOnlyEnvironment = [ordered]@{
     APP_PUSHQUALITY_EVALUATOR_QUALITY_EARLY_UI_ENABLED = 'true'
     APP_PUSHQUALITY_EVALUATOR_QUALITY_FIXTURE_MODE_ALLOWED = 'true'
     APP_PUSHQUALITY_EVALUATOR_QUALITY_READ_MODEL_ENABLED = 'true'
-    APP_PUSHQUALITY_EVALUATOR_QUALITY_COMMANDS_ENABLED = 'false'
+    APP_PUSHQUALITY_EVALUATOR_QUALITY_COMMANDS_ENABLED = if (
+        $EvaluatorQualityPolicyWrite -or $EvaluatorQualityDraftWrite
+    ) { 'true' } else { 'false' }
     APP_PUSHQUALITY_EVALUATOR_QUALITY_CANONICAL_ROUTES_ENABLED = 'false'
     APP_PUSHQUALITY_SHARED_CONFIGURABLE_EVALUATOR_CALLS_ENABLED = 'false'
+    APP_PUSHQUALITY_EVALUATOR_TEST_RUN_API_COMMANDS_ENABLED = 'false'
+    APP_PUSHQUALITY_EVALUATOR_TEST_RUN_WORKER_ENABLED = 'false'
 }
 
-if ($EvaluatorQualityReadOnly) {
+$selectedEvaluatorQualityModes = @(
+    $EvaluatorQualityReadOnly,
+    $EvaluatorQualityPolicyWrite,
+    $EvaluatorQualityDraftWrite
+).Where({ $_ }).Count
+if ($selectedEvaluatorQualityModes -gt 1) {
+    throw 'Choose one evaluator-quality runtime mode.'
+}
+if ($selectedEvaluatorQualityModes -eq 1) {
     if (-not (Test-Path -LiteralPath $evaluatorQualityReadOnlyComposeFile `
             -PathType Leaf)) {
         throw "Evaluator-quality read-only compose overlay does not exist: " +
@@ -43,6 +61,29 @@ if ($EvaluatorQualityReadOnly) {
     }
     $composeFileArguments += @('-f', $evaluatorQualityReadOnlyComposeFile)
 }
+if ($EvaluatorQualityPolicyWrite) {
+    if (-not (Test-Path -LiteralPath $evaluatorQualityPolicyWriteComposeFile `
+            -PathType Leaf)) {
+        throw "Evaluator-quality policy-write compose overlay does not exist: " +
+                $evaluatorQualityPolicyWriteComposeFile
+    }
+    $composeFileArguments += @('-f', $evaluatorQualityPolicyWriteComposeFile)
+}
+if ($EvaluatorQualityDraftWrite) {
+    if (-not (Test-Path -LiteralPath $evaluatorQualityDraftWriteComposeFile `
+            -PathType Leaf)) {
+        throw "Evaluator-quality draft-write compose overlay does not exist: " +
+                $evaluatorQualityDraftWriteComposeFile
+    }
+    $composeFileArguments += @('-f', $evaluatorQualityDraftWriteComposeFile)
+}
+
+$providedFlywayEnabled = [Environment]::GetEnvironmentVariable('SPRING_FLYWAY_ENABLED')
+if (-not [string]::IsNullOrWhiteSpace($providedFlywayEnabled) -and
+        $providedFlywayEnabled -ine 'true') {
+    throw 'Local deployment requires SPRING_FLYWAY_ENABLED=true. Refusing to start against an unverified schema.'
+}
+$env:SPRING_FLYWAY_ENABLED = 'true'
 
 function Invoke-Compose {
     param([Parameter(Mandatory = $true)][string[]]$ComposeArguments)
@@ -54,7 +95,9 @@ function Invoke-Compose {
 }
 
 function Assert-EvaluatorQualityReadOnlyRuntime {
-    if (-not $EvaluatorQualityReadOnly) {
+    if (-not $EvaluatorQualityReadOnly -and
+            -not $EvaluatorQualityPolicyWrite -and
+            -not $EvaluatorQualityDraftWrite) {
         return
     }
 
@@ -77,10 +120,58 @@ function Assert-EvaluatorQualityReadOnlyRuntime {
     foreach ($setting in $expectedEvaluatorQualityReadOnlyEnvironment.GetEnumerator()) {
         $actualValue = $actualEnvironment[$setting.Key]
         if ($actualValue -cne $setting.Value) {
-            throw "rag-app evaluator-quality read-only flag mismatch: " +
+            throw "rag-app evaluator-quality runtime flag mismatch: " +
                     "$($setting.Key) expected $($setting.Value), got " +
                     "$(if ($null -eq $actualValue) { '<missing>' } else { $actualValue })."
         }
+    }
+}
+
+function Test-DatabaseRunArtifactReader {
+    param([Parameter(Mandatory = $true)][string]$JarPath)
+    if (-not (Test-Path -LiteralPath $JarPath -PathType Leaf)) { return $false }
+    $archive = $null
+    try {
+        $archive = [System.IO.Compression.ZipFile]::OpenRead($JarPath)
+        foreach ($entry in @(
+                'BOOT-INF/classes/com/svedentsov/qa/pushquality/infrastructure/PostgresPushDatasetRunArtifactStore.class',
+                'BOOT-INF/classes/com/svedentsov/qa/pushquality/infrastructure/PostgresPushDatasetSemanticArtifactStore.class',
+                'BOOT-INF/classes/db/migration/V823__Store_dataset_run_payloads_in_postgresql.sql',
+                'BOOT-INF/classes/db/migration/V826__Store_j6_test_data_without_application_encryption.sql',
+                'BOOT-INF/classes/db/migration/V827__Store_system_audit_exports_in_postgresql.sql',
+                'BOOT-INF/classes/db/migration/V869__Store_agent_runtime_artifacts_in_postgresql.sql',
+                'BOOT-INF/classes/db/migration/V870__Add_golden_source_intent_fidelity.sql',
+                'BOOT-INF/classes/db/migration/V871__Add_native_golden_source_preparation.sql',
+                'BOOT-INF/classes/db/migration/V872__Add_golden_independent_control_successors.sql',
+                'BOOT-INF/classes/db/migration/V873__Remove_j4_from_j7_release_contract.sql',
+                'BOOT-INF/classes/db/migration/V875__Fix_independent_control_successor_guard.sql',
+                'BOOT-INF/classes/db/migration/V876__Retire_j4_runtime_paths.sql',
+                'BOOT-INF/classes/db/migration/V877__Remove_j4_from_workspace_merge_readiness.sql',
+                'BOOT-INF/classes/db/migration/V878__Align_release_snapshot_binding_to_five_sources.sql',
+                'BOOT-INF/classes/db/migration/V879__Reconcile_golden_source_intent_function_privileges.sql',
+                'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/application/PushGoldenSourceIntentFidelityService.class',
+                'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/infrastructure/PostgresPushGoldenSourceIntentFidelityRepository.class',
+                'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/application/PushGoldenSourceIntentFidelityCommandService.class',
+                'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/infrastructure/CanonicalPushGoldenSourceIntentFidelityAuditAdapter.class',
+                'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/api/PushGoldenSourceIntentFidelityController.class',
+                'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/application/PushGoldenNativeReadinessService.class',
+                'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/infrastructure/PostgresPushGoldenDatasetReleaseRepository.class',
+                'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/infrastructure/PostgresPushGoldenNativePublicationRepository.class',
+                'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/application/PushGoldenNativeSourceCandidatePort.class',
+                'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/application/PushGoldenNativeWaveBootstrap.class',
+                'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/infrastructure/PostgresPushGoldenNativeAdmissionRepository.class',
+                'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/api/PushGoldenIndependentControlSuccessorController.class',
+                'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/application/PushGoldenNativeControlService.class',
+                'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/application/PushGoldenNativeControlPort.class',
+                'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/infrastructure/PostgresPushGoldenNativeControlRepository.class',
+                'BOOT-INF/classes/com/svedentsov/qa/audit/export/PostgresAuditExportArtifactStore.class')) {
+            if ($null -eq $archive.GetEntry($entry)) { return $false }
+        }
+        return $true
+    } catch {
+        return $false
+    } finally {
+        if ($null -ne $archive) { $archive.Dispose() }
     }
 }
 
@@ -96,7 +187,60 @@ function Assert-BootJar {
         'BOOT-INF/classes/com/svedentsov/qa/pushquality/infrastructure/PostgresPushEvaluationWorkRepository.class',
         'BOOT-INF/classes/db/migration/V687__Add_emoji_placement_and_retire_question_mark.sql',
         'BOOT-INF/classes/db/migration/V713__Harden_government_grounding_and_retry.sql',
-        'BOOT-INF/classes/db/migration/V714__Normalize_government_source_trace.sql'
+        'BOOT-INF/classes/db/migration/V714__Normalize_government_source_trace.sql',
+        'BOOT-INF/classes/db/migration/V768__Publish_profile_owned_score_decision_policy.sql',
+        'BOOT-INF/classes/db/migration/V769__Create_per_evaluator_golden_datasets.sql',
+        'BOOT-INF/classes/db/migration/V770__Require_exact_replay_for_per_evaluator_golden_release.sql',
+        'BOOT-INF/classes/db/migration/V771__Add_ai_operated_per_evaluator_golden_authority.sql',
+        'BOOT-INF/classes/db/migration/V813__Store_push_quality_dataset_artifacts_in_database.sql',
+        'BOOT-INF/classes/db/migration/V814__Separate_dataset_payload_and_content_hashes.sql',
+        'BOOT-INF/classes/db/migration/V815__Persist_golden_pipeline_run_heartbeats.sql',
+        'BOOT-INF/classes/db/migration/V816__Index_live_golden_label_progress.sql',
+        'BOOT-INF/classes/db/migration/V817__Allow_working_revisions_for_published_golden_datasets.sql',
+        'BOOT-INF/classes/db/migration/V818__Unify_golden_working_dataset_crud.sql',
+        'BOOT-INF/classes/db/migration/V819__Store_golden_operator_artifacts_in_database.sql',
+        'BOOT-INF/classes/db/migration/V820__Grant_runtime_golden_working_projection_helpers.sql',
+        'BOOT-INF/classes/db/migration/V821__Grant_runtime_golden_release_manifest_helper.sql',
+        'BOOT-INF/classes/db/migration/V822__Read_immutable_golden_control_candidate_without_update_privilege.sql',
+        'BOOT-INF/classes/db/migration/V823__Store_dataset_run_payloads_in_postgresql.sql',
+        'BOOT-INF/classes/db/migration/V824__Permit_verified_dictionary_payload_decryption.sql',
+        'BOOT-INF/classes/db/migration/V826__Store_j6_test_data_without_application_encryption.sql',
+        'BOOT-INF/classes/db/migration/V827__Store_system_audit_exports_in_postgresql.sql',
+        'BOOT-INF/classes/db/migration/V869__Store_agent_runtime_artifacts_in_postgresql.sql',
+        'BOOT-INF/classes/db/migration/V870__Add_golden_source_intent_fidelity.sql',
+        'BOOT-INF/classes/db/migration/V871__Add_native_golden_source_preparation.sql',
+        'BOOT-INF/classes/db/migration/V872__Add_golden_independent_control_successors.sql',
+        'BOOT-INF/classes/db/migration/V873__Remove_j4_from_j7_release_contract.sql',
+        'BOOT-INF/classes/db/migration/V875__Fix_independent_control_successor_guard.sql',
+        'BOOT-INF/classes/db/migration/V876__Retire_j4_runtime_paths.sql',
+        'BOOT-INF/classes/db/migration/V877__Remove_j4_from_workspace_merge_readiness.sql',
+        'BOOT-INF/classes/db/migration/V878__Align_release_snapshot_binding_to_five_sources.sql',
+        'BOOT-INF/classes/db/migration/V879__Reconcile_golden_source_intent_function_privileges.sql',
+        'BOOT-INF/classes/com/svedentsov/qa/audit/export/PostgresAuditExportArtifactStore.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/infrastructure/PushDatasetRunDatabaseArtifacts.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/infrastructure/PostgresPushDatasetRunArtifactStore.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/infrastructure/PostgresPushDatasetSemanticArtifactStore.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/application/PushGoldenAiAuthorityService.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/application/PushGoldenAiExecution.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/application/PushGoldenDatasetReleaseService.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/infrastructure/PostgresPushGoldenAiAuthorityRepository.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/infrastructure/PostgresPushGoldenDatasetReleaseRepository.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/application/PushGoldenSourceIntentFidelityService.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/infrastructure/PostgresPushGoldenSourceIntentFidelityRepository.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/application/PushGoldenSourceIntentFidelityCommandService.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/infrastructure/CanonicalPushGoldenSourceIntentFidelityAuditAdapter.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/api/PushGoldenSourceIntentFidelityController.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/application/PushGoldenNativeReadinessService.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/infrastructure/PostgresPushGoldenNativePublicationRepository.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/application/PushGoldenNativeSourceCandidatePort.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/application/PushGoldenNativeWaveBootstrap.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/infrastructure/PostgresPushGoldenNativeAdmissionRepository.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/api/PushGoldenIndependentControlSuccessorController.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/application/PushGoldenNativeControlService.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/application/PushGoldenNativeControlPort.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/evaluatorquality/infrastructure/PostgresPushGoldenNativeControlRepository.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/infrastructure/PostgresPushQualityDatasetArtifactStore.class',
+        'BOOT-INF/classes/com/svedentsov/qa/pushquality/infrastructure/PushQualityDatasetDatabaseOnlyStartupValidator.class'
     )
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [System.IO.Compression.ZipFile]::OpenRead($JarPath)
@@ -155,6 +299,20 @@ function Wait-RagAppHealthy {
     } while ([DateTime]::UtcNow -lt $deadline)
 
     throw "rag-app did not become healthy within $HealthTimeoutSeconds seconds."
+}
+
+function Assert-FlywayEnabled {
+    $environmentOutput = & docker inspect `
+        --format '{{range .Config.Env}}{{println .}}{{end}}' rag-app 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Cannot inspect rag-app environment for Flyway.'
+    }
+    $flywaySetting = @($environmentOutput | Where-Object {
+            $_ -ceq 'SPRING_FLYWAY_ENABLED=true'
+        })
+    if ($flywaySetting.Count -ne 1) {
+        throw 'rag-app must run with SPRING_FLYWAY_ENABLED=true.'
+    }
 }
 
 function Assert-LiveJar {
@@ -257,17 +415,28 @@ try {
         Invoke-Compose -ComposeArguments @(
             'up', '-d', '--no-deps', '--force-recreate', 'rag-app')
         Wait-RagAppHealthy
+        Assert-FlywayEnabled
         Assert-LiveJar -ExpectedHash $expectedHash
         Assert-EvaluatorQualityReadOnlyRuntime
     } catch {
         $deploymentError = $_
-        if (Test-Path -LiteralPath $previousJar -PathType Leaf) {
+        # V823/V826/V827/V869/V870/V871/V872/V873/V875/V876/V877/V878/V879 may already have committed one-way
+        # storage and Golden lifecycle migrations. An older JAR could bypass
+        # required source-intent or successor safeguards, so preserve the
+        # candidate and roll forward unless the previous JAR passes every check.
+        if (Test-DatabaseRunArtifactReader -JarPath $previousJar) {
+            $previousExpectedHash = (
+                Get-FileHash -LiteralPath $previousJar -Algorithm SHA256).Hash
             Invoke-Compose -ComposeArguments @('stop', 'rag-app')
             Copy-Item -LiteralPath $previousJar -Destination $stableJar -Force
             Invoke-Compose -ComposeArguments @(
                 'up', '-d', '--no-deps', '--force-recreate', 'rag-app')
             Wait-RagAppHealthy
+            Assert-FlywayEnabled
+            Assert-LiveJar -ExpectedHash $previousExpectedHash
             Assert-EvaluatorQualityReadOnlyRuntime
+        } else {
+            Write-Warning 'Automatic rollback refused: previous JAR cannot satisfy current DB-only storage and Golden lifecycle safeguards. Keep the candidate and repair forward; never reconstruct test-data files.'
         }
         throw $deploymentError
     }

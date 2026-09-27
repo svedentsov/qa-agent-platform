@@ -13,8 +13,8 @@ version = '0.0.1-SNAPSHOT'
 // Gradle invocation cannot replace the artifact while it is being verified.
 // Ordinary builds keep the conventional project build directory.
 def qaLocalDeployBuildDir = providers.gradleProperty('qaLocalDeployBuildDir')
-        .map { it.trim() }
-        .orElse('')
+    .map { it.trim() }
+    .orElse('')
 if (!qaLocalDeployBuildDir.get().isEmpty()) {
     layout.buildDirectory.set(file(qaLocalDeployBuildDir.get()))
 }
@@ -191,8 +191,8 @@ tasks.named('npm_run_build') {
 // Backend-only local iteration may reuse an already verified frontend bundle.
 // Production builds keep the default and always rebuild the UI.
 def skipFrontendBuild = providers.gradleProperty('skipFrontendBuild')
-        .map { it.toBoolean() }
-        .orElse(false)
+    .map { it.toBoolean() }
+    .orElse(false)
 if (skipFrontendBuild.get()) {
     tasks.named('npmInstall') {
         enabled = false
@@ -204,7 +204,7 @@ if (skipFrontendBuild.get()) {
         def manifest = file('src/main/resources/static/assets/.vite/manifest.json')
         if (!manifest.isFile()) {
             throw new GradleException(
-                    'skipFrontendBuild requires an existing verified frontend bundle'
+                'skipFrontendBuild requires an existing verified frontend bundle'
             )
         }
     }
@@ -243,38 +243,71 @@ tasks.register('agentMetricsCollectorGate', Test) {
     }
 }
 
+def pushQualityEvidenceGateNames = [
+    'pushQualityTopologyGate',
+    'pushQualityFastGate',
+    'pushQualityArchitectureGate',
+    'pushQualityMigrationGate',
+    'pushQualitySoakGate',
+    'pushQualityR02Gate',
+    'pushQualityR05Gate',
+    'pushQualityH04ModuleContractGate',
+    'pushQualityH04HostContractGate',
+    'pushQualityD02UnitApiGate',
+    'pushQualityD02PostgresGate',
+    'pushQualityA02Gate',
+    'pushQualityH05ExtractionReadinessGate',
+    'pushQualityR06UnitApiGate',
+    'pushQualityR06SecurityGate',
+    'pushQualityR06PostgresGate'
+]
+pushQualityEvidenceGateNames.each { gateName ->
+    tasks.register("${gateName}DiscardTransientResults", Delete) {
+        delete(layout.buildDirectory.dir("test-results/${gateName}"))
+        delete(layout.buildDirectory.dir("reports/tests/${gateName}"))
+    }
+}
+
 def configurePushQualityEvidence = { Test task, boolean rejectSkipped ->
     def executed = new java.util.concurrent.atomic.AtomicInteger()
     def skipped = new java.util.concurrent.atomic.AtomicInteger()
+    def evidenceTaskName = task.name
     task.outputs.upToDateWhen { false }
-    task.reports.junitXml.required = true
+    // JUnit XML and HTML can persist assertion values or captured streams.
+    // Keep Push Quality gate evidence to counts/status in the task output.
+    task.reports.junitXml.required = false
+    task.reports.html.required = false
+    task.testLogging {
+        showStandardStreams = false
+        showExceptions = false
+        showStackTraces = false
+        showCauses = false
+    }
+    // Gradle still writes internal binary results even when XML/HTML are disabled.
+    // Discard those transient files after success or failure; the lifecycle log
+    // above is the only retained evidence for these gates.
+    task.finalizedBy(tasks.named("${evidenceTaskName}DiscardTransientResults"))
     task.afterTest { descriptor, result ->
         executed.incrementAndGet()
         if (result.resultType ==
-                org.gradle.api.tasks.testing.TestResult.ResultType.SKIPPED) {
+            org.gradle.api.tasks.testing.TestResult.ResultType.SKIPPED) {
             skipped.incrementAndGet()
         }
     }
     task.doLast {
         if (executed.get() == 0) {
             throw new GradleException(
-                    "${task.path} discovered no tests; verification topology is incomplete"
+                "${task.path} discovered no tests; verification topology is incomplete"
             )
         }
         if (rejectSkipped && skipped.get() > 0) {
             throw new GradleException(
-                    "${task.path} skipped ${skipped.get()} selected tests"
+                "${task.path} skipped ${skipped.get()} selected tests"
             )
         }
-        def xmlDirectory = task.reports.junitXml.outputLocation.get().asFile
-        def xmlEvidence = task.project.fileTree(xmlDirectory) {
-            include '**/*.xml'
-        }
-        if (xmlEvidence.isEmpty()) {
-            throw new GradleException(
-                    "${task.path} produced no JUnit XML evidence"
-            )
-        }
+        task.logger.lifecycle(
+            "${task.path}: executed ${executed.get()}, skipped ${skipped.get()}"
+        )
     }
 }
 
@@ -300,11 +333,11 @@ tasks.register('pushQualityFastGate', Test) {
     classpath = sourceSets.test.runtimeClasspath
     useJUnitPlatform {
         excludeTags 'push-quality-topology',
-                'push-quality-architecture',
-                'push-quality-postgres',
-                'push-quality-migration-contract',
-                'push-quality-soak',
-                'push-quality-live'
+            'push-quality-architecture',
+            'push-quality-postgres',
+            'push-quality-migration-contract',
+            'push-quality-soak',
+            'push-quality-live'
     }
     filter {
         failOnNoMatchingTests = true
@@ -328,6 +361,225 @@ tasks.register('pushQualityArchitectureGate', Test) {
     configurePushQualityEvidence(delegate, true)
 }
 
+tasks.register('pushQualityH04ModuleContractGate', Test) {
+    group = 'verification'
+    description = 'Runs the exact Push Quality module composition and H04 contract tests.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.pushquality.api.PushQualityFailureApiMapperTest.preservesEveryTypedFailureStatusAndReason'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.api.PushQualityFailureApiMapperTest.exposesOnlyStableMachineCodeWhenReasonHasDiagnosticSuffix'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.api.PushQualityFailureApiMapperTest.replacesFreeFormReasonWithBoundedGenericCode'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.api.PushQualityFailureApiMapperTest.filterMapsFailuresBeforeTheEstablishedGlobalHandler'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PushSemanticProviderConfigurationTest.replacesTheSharedClientTimeoutWithThePinnedSemanticTimeout'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.worker.PushEvaluationWorkerSchedulingConfigurationTest.separatesApplicationSchedulingFromSequentialEvaluationPolling'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.configuration.PushQualityModuleCompositionTest.moduleScanDoesNotDiscoverHostAdapters'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.configuration.PushQualityModuleCompositionTest.createsOneAdapterProviderAndSchedulingOwnerWithoutCallingProvider'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.configuration.PushQualityModuleCompositionTest.refusesToCreateReceiptBoundaryWithoutPlatformReceiptWriter'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.configuration.PushQualityModuleCompositionTest.refusesToCreateReceiptBoundaryWithoutReactiveTransactionManager'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.PushQualityBoundedContextArchitectureTest.declaresTheApprovedBoundedContextLayers'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.PushQualityBoundedContextArchitectureTest.hostImportsOneModuleCompositionAndKeepsSchedulingAtTheHostEdge'
+    }
+    configurePushQualityEvidence(delegate, true)
+}
+
+tasks.register('pushQualityH04HostContractGate', Test) {
+    group = 'verification'
+    description = 'Runs the Push Quality host error and startup contracts.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.shared.exception.GlobalExceptionHandlerErrorContractTest.pushQualityFailureReturnsStableRfc7807CodeAndCorrelationId'
+        includeTestsMatching 'com.svedentsov.qa.shared.security.ProductionSecurityStartupValidatorTest.rejectsMissingPushQualityIntegrityBoundary'
+        includeTestsMatching 'com.svedentsov.qa.shared.security.ProductionSecurityStartupValidatorTest.rejectsPlaceholderPushQualityIntegrityHmacSecret'
+        includeTestsMatching 'com.svedentsov.qa.shared.security.ProductionSecurityStartupValidatorTest.rejectsShortPushQualityIntegrityHmacSecret'
+        includeTestsMatching 'com.svedentsov.qa.shared.security.ProductionSecurityStartupValidatorTest.acceptsAValidPushQualityIntegrityHmacSecret'
+    }
+    configurePushQualityEvidence(delegate, true)
+}
+
+tasks.register('pushQualityH05ExtractionReadinessGate', Test) {
+    group = 'verification'
+    description = 'Runs exact Push Quality extraction-readiness architecture and composition contracts.'
+    dependsOn tasks.named('pushQualityTopologyGate')
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.pushquality.PushQualityBoundedContextArchitectureTest.declaresTheApprovedBoundedContextLayers'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.PushQualityBoundedContextArchitectureTest.hostImportsOneModuleCompositionAndKeepsSchedulingAtTheHostEdge'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.PushQualityBoundedContextArchitectureTest.domainDoesNotDependOnFrameworkOrOuterAdapters'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.PushQualityBoundedContextArchitectureTest.applicationDependsOnOwnedPortsInsteadOfOuterAdapters'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.PushQualityBoundedContextArchitectureTest.portableCoreUsesOwnedContractsForHostTypesAndRecordsGoldenResiduals'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.PushQualityBoundedContextArchitectureTest.semanticCoreUsesOwnedInferenceContracts'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.PushQualityBoundedContextArchitectureTest.semanticBoundaryCannotBypassItsSecuredProviderContract'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.PushQualityBoundedContextArchitectureTest.semanticCoreCannotOpenAnAlternativeNetworkClient'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.PushQualityBoundedContextArchitectureTest.declaresExactlyOnePushQualityPlatformAgent'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.PushSemanticProviderProductionInventoryArchitectureTest.productionContainsOnlyTheRealHttpSemanticProvider'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.configuration.PushQualityModuleCompositionTest.moduleScanDoesNotDiscoverHostAdapters'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.configuration.PushQualityModuleCompositionTest.createsOneAdapterProviderAndSchedulingOwnerWithoutCallingProvider'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.configuration.PushQualityModuleCompositionTest.refusesToCreateReceiptBoundaryWithoutPlatformReceiptWriter'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.configuration.PushQualityModuleCompositionTest.refusesToCreateReceiptBoundaryWithoutReactiveTransactionManager'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.configuration.PushQualityModuleCompositionTest.coreCommandAndQueryBindingsResolveWithInMemoryPorts'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.configuration.PushQualityModuleCompositionTest.coreContextFailsWhenRequiredProjectAccessAdapterIsMissing'
+    }
+    configurePushQualityEvidence(delegate, true)
+}
+
+tasks.register('pushQualityD02UnitApiGate', Test) {
+    group = 'verification'
+    description = 'Runs exact profile publication read/command split contracts.'
+    dependsOn tasks.named('pushQualityTopologyGate')
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushProfilePublicationLifecycleServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushProfileDraftServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushEvaluatorExecutionContextReaderTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushEvaluatorProfilePublicationServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.api.PushProfilePublishAuthorizationWebTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.api.PushProfileExactSuccessorPublicationControllerTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.api.PushProfileFamilyRemovalControllerTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PostgresPushProfilePublicationCommandRepositoryJsonTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PushProfilePublicationCatalogLockContractTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PushProfileFamilyRemovalPersistenceContractTest'
+    }
+    configurePushQualityEvidence(delegate, true)
+}
+
+tasks.register('pushQualityD02PostgresGate', Test) {
+    group = 'verification'
+    description = 'Runs the isolated exact-successor and concurrent-publication PostgreSQL contract.'
+    dependsOn tasks.named('pushQualityTopologyGate')
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    jvmArgs '-Xshare:off'
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PostgresPushProfileExactSuccessorPublicationTest'
+    }
+    configurePushQualityEvidence(delegate, true)
+}
+
+tasks.register('pushQualityA02Gate', Test) {
+    group = 'verification'
+    description = 'Runs exact Push Quality API transport DTO split contracts.'
+    dependsOn tasks.named('pushQualityTopologyGate')
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.pushquality.api.PushEvaluationControllerTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.api.PushEvaluationApiEvaluatorRowsTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.api.PushRowEvaluationControllerTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.api.PushProfileApiContractArchitectureTest'
+    }
+    configurePushQualityEvidence(delegate, true)
+}
+
+tasks.register('pushQualityR06UnitApiGate', Test) {
+    group = 'verification'
+    description = 'Runs the exact upload, start, rescore, API and source-boundary contracts.'
+    dependsOn tasks.named('pushQualityTopologyGate')
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushEvaluationApplicationServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushEvaluationLifecycleServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.api.PushEvaluationControllerTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.api.PushApiSecurityWebTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.api.PushRunUploadFilenameTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.PushDomainSharedPrimitivesArchitectureTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.PushQualityBoundedContextArchitectureTest.portableCoreUsesOwnedContractsForHostTypesAndRecordsGoldenResiduals'
+    }
+    configurePushQualityEvidence(delegate, true)
+}
+
+tasks.register('pushQualityR06SecurityGate', Test) {
+    group = 'verification'
+    description = 'Runs only the R06 Push Quality HTTP authentication slice after a security harness change.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.pushquality.api.PushApiSecurityWebTest'
+    }
+    configurePushQualityEvidence(delegate, true)
+}
+
+tasks.register('pushQualityR06PostgresGate', Test) {
+    group = 'verification'
+    description = 'Runs exact upload/start/rescore PostgreSQL transaction and receipt cases.'
+    dependsOn tasks.named('pushQualityTopologyGate')
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    jvmArgs '-Xshare:off'
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PushEvaluationLifecyclePostgresTest.explicitStartAtomicallyFreezesSnapshotAppendsEventAndQueuesExactlyOneJob'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PushEvaluationLifecyclePostgresTest.canonicalAuditFailureRollsBackDraftAndExplicitStartMutations'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PushEvaluationLifecyclePostgresTest.realReceiptOutboxAndDraftRollbackTogetherAndSameSourceIdCanRetry'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PushEvaluationLifecyclePostgresTest.fullRescoreReplayKeepsCanonicalFamilyCapAndRootAvailability'
+    }
+    configurePushQualityEvidence(delegate, true)
+}
+
+tasks.register('pushQualityR02Gate', Test) {
+    group = 'verification'
+    description = 'Runs the exact numeric scoring extraction and adapter contracts.'
+    dependsOn tasks.named('pushQualityTopologyGate')
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushNumericScoreFormulaEngineTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushProfileRowScoringTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushScoreFormulaPreviewServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushExportSummaryWriterDecisionPolicyTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushProfilePublicationCompilerTest.capturesR01NumericContractDigests'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushEvaluationAggregatorTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushScoreExplanationServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushSoftDimensionCalculatorTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PushNumericScoreFormulaMigrationContractTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.integration.platform.scoring.PushSoftScoringAdapterTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.PushQualityBoundedContextArchitectureTest.applicationDependsOnOwnedPortsInsteadOfOuterAdapters'
+    }
+    configurePushQualityEvidence(delegate, true)
+}
+
+tasks.register('pushQualityR05Gate', Test) {
+    group = 'verification'
+    description = 'Runs the exact semantic agent execution refactoring contracts.'
+    dependsOn tasks.named('pushQualityTopologyGate')
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushMessageSemanticEvaluatorAgentExecutionTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.agent.PushMessageSemanticEvaluatorAgentTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.agent.PushSemanticAgentResultAdapterTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.agent.PushSemanticAgentHistoryPrivacyContractTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushSemanticExecutionApprovalGuardTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushSemanticStageAttemptExecutorTest'
+    }
+    configurePushQualityEvidence(delegate, true)
+}
+
 tasks.register('pushQualityMigrationGate', Test) {
     group = 'verification'
     description = 'Runs self-discovered Push Quality PostgreSQL and migration contracts.'
@@ -336,7 +588,7 @@ tasks.register('pushQualityMigrationGate', Test) {
     classpath = sourceSets.test.runtimeClasspath
     useJUnitPlatform {
         includeTags 'push-quality-postgres',
-                'push-quality-migration-contract'
+            'push-quality-migration-contract'
     }
     jvmArgs '-Xshare:off'
     filter {
@@ -358,6 +610,20 @@ tasks.register('pushQualitySoakGate', Test) {
         failOnNoMatchingTests = true
     }
     configurePushQualityEvidence(delegate, true)
+}
+
+// Repository hygiene is a separate CI gate, matching the former pre-test check.
+// It intentionally checks committed Git blobs, not the application under test.
+tasks.named('test') {
+    useJUnitPlatform { excludeTags 'repository-hygiene' }
+}
+tasks.register('repositoryHygieneGate', Test) {
+    group = 'verification'
+    description = 'Rejects forbidden/oversized committed artifacts and verifies complete-history secret scanning without PowerShell.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'repository-hygiene' }
+    filter { includeTestsMatching 'com.svedentsov.qa.RepositoryHygieneTest'; failOnNoMatchingTests = true }
 }
 
 tasks.register('securityContractGate', Test) {

@@ -31,12 +31,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Reject tracked build artifacts and oversized blobs
-        shell: pwsh
-        run: |
-          ./scripts/push-quality/Test-PushQualityRepositoryHygiene.ps1 `
-            -Treeish HEAD -MaxBlobBytes 1048576 -SelfTest
-
       - name: Set up Java
         uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
         with:
@@ -45,6 +39,9 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
+
+      - name: Reject tracked build artifacts and oversized blobs
+        run: ./gradlew repositoryHygieneGate --no-daemon --console=plain
 
       - name: Run all tests
         run: ./gradlew test --no-daemon --console=plain

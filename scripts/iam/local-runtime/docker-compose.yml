@@ -79,10 +79,8 @@ services:
       APP_SECURITY_IAM_AUDIT_PII_OWNER: ${APP_SECURITY_IAM_AUDIT_PII_OWNER:?APP_SECURITY_IAM_AUDIT_PII_OWNER is required}
       APP_SECURITY_IAM_AUDIT_POLICY_REFERENCE: ${APP_SECURITY_IAM_AUDIT_POLICY_REFERENCE:?APP_SECURITY_IAM_AUDIT_POLICY_REFERENCE is required}
       APP_FILE_STORAGE_UPLOAD_DIR: /app/uploads
-      APP_AGENT_WORKFLOW_ARTIFACT_STORE_PATH: /app/runtime-artifacts
     volumes:
       - upload-data:/app/uploads
-      - runtime-artifact-data:/app/runtime-artifacts
       - log-data:/app/logs
     depends_on:
       postgres:
@@ -118,7 +116,6 @@ volumes:
   postgres-data:
   neo4j-data:
   upload-data:
-  runtime-artifact-data:
   log-data:
 
 networks:

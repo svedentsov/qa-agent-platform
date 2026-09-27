@@ -15,6 +15,8 @@ import com.svedentsov.qa.orchestration.memory.AgentExperienceMemoryProperties;
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningProperties;
 import com.svedentsov.qa.orchestration.runtime.postrun.PostRunReviewProperties;
 import com.svedentsov.qa.orchestration.skillcurator.AgentSkillCuratorProperties;
+import com.svedentsov.qa.pushquality.configuration.PushQualityModuleConfiguration;
+import com.svedentsov.qa.pushquality.integration.platform.PushQualityPlatformAdaptersConfiguration;
 import com.svedentsov.qa.rag.domain.reranking.RerankingProperties;
 import com.svedentsov.qa.rag.retrieval.RetrievalProperties;
 import com.svedentsov.qa.shared.config.properties.*;
@@ -22,14 +24,42 @@ import com.svedentsov.qa.shared.llm.LlmRouterService;
 import com.svedentsov.qa.shared.processing.PiiRedactionService;
 import com.svedentsov.qa.web.infrastructure.config.FileManagerProperties;
 import org.springframework.boot.SpringApplication;
-import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.SpringBootConfiguration;
+import org.springframework.boot.autoconfigure.AutoConfigurationExcludeFilter;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.context.TypeExcludeFilter;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
+import org.springframework.context.annotation.Import;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-@SpringBootApplication
+@SpringBootConfiguration
+@EnableAutoConfiguration
+@ComponentScan(
+        basePackages = "com.svedentsov.qa",
+        excludeFilters = {
+                @ComponentScan.Filter(
+                        type = FilterType.CUSTOM,
+                        classes = TypeExcludeFilter.class
+                ),
+                @ComponentScan.Filter(
+                        type = FilterType.CUSTOM,
+                        classes = AutoConfigurationExcludeFilter.class
+                ),
+                @ComponentScan.Filter(
+                        type = FilterType.REGEX,
+                        pattern = "com\\.svedentsov\\.qa\\.pushquality(?:\\..*)?"
+                )
+        }
+)
+@Import({
+        PushQualityModuleConfiguration.class,
+        PushQualityPlatformAdaptersConfiguration.class
+})
 @EnableCaching
 @EnableAsync
 @EnableScheduling

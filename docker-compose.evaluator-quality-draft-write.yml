@@ -1,0 +1,10 @@
+services:
+  rag-app:
+    environment:
+      # Bounded rollout window for creating a technically ready Golden DRAFT.
+      # This only opens the existing evaluator-quality command surface; the
+      # client must create the draft and immediately restore the read-only
+      # overlay. Canonical routes and shared evaluator execution stay off.
+      APP_PUSHQUALITY_EVALUATOR_QUALITY_COMMANDS_ENABLED: "true"
+      APP_PUSHQUALITY_EVALUATOR_QUALITY_CANONICAL_ROUTES_ENABLED: "false"
+      APP_PUSHQUALITY_SHARED_CONFIGURABLE_EVALUATOR_CALLS_ENABLED: "false"

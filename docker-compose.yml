@@ -116,7 +116,6 @@ services:
       - APP_DB_AUDIT_QUERY_USERNAME=qa_audit_query
       - APP_DB_AUDIT_RETENTION_R2DBC_URL=r2dbc:postgresql://postgres:5432/ragdb
       - APP_DB_AUDIT_RETENTION_USERNAME=qa_audit_retention_operator
-      - APP_AUDIT_EXPORT_ARTIFACT_ROOT=/app/audit-exports
       - APP_SECURITY_IAM_BOOTSTRAP_ENABLED=${APP_SECURITY_IAM_BOOTSTRAP_ENABLED:-false}
       - APP_SECURITY_IAM_BOOTSTRAP_USERNAME=${APP_SECURITY_IAM_BOOTSTRAP_USERNAME:-}
       - APP_SECURITY_IAM_BOOTSTRAP_DISPLAY_NAME=${APP_SECURITY_IAM_BOOTSTRAP_DISPLAY_NAME:-}
@@ -145,12 +144,12 @@ services:
       - APP_PUSHQUALITY_EVALUATOR_QUALITY_READ_MODEL_ENABLED=${APP_PUSHQUALITY_EVALUATOR_QUALITY_READ_MODEL_ENABLED:-false}
       - APP_PUSHQUALITY_EVALUATOR_QUALITY_COMMANDS_ENABLED=${APP_PUSHQUALITY_EVALUATOR_QUALITY_COMMANDS_ENABLED:-false}
       - APP_PUSHQUALITY_EVALUATOR_QUALITY_CANONICAL_ROUTES_ENABLED=${APP_PUSHQUALITY_EVALUATOR_QUALITY_CANONICAL_ROUTES_ENABLED:-false}
+      - APP_PUSHQUALITY_EVALUATOR_TEST_RUN_API_COMMANDS_ENABLED=${APP_PUSHQUALITY_EVALUATOR_TEST_RUN_API_COMMANDS_ENABLED:-false}
+      - APP_PUSHQUALITY_EVALUATOR_TEST_RUN_WORKER_ENABLED=${APP_PUSHQUALITY_EVALUATOR_TEST_RUN_WORKER_ENABLED:-false}
       - APP_INTEGRATIONS_NEO4J_URI=bolt://neo4j:7687
       - APP_INTEGRATIONS_NEO4J_USERNAME=neo4j
       - APP_FILE_STORAGE_UPLOAD_DIR=/app/uploads
       - APP_PROJECT_BASE_PATH=/app/state/agent-workspace
-      - APP_AGENT_WORKFLOW_ARTIFACT_STORE_PATH=/app/runtime-artifacts
-      - APP_PUSHQUALITY_STORAGE_ROOT=/app/state/pushquality
       - APP_AGENT_WORKFLOW_SOURCE_REGISTRY_ENABLED=${APP_AGENT_WORKFLOW_SOURCE_REGISTRY_ENABLED:-true}
       - APP_AGENT_WORKFLOW_SOURCE_INGESTION_WORKER_ENABLED=${APP_AGENT_WORKFLOW_SOURCE_INGESTION_WORKER_ENABLED:-true}
       - APP_AGENT_WORKFLOW_SIGNED_CONTEXT_PACKET_ENABLED=${APP_AGENT_WORKFLOW_SIGNED_CONTEXT_PACKET_ENABLED:-true}
@@ -187,8 +186,8 @@ services:
         target: app.security.auth.login-throttle.hmac-secret
       - source: signed_context_packet_secret
         target: app.agent-workflow.signed-context-packet-secret
-      - source: pushquality_storage_encryption_key
-        target: app.pushquality.storage.encryption-key
+      - source: pushquality_integrity_hmac_secret
+        target: app.pushquality.integrity.hmac-secret
       - source: iam_bootstrap_password
         target: app.security.iam.bootstrap.password
       - source: neo4j_password
@@ -457,8 +456,8 @@ secrets:
     file: ${APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET_FILE:-./.secrets/login-throttle-hmac-secret}
   signed_context_packet_secret:
     file: ${APP_AGENT_WORKFLOW_SIGNED_CONTEXT_PACKET_SECRET_FILE:-./.secrets/signed-context-packet-secret}
-  pushquality_storage_encryption_key:
-    file: ${APP_PUSHQUALITY_STORAGE_ENCRYPTION_KEY_FILE:-./.secrets/pushquality-storage-encryption-key}
+  pushquality_integrity_hmac_secret:
+    file: ${APP_PUSHQUALITY_INTEGRITY_HMAC_SECRET_FILE:-./.secrets/pushquality-integrity-hmac-secret}
   iam_bootstrap_password:
     file: ${APP_SECURITY_IAM_BOOTSTRAP_PASSWORD_FILE:-./.secrets/iam-bootstrap-password}
   neo4j_password:

@@ -6,3 +6,12 @@ src/main/resources/pushquality/calibration/*.json text eol=lf
 src/main/resources/frontend/e2e-real/push-quality/fixtures/v1/*.csv text eol=lf
 src/main/resources/frontend/e2e-real/push-quality/fixtures/v1/*.json text eol=lf
 
+# SQL function bodies are rewritten by later migrations with LF-sensitive
+# expressions. Flyway calculates migration checksums line by line, so making
+# every migration LF-stable is checksum-neutral for provisioned databases.
+src/main/resources/db/migration/*.sql text eol=lf
+src/main/resources/openapi/*.json text eol=lf
+src/main/resources/frontend/src/features/push-quality/*Contract.generated.ts text eol=lf
+src/main/resources/frontend/scripts/*.mjs text eol=lf
+src/main/resources/frontend/vite.config.ts text eol=lf
+

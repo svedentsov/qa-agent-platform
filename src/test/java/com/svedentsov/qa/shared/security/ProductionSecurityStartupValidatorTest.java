@@ -1,5 +1,6 @@
 package com.svedentsov.qa.shared.security;
 
+import com.svedentsov.qa.pushquality.infrastructure.PushQualityIntegrityStartupValidator;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
 
@@ -90,16 +91,36 @@ class ProductionSecurityStartupValidatorTest {
                 .withProperty("app.audit.cursor.hmac-secret", "replace-with-cursor-secret")
                 .withProperty("app.audit.query.database.password", "Runtime-Database-Secret-42")
                 .withProperty("app.audit.export.enabled", "true")
-                .withProperty("app.audit.rollout.export-gate-passed", "false")
-                .withProperty("app.audit.export.encryption-key", "not-base64");
+                .withProperty("app.audit.rollout.export-gate-passed", "false");
 
         assertThatThrownBy(() -> new ProductionSecurityStartupValidator(environment).afterPropertiesSet())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("cursor HMAC")
                 .hasMessageContaining("must be distinct")
                 .hasMessageContaining("conditional export gate")
-                .hasMessageContaining("256-bit encryption key")
                 .hasMessageNotContaining("Runtime-Database-Secret-42");
+    }
+
+    @Test
+    void acceptsDatabaseAuditExportWithoutEncryptionKeyOrArtifactRoot() {
+        MockEnvironment environment = hardenedEnvironment()
+                .withProperty("app.audit.export.enabled", "true")
+                .withProperty("app.audit.rollout.export-gate-passed", "true");
+
+        assertThatCode(() -> new ProductionSecurityStartupValidator(environment).afterPropertiesSet())
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void obsoleteAuditExportEncryptionSettingsCannotReintroduceKeyValidation() {
+        MockEnvironment environment = hardenedEnvironment()
+                .withProperty("app.audit.export.enabled", "true")
+                .withProperty("app.audit.rollout.export-gate-passed", "true")
+                .withProperty("app.audit.export.encryption-key", "not-base64")
+                .withProperty("app.audit.export.artifact-root", "");
+
+        assertThatCode(() -> new ProductionSecurityStartupValidator(environment).afterPropertiesSet())
+                .doesNotThrowAnyException();
     }
 
     @Test
@@ -129,16 +150,59 @@ class ProductionSecurityStartupValidatorTest {
     }
 
     @Test
-    void rejectsMissingPushQualityEncryptionBoundary() {
+    void rejectsMissingPushQualityIntegrityBoundary() {
         MockEnvironment environment = hardenedEnvironment()
-                .withProperty("app.pushquality.storage.root", "")
-                .withProperty("app.pushquality.storage.encryption-key", "not-base64");
+                .withProperty(
+                        "app.pushquality.integrity.hmac-secret",
+                        ""
+                );
 
-        assertThatThrownBy(() -> new ProductionSecurityStartupValidator(environment).afterPropertiesSet())
+        assertThatThrownBy(() -> new PushQualityIntegrityStartupValidator(environment).afterPropertiesSet())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Push Quality")
-                .hasMessageContaining("256-bit encryption key")
-                .hasMessageNotContaining("not-base64");
+                .hasMessageContaining("integrity HMAC")
+                .hasMessageNotContaining(
+                        "local-development-only-pushquality-integrity-hmac-key"
+                );
+    }
+
+    @Test
+    void rejectsPlaceholderPushQualityIntegrityHmacSecret() {
+        MockEnvironment environment = hardenedEnvironment()
+                .withProperty(
+                        "app.pushquality.integrity.hmac-secret",
+                        "local-development-only-pushquality-integrity-hmac-key"
+                );
+
+        assertThatThrownBy(() -> new PushQualityIntegrityStartupValidator(environment).afterPropertiesSet())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("non-placeholder integrity HMAC secret")
+                .hasMessageNotContaining(
+                        "local-development-only-pushquality-integrity-hmac-key"
+                );
+    }
+
+    @Test
+    void rejectsShortPushQualityIntegrityHmacSecret() {
+        MockEnvironment environment = hardenedEnvironment()
+                .withProperty(
+                        "app.pushquality.integrity.hmac-secret",
+                        "short-secret"
+                );
+
+        assertThatThrownBy(() -> new PushQualityIntegrityStartupValidator(environment).afterPropertiesSet())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("at least 32 bytes")
+                .hasMessageNotContaining("short-secret");
+    }
+
+    @Test
+    void acceptsAValidPushQualityIntegrityHmacSecret() {
+        MockEnvironment environment = hardenedEnvironment();
+
+        assertThatCode(() -> new PushQualityIntegrityStartupValidator(environment)
+                .afterPropertiesSet())
+                .doesNotThrowAnyException();
     }
 
     @Test
@@ -193,10 +257,9 @@ class ProductionSecurityStartupValidatorTest {
                 .withProperty("app.audit.query.rate-limit.enabled", "true")
                 .withProperty("app.audit.export.enabled", "false")
                 .withProperty("app.audit.rollout.export-gate-passed", "false")
-                .withProperty("app.pushquality.storage.root", "/srv/qa/pushquality")
                 .withProperty(
-                        "app.pushquality.storage.encryption-key",
-                        java.util.Base64.getEncoder().encodeToString(new byte[32])
+                        "app.pushquality.integrity.hmac-secret",
+                        "Production-Push-Quality-Integrity-HMAC-Secret-2026"
                 )
                 .withProperty("app.security.deployment.expected-replicas", "1")
                 .withProperty("server.forward-headers-strategy", "none")

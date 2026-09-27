@@ -6,7 +6,6 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -79,7 +78,6 @@ public final class ProductionSecurityStartupValidator implements InitializingBea
         validateBootstrapAndRecovery(violations);
         validateAuditGovernance(violations);
         validateCanonicalAuditConfiguration(violations);
-        validatePushQualityStorage(violations);
         validateIntegrationEncryption(violations);
         validateWebhookSecrets(violations);
 
@@ -238,18 +236,6 @@ public final class ProductionSecurityStartupValidator implements InitializingBea
             if (!Boolean.parseBoolean(value("app.audit.rollout.export-gate-passed"))) {
                 violations.add("Audit export requires the conditional export gate marker");
             }
-            String artifactRoot = value("app.audit.export.artifact-root");
-            if (!hasText(artifactRoot)) {
-                violations.add("Audit export requires a dedicated artifact root");
-            }
-            String encryptionKey = value("app.audit.export.encryption-key");
-            try {
-                if (isPlaceholder(encryptionKey) || Base64.getDecoder().decode(encryptionKey).length != 32) {
-                    violations.add("Audit export requires a non-placeholder base64 256-bit encryption key");
-                }
-            } catch (IllegalArgumentException exception) {
-                violations.add("Audit export requires a non-placeholder base64 256-bit encryption key");
-            }
         }
     }
 
@@ -257,26 +243,6 @@ public final class ProductionSecurityStartupValidator implements InitializingBea
         String keyFile = value("app.security.integration-encryption.key-file");
         if (!hasText(keyFile) || isPlaceholder(keyFile)) {
             violations.add("Integration encryption requires a mounted key file");
-        }
-    }
-
-    private void validatePushQualityStorage(List<String> violations) {
-        String artifactRoot = value("app.pushquality.storage.root");
-        if (!hasText(artifactRoot) || isPlaceholder(artifactRoot)) {
-            violations.add("Push Quality requires a dedicated non-placeholder artifact root");
-        }
-        String encryptionKey = value("app.pushquality.storage.encryption-key");
-        try {
-            if (isPlaceholder(encryptionKey)
-                    || Base64.getDecoder().decode(encryptionKey).length != 32) {
-                violations.add(
-                        "Push Quality requires a non-placeholder base64 256-bit encryption key"
-                );
-            }
-        } catch (IllegalArgumentException exception) {
-            violations.add(
-                    "Push Quality requires a non-placeholder base64 256-bit encryption key"
-            );
         }
     }
 

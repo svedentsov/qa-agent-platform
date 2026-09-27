@@ -1,0 +1,11 @@
+FROM pgvector/pgvector:pg16@sha256:1d533553fefe4f12e5d80c7b80622ba0c382abb5758856f52983d8789179f0fb
+
+# Bind-mounted shell scripts retain the Windows checkout's CRLF endings. Copy
+# the scripts into this worktree-only image and normalize them before the
+# official PostgreSQL entrypoint executes database initialization.
+COPY scripts/postgres/init /docker-entrypoint-initdb.d
+COPY scripts/postgres/maintenance /opt/qa-postgres-maintenance
+RUN find /docker-entrypoint-initdb.d /opt/qa-postgres-maintenance \
+        -type f -name '*.sh' -exec sed -i 's/\r$//' {} + \
+    && find /docker-entrypoint-initdb.d /opt/qa-postgres-maintenance \
+        -type f -name '*.sh' -exec chmod 0555 {} +

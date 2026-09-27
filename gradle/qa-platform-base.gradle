@@ -155,8 +155,6 @@ tasks.named('bootJar') {
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
     jvmArgs '-Xshare:off'
-    environment 'APP_AGENT_WORKFLOW_ARTIFACT_STORE_PATH',
-            layout.buildDirectory.dir("test-runtime-artifacts/${name}").get().asFile.absolutePath
     maxHeapSize = findProperty('testMaxHeapSize') ?: '2g'
 }
 

@@ -14,6 +14,26 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SecureStructuredLogEncoderTest {
 
     @Test
+    void keepsTypedHttpFailureLocationWithoutThrowableOrMessage() {
+        Logger logger = (Logger) LoggerFactory.getLogger("http.failure");
+        LoggingEvent event = new LoggingEvent(getClass().getName(), logger, Level.WARN,
+                "ignored", null, null);
+        String reference = "http-error-" + java.util.UUID.randomUUID();
+        event.setMDCPropertyMap(Map.of("failureType", "java.lang.IllegalArgumentException",
+                "failureOrigin", "com.example.Reader#<init>:12", "diagnosticReference", reference));
+        String encoded = new String(new SecureStructuredLogEncoder().encode(event), StandardCharsets.UTF_8);
+        assertThat(encoded).contains("\"failure_type\":\"java.lang.IllegalArgumentException\"")
+                .contains("\"failure_origin\":\"com.example.Reader#<init>:12\"")
+                .contains("\"diagnostic_reference\":\"" + reference + "\"")
+                .doesNotContain("ignored");
+        event = new LoggingEvent(getClass().getName(), logger, Level.WARN, "ignored", null, null);
+        event.setMDCPropertyMap(Map.of("failureType", "not a class", "failureOrigin", "not a source location",
+                "diagnosticReference", "not a reference"));
+        encoded = new String(new SecureStructuredLogEncoder().encode(event), StandardCharsets.UTF_8);
+        assertThat(encoded).doesNotContain("failure_type", "failure_origin", "diagnostic_reference");
+    }
+
+    @Test
     void omitsArgumentsMessagesStackTracesAndUnapprovedMdc() {
         String secret = "top-secret-api-token";
         String email = "person@example.org";

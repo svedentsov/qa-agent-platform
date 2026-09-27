@@ -13,6 +13,8 @@ import java.util.regex.Pattern;
  */
 public final class SensitiveValueRedactor {
 
+    public static final String VERSION = "sensitive-value-redactor-v1";
+
     public static final String REDACTED = "[скрыто]";
 
     private static final Set<String> SAFE_BOOLEAN_EVIDENCE_KEYS = Set.of(

@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if ([string]::IsNullOrWhiteSpace($SecretPath)) {
-    $SecretPath = Join-Path $repoRoot '.secrets\pushquality-storage-encryption-key'
+    $SecretPath = Join-Path $repoRoot '.secrets\pushquality-integrity-hmac-secret'
 }
 if ([string]::IsNullOrWhiteSpace($IamBootstrapSecretPath)) {
     $IamBootstrapSecretPath = Join-Path $repoRoot '.secrets\iam-bootstrap-password'
@@ -25,7 +25,7 @@ foreach ($candidate in @($SecretPath, $IamBootstrapSecretPath)) {
 }
 
 if (Test-Path -LiteralPath $SecretPath -PathType Leaf) {
-    Write-Host 'Push Quality local encryption secret already exists; leaving it unchanged.'
+    Write-Host 'Push Quality local integrity HMAC secret already exists; leaving it unchanged.'
 } else {
     [System.IO.Directory]::CreateDirectory((Split-Path -Parent $SecretPath)) | Out-Null
     $keyBytes = [byte[]]::new(32)
@@ -42,7 +42,7 @@ if (Test-Path -LiteralPath $SecretPath -PathType Leaf) {
         $encodedKey,
         [System.Text.UTF8Encoding]::new($false)
     )
-    Write-Host 'Created the dedicated Push Quality local encryption secret.'
+    Write-Host 'Created the dedicated Push Quality integrity HMAC secret.'
 }
 
 if (Test-Path -LiteralPath $IamBootstrapSecretPath -PathType Leaf) {

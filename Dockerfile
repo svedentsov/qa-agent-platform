@@ -73,12 +73,10 @@ WORKDIR /app
 RUN groupadd --system --gid 1000 appgroup \
     && useradd --system --uid 1000 --gid appgroup appuser \
     && mkdir -p /app/state/uploads \
-        /app/state/runtime-artifacts \
         /app/state/audit-exports \
         /app/state/agent-workspace \
         /app/state/logs \
     && ln -s /app/state/uploads /app/uploads \
-    && ln -s /app/state/runtime-artifacts /app/runtime-artifacts \
     && ln -s /app/state/audit-exports /app/audit-exports \
     && ln -s /app/state/logs /app/logs \
     && chown -R appuser:appgroup /app/state

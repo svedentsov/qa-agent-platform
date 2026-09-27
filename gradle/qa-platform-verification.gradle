@@ -2,6 +2,168 @@ import org.gradle.api.tasks.Sync
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.api.tasks.testing.Test
 
+tasks.register('currentBlockersVerificationGate', Test) {
+    group = 'verification'
+    description = 'Verifies project safety, PostgreSQL runtime storage, Golden lifecycle fences and J4 removal.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    maxParallelForks = 1
+    outputs.upToDateWhen { false }
+    filter {
+        failOnNoMatchingTests = true
+        [
+                'com.svedentsov.qa.projects.*',
+                'com.svedentsov.qa.tms.application.service.ProjectServiceOptimisticConcurrencyTest',
+                'com.svedentsov.qa.issues.application.service.IssueProjectScopeAuthorizerTest',
+                'com.svedentsov.qa.agentops.application.service.AgentOpsProjectScopeAuthorizerTest',
+                'com.svedentsov.qa.pushquality.application.PushProjectScopeAuthorizerTest',
+                'com.svedentsov.qa.pushquality.evaluatorquality.application.PushGoldenSourceIntentFidelityServiceTest',
+                'com.svedentsov.qa.pushquality.evaluatorquality.application.PushGoldenSourceIntentFidelityCommandServiceTest',
+                'com.svedentsov.qa.pushquality.evaluatorquality.api.PushGoldenSourceIntentFidelityControllerTest',
+                'com.svedentsov.qa.pushquality.evaluatorquality.infrastructure.PushGoldenSourceIntentFidelityPostgresTest',
+                'com.svedentsov.qa.pushquality.evaluatorquality.infrastructure.PushGoldenReadinessConflictPostgresTest',
+                'com.svedentsov.qa.pushquality.evaluatorquality.application.PushGoldenNativeSourceCandidatePortTest',
+                'com.svedentsov.qa.pushquality.evaluatorquality.infrastructure.PushGoldenNativeSourcePreparationMigrationTest',
+                'com.svedentsov.qa.pushquality.evaluatorquality.infrastructure.PostgresPushGoldenNativeSourcePreparationTest',
+                'com.svedentsov.qa.pushquality.evaluatorquality.application.PushGoldenNativeControlSuccessorTest',
+                'com.svedentsov.qa.pushquality.evaluatorquality.api.PushGoldenIndependentControlSuccessorControllerTest',
+                'com.svedentsov.qa.pushquality.evaluatorquality.infrastructure.PostgresPushGoldenNativeControlSuccessorTest',
+                'com.svedentsov.qa.pushquality.infrastructure.LocalRagAppDeploymentContractTest',
+                'com.svedentsov.qa.projects.infrastructure.PostgresProjectDeletionServicePostgresTest',
+                'com.svedentsov.qa.evaluation.benchmark.QaBenchmarkGateTest',
+                'com.svedentsov.qa.orchestration.runtime.AgentRuntimeArtifactStoreTest',
+                'com.svedentsov.qa.orchestration.runtime.api.AgentRuntimeArtifactControllerTest',
+                'com.svedentsov.qa.orchestration.runtime.CapabilityExecutionEngineTest',
+                'com.svedentsov.qa.orchestration.runtime.execution.AgentRuntimeObservationArtifactServiceTest',
+                'com.svedentsov.qa.orchestration.runtime.postrun.PostRunEvaluationHarnessTest',
+                'com.svedentsov.qa.orchestration.determinism.OrchestrationDeterminismBoundaryTest',
+                'com.svedentsov.qa.orchestration.runtime.workspace.J4LocalBrowserRemovalArchitectureTest',
+                'com.svedentsov.qa.orchestration.runtime.workspace.readiness.WorkspaceMergeReadinessMigrationContractTest',
+                'com.svedentsov.qa.orchestration.runtime.workspace.journey.release.J7J4RemovalMigrationContractTest',
+                'com.svedentsov.qa.orchestration.runtime.workspace.journey.release.J7ReleaseContextPostgresTest',
+                'com.svedentsov.qa.orchestration.runtime.workspace.journey.release.ReleaseGatePolicyTest',
+                'com.svedentsov.qa.orchestration.runtime.workspace.journey.release.ReleasePostgresTest',
+                'com.svedentsov.qa.audit.infrastructure.SecurityDefinerPrivilegeV879MigrationContractTest',
+                'com.svedentsov.qa.orchestration.config.OrchestrationEffectiveConfigurationTest',
+                'com.svedentsov.qa.shared.config.LocalStartupConfigurationContractTest',
+                'com.svedentsov.qa.web.infrastructure.config.FileStorageDeploymentContractTest'
+        ].each { includeTestsMatching it }
+    }
+    testLogging { showStandardStreams = false }
+    reports {
+        html.required = false
+        junitXml.includeSystemOutLog = false
+        junitXml.includeSystemErrLog = false
+    }
+    afterSuite { descriptor, result ->
+        if (descriptor.parent == null) {
+            logger.lifecycle("CURRENT_BLOCKERS_GATE tests=${result.testCount} passed=${result.successfulTestCount} failed=${result.failedTestCount} skipped=${result.skippedTestCount}")
+            if (result.testCount == 0 || result.skippedTestCount > 0)
+                throw new GradleException('Current blockers gate requires executed tests without skips')
+        }
+    }
+}
+
+tasks.register('frozenBatchPolicyGate', Test) {
+    group = 'verification'
+    description = 'Verifies exact-publication batch policy and preserved strict row/formula matching.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    outputs.upToDateWhen { false }
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PostgresPushFrozenBatchPolicyPostgresTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushBatchAggregationServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushNumericScoreFormulaEngineTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushEvaluationAggregatorTest'
+    }
+    afterSuite { descriptor, result ->
+        if (descriptor.parent == null) {
+            logger.lifecycle("FROZEN_BATCH_GATE tests=${result.testCount} passed=${result.successfulTestCount} failed=${result.failedTestCount} skipped=${result.skippedTestCount}")
+            if (result.testCount == 0 || result.skippedTestCount > 0)
+                throw new GradleException('Frozen batch gate requires executed tests without skips')
+        }
+    }
+}
+
+tasks.register('platformDatabaseStorageGate', Test) {
+    group = 'verification'
+    description = 'Verifies unified PostgreSQL-only audit storage and the direct-evaluator pipeline without filesystem adapters.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    outputs.upToDateWhen { false }
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PostgresPushDatasetRunArtifactStorePostgresTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PostgresPushQualityDatasetArtifactStoreTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PushQualitySchemaEquivalencePostgresTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PushPlaintextRuntimeBoundaryTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PostgresPushRetentionRepositoryPostgresTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PushQualityMigrationPostgresTest.standaloneDiagnosticAdaptersUseTheFullyMigratedOperationalSchema'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PushQualityMigrationPostgresTest.standaloneDiagnosticLlmUsesExactVersionAndSharedLedger'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PushQualityMigrationPostgresTest.standaloneDiagnosticConcurrentReplayAndWorkersChargeOnce'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PushQualityMigrationPostgresTest.standaloneDiagnosticLlmRecoversDurableResultWithoutAnotherProviderCall'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushCsvIngestionServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushDeterministicEvaluationServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushExportCsvWriterTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushRetentionProcessorTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PushDashboardTokenCodecTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PushExportDownloadTokenCodecTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PushRecipientIdentityHasherTest'
+        includeTestsMatching 'com.svedentsov.qa.shared.security.ProductionSecurityStartupValidatorTest'
+    }
+    testLogging { showStandardStreams = false }
+    afterSuite { descriptor, result ->
+        if (descriptor.parent == null) {
+            logger.lifecycle("DATABASE_STORAGE_GATE tests=${result.testCount} passed=${result.successfulTestCount} failed=${result.failedTestCount} skipped=${result.skippedTestCount}")
+            if (result.testCount == 0 || result.skippedTestCount > 0)
+                throw new GradleException('Database storage gate requires executed tests without skips')
+        }
+    }
+}
+
+tasks.register('plaintextStorageGate', Test) {
+    group = 'verification'
+    description = 'Verifies key-free PostgreSQL storage, J6 lifecycle and system audit export without LLM calls.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    outputs.upToDateWhen { false }
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.pushquality.infrastructure.PushPlaintextRuntimeBoundaryTest'
+        includeTestsMatching 'com.svedentsov.qa.shared.security.ProductionSecurityStartupValidatorTest'
+        includeTestsMatching 'com.svedentsov.qa.shared.util.SecureStructuredLogEncoderTest'
+        includeTestsMatching 'com.svedentsov.qa.shared.exception.GlobalExceptionHandlerErrorContractTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushSemanticResolvedInferenceManifestTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushSemanticCanonicalTreeDigestTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushSemanticBatchServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.pushquality.application.PushScoreExplanationServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.orchestration.runtime.workspace.testdata.local.*Test'
+        includeTestsMatching 'com.svedentsov.qa.orchestration.runtime.workspace.journey.testdata.TestDataSafetyPolicy*Test'
+        includeTestsMatching 'com.svedentsov.qa.orchestration.runtime.workspace.journey.testdata.J6ContextAndExternalKeyMigrationContractTest'
+        includeTestsMatching 'com.svedentsov.qa.orchestration.runtime.workspace.journey.testdata.J6OperationalMigrationContractTest'
+        includeTestsMatching 'com.svedentsov.qa.orchestration.runtime.workspace.journey.qaassistant.J6TestDataContextServiceBoundaryTest'
+        includeTestsMatching 'com.svedentsov.qa.orchestration.runtime.workspace.journey.qaassistant.J6TestDataContextPostgresTest'
+        includeTestsMatching 'com.svedentsov.qa.audit.export.PostgresAuditExportArtifactStorePostgresTest'
+        includeTestsMatching 'com.svedentsov.qa.audit.export.AuditExportProcessorTest'
+        includeTestsMatching 'com.svedentsov.qa.audit.export.AuditExportServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.audit.export.AuditExportCrashConsistencyPostgresTest'
+        includeTestsMatching 'com.svedentsov.qa.audit.config.AuditDefaultConfigurationContractTest'
+    }
+    testLogging { showStandardStreams = false }
+    afterSuite { descriptor, result ->
+        if (descriptor.parent == null) {
+            logger.lifecycle("PLAINTEXT_GATE tests=${result.testCount} passed=${result.successfulTestCount} failed=${result.failedTestCount} skipped=${result.skippedTestCount}")
+            if (result.testCount == 0 || result.skippedTestCount > 0)
+                throw new GradleException('Plaintext storage gate requires executed tests without skips')
+        }
+    }
+}
+
 def orchestrationTestGate = { String taskName, String descriptionText, List<String> includes ->
     tasks.register(taskName, Test) {
         group = 'verification'
@@ -157,6 +319,23 @@ tasks.register('pushSemanticPersistencePostgresTest', Test) {
     }
 }
 
+tasks.register('pushProjectDictionaryPostgresTest', Test) {
+    group = 'verification'
+    description = 'Runs the Docker-backed Push Quality project dictionary plaintext persistence contract.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    jvmArgs '-Xshare:off'
+    outputs.upToDateWhen { false }
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching(
+                'com.svedentsov.qa.pushquality.infrastructure.'
+                        + 'PostgresPushProjectDictionaryRepositoryTest'
+        )
+    }
+}
+
 tasks.register('agentRuntimeContractGate', Test) {
     group = 'verification'
     description = 'Runs runtime, source, evidence, API and persistence contract tests.'
@@ -193,6 +372,9 @@ def compileAgentRuntimeMigrationGate = tasks.register('compileAgentRuntimeMigrat
         include 'com/svedentsov/qa/orchestration/runtime/AgentRuntimeMigrationGateTest.java'
         include 'com/svedentsov/qa/pushquality/infrastructure/PushQualityMigrationPostgresTest.java'
         include 'com/svedentsov/qa/pushquality/infrastructure/PushQualityMigrationTestSupport.java'
+        include 'com/svedentsov/qa/pushquality/infrastructure/PushEvaluatorOperationalFullSchemaFixture.java'
+        include 'com/svedentsov/qa/pushquality/infrastructure/PushEvaluatorDiagnosticLlmFullSchemaFixture.java'
+        include 'com/svedentsov/qa/pushquality/infrastructure/PostgresPushSemanticApplyOnlyRecoveryPostgresTest.java'
     }
     destinationDirectory = agentRuntimeMigrationGateClasses
     classpath = files(sourceSets.main.output.classesDirs, configurations.testCompileClasspath)
@@ -625,17 +807,20 @@ auditPrometheusAlertRulesGate.configure {
             providers.gradleProperty('auditBuildId').orElse('local-unassigned').get()
 }
 
-def auditOperatorEvidenceContractGate = tasks.register('auditOperatorEvidenceContractGate', Exec) {
-    group = 'verification'
-    description = 'Runs fail-closed PowerShell contracts for Audit volume, target UI journeys, accessibility review, shadow-readiness, backfill and rollback evidence.'
-    workingDir(rootDir)
-    outputs.upToDateWhen { false }
-    doFirst {
-        boolean windows = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows')
-        String script = file('scripts/audit/Test-AuditOperatorEvidenceContracts.ps1').absolutePath
-        commandLine(windows
-                ? ['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script]
-                : ['pwsh', '-NoProfile', '-File', script])
+def auditOperatorEvidenceContractGate = orchestrationTestGate(
+        'auditOperatorEvidenceContractGate',
+        'Runs fail-closed native Java/JUnit contracts for aggregate Audit operator evidence.',
+        [
+                'com.svedentsov.qa.audit.release.AuditOperatorEvidenceContractTest',
+                'com.svedentsov.qa.audit.release.AuditTechnicalEvidencePipelineContractTest'
+        ])
+auditOperatorEvidenceContractGate.configure {
+    afterSuite { descriptor, result ->
+        if (descriptor.parent == null) {
+            logger.lifecycle("AUDIT_OPERATOR_EVIDENCE_GATE tests=${result.testCount} passed=${result.successfulTestCount} failed=${result.failedTestCount} skipped=${result.skippedTestCount}")
+            if (result.testCount == 0 || result.skippedTestCount > 0)
+                throw new GradleException('Audit operator evidence gate requires executed tests without skips')
+        }
     }
 }
 

@@ -274,9 +274,8 @@ app:
       read-model-enabled: "${APP_PUSHQUALITY_EVALUATOR_QUALITY_READ_MODEL_ENABLED:false}"
       commands-enabled: "${APP_PUSHQUALITY_EVALUATOR_QUALITY_COMMANDS_ENABLED:false}"
       canonical-routes-enabled: "${APP_PUSHQUALITY_EVALUATOR_QUALITY_CANONICAL_ROUTES_ENABLED:false}"
-    storage:
-      root: "${APP_PUSHQUALITY_STORAGE_ROOT:./data/pushquality}"
-      encryption-key: "${PUSHQUALITY_STORAGE_ENCRYPTION_KEY:}"
+    integrity:
+      hmac-secret: "${APP_PUSHQUALITY_INTEGRITY_HMAC_SECRET:local-development-only-pushquality-integrity-hmac-key}"
     semantic-cache:
       maximum-entries-per-project: "${APP_PUSHQUALITY_SEMANTIC_CACHE_ENTRIES_PER_PROJECT:128}"
       maximum-projects: "${APP_PUSHQUALITY_SEMANTIC_CACHE_MAX_PROJECTS:64}"
@@ -317,6 +316,14 @@ app:
       max-attempts: "${APP_PUSHQUALITY_EXPORT_MAX_ATTEMPTS:3}"
       retry-base-delay: "${APP_PUSHQUALITY_EXPORT_RETRY_BASE_DELAY:PT5S}"
       retry-max-delay: "${APP_PUSHQUALITY_EXPORT_RETRY_MAX_DELAY:PT5M}"
+    dataset-export-worker:
+      enabled: "${APP_PUSHQUALITY_DATASET_EXPORT_WORKER_ENABLED:true}"
+      poll-delay: "${APP_PUSHQUALITY_DATASET_EXPORT_WORKER_POLL_DELAY:PT1S}"
+      initial-delay: "${APP_PUSHQUALITY_DATASET_EXPORT_WORKER_INITIAL_DELAY:PT5S}"
+      lease-duration: "${APP_PUSHQUALITY_DATASET_EXPORT_WORKER_LEASE_DURATION:PT2M}"
+      max-attempts: "${APP_PUSHQUALITY_DATASET_EXPORT_WORKER_MAX_ATTEMPTS:3}"
+      retry-base-delay: "${APP_PUSHQUALITY_DATASET_EXPORT_WORKER_RETRY_BASE_DELAY:PT5S}"
+      retry-max-delay: "${APP_PUSHQUALITY_DATASET_EXPORT_WORKER_RETRY_MAX_DELAY:PT5M}"
     agentops-publication-worker:
       enabled: "${APP_PUSHQUALITY_AGENTOPS_PUBLICATION_WORKER_ENABLED:true}"
       poll-delay: "${APP_PUSHQUALITY_AGENTOPS_PUBLICATION_POLL_DELAY:PT1S}"
@@ -335,6 +342,15 @@ app:
       retry-base-delay: "${APP_PUSHQUALITY_RETENTION_RETRY_BASE_DELAY:PT1M}"
       retry-max-delay: "${APP_PUSHQUALITY_RETENTION_RETRY_MAX_DELAY:PT1H}"
       orphan-grace: "${APP_PUSHQUALITY_RETENTION_ORPHAN_GRACE:PT24H}"
+    dataset-export-retention-worker:
+      enabled: "${APP_PUSHQUALITY_DATASET_EXPORT_RETENTION_WORKER_ENABLED:true}"
+      cleanup-delay: "${APP_PUSHQUALITY_DATASET_EXPORT_RETENTION_CLEANUP_DELAY:PT15M}"
+      initial-delay: "${APP_PUSHQUALITY_DATASET_EXPORT_RETENTION_INITIAL_DELAY:PT1M}"
+      batch-size: "${APP_PUSHQUALITY_DATASET_EXPORT_RETENTION_BATCH_SIZE:500}"
+      lease-duration: "${APP_PUSHQUALITY_DATASET_EXPORT_RETENTION_LEASE_DURATION:PT2M}"
+      max-attempts: "${APP_PUSHQUALITY_DATASET_EXPORT_RETENTION_MAX_ATTEMPTS:10}"
+      retry-base-delay: "${APP_PUSHQUALITY_DATASET_EXPORT_RETENTION_RETRY_BASE_DELAY:PT1M}"
+      retry-max-delay: "${APP_PUSHQUALITY_DATASET_EXPORT_RETENTION_RETRY_MAX_DELAY:PT1H}"
   audit:
     # Audit is available to authorized administrators out of the box. Export and
     # every mutating maintenance command remain independently disabled by default.
@@ -357,8 +373,6 @@ app:
       enabled: ${APP_AUDIT_UI_ENABLED:true}
     export:
       enabled: ${APP_AUDIT_EXPORT_ENABLED:false}
-      artifact-root: "${APP_AUDIT_EXPORT_ARTIFACT_ROOT:./data/audit-exports}"
-      encryption-key: "${APP_AUDIT_EXPORT_ENCRYPTION_KEY:}"
       max-rows: ${APP_AUDIT_EXPORT_MAX_ROWS:50000}
       max-bytes: ${APP_AUDIT_EXPORT_MAX_BYTES:52428800}
       page-size: ${APP_AUDIT_EXPORT_PAGE_SIZE:100}
@@ -507,11 +521,9 @@ app:
   agent-workflow:
     enabled: ${APP_AGENT_WORKFLOW_ENABLED:true}
     artifact-store:
-      # Local runs use a durable project directory. In multi-replica deployments this path must
-      # be overridden with the same shared durable volume mounted into every replica.
-      path: ${APP_AGENT_WORKFLOW_ARTIFACT_STORE_PATH:./data/runtime-artifacts}
       retention-days: ${APP_AGENT_WORKFLOW_ARTIFACT_STORE_RETENTION_DAYS:30}
       cleanup-cron: ${APP_AGENT_WORKFLOW_ARTIFACT_STORE_CLEANUP_CRON:0 23 4 * * *}
+      database-timeout-seconds: ${APP_AGENT_WORKFLOW_ARTIFACT_STORE_DATABASE_TIMEOUT_SECONDS:30}
     agent-runtime-v2-enabled: ${APP_AGENT_WORKFLOW_AGENT_RUNTIME_V2_ENABLED:false}
     source-registry-enabled: ${APP_AGENT_WORKFLOW_SOURCE_REGISTRY_ENABLED:false}
     grounded-final-gate-enabled: ${APP_AGENT_WORKFLOW_GROUNDED_FINAL_GATE_ENABLED:false}

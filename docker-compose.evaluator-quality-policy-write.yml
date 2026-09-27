@@ -1,0 +1,10 @@
+services:
+  rag-app:
+    environment:
+      # Bounded rollout window for server-recommended quality-policy
+      # publication. Canonical routes and shared evaluator execution remain
+      # disabled; return to docker-compose.evaluator-quality-readonly.yml
+      # immediately after the policy batch is verified.
+      APP_PUSHQUALITY_EVALUATOR_QUALITY_COMMANDS_ENABLED: "true"
+      APP_PUSHQUALITY_EVALUATOR_QUALITY_CANONICAL_ROUTES_ENABLED: "false"
+      APP_PUSHQUALITY_SHARED_CONFIGURABLE_EVALUATOR_CALLS_ENABLED: "false"

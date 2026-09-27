@@ -60,4 +60,40 @@ public class PiiRedactionService {
     public int patternCount() {
         return compiledPatterns == null ? 0 : compiledPatterns.size();
     }
+
+    /** Pins effective compiled rules; callers may reuse it across a multi-field operation. */
+    public java.util.Optional<PolicySnapshot> snapshot() {
+        var effective=compiledPatterns;
+        return !properties.isEnabled() || effective==null || effective.isEmpty()
+            ? java.util.Optional.empty() : java.util.Optional.of(new PolicySnapshot(effective));
+    }
+
+    public static final class PolicySnapshot {
+        private final List<Pattern> patterns;
+        private final String fingerprint;
+        private PolicySnapshot(List<Pattern> patterns) {
+            this.patterns=List.copyOf(patterns);
+            try {
+                var bytes=new java.io.ByteArrayOutputStream();
+                try(var output=new java.io.DataOutputStream(bytes)) {
+                    output.writeUTF("pii-redaction-policy-v1");
+                    for(var pattern:this.patterns) {
+                        byte[] text=pattern.pattern().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                        output.writeInt(text.length); output.write(text); output.writeInt(pattern.flags());
+                    }
+                }
+                fingerprint=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray()));
+            } catch(java.io.IOException | java.security.NoSuchAlgorithmException impossible) {
+                throw new IllegalStateException("Redaction policy fingerprint unavailable",impossible);
+            }
+        }
+        public String fingerprint() { return fingerprint; }
+        public String redact(String text) {
+            if(text==null || text.isBlank()) return text;
+            String result=text;
+            for(var pattern:patterns) result=pattern.matcher(result).replaceAll("[REDACTED]");
+            return result;
+        }
+        @Override public String toString() { return "PiiRedactionPolicySnapshot[REDACTED]"; }
+    }
 }

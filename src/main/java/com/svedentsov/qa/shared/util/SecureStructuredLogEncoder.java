@@ -44,6 +44,11 @@ public final class SecureStructuredLogEncoder extends EncoderBase<ILoggingEvent>
         optionalField(json, "span_id", safeMdc(mdc, "spanId"));
         optionalField(json, "correlation_id", safeMdc(mdc, "correlationId"));
         optionalField(json, "json_path", safeMdc(mdc, "jsonPath"));
+        optionalField(json, "diagnostic_reference", typedMdc(mdc, "diagnosticReference",
+                "http-error-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"));
+        optionalField(json, "failure_type", typedMdc(mdc, "failureType", "[A-Za-z0-9_.$]+"));
+        optionalField(json, "failure_origin", typedMdc(mdc, "failureOrigin",
+                "[A-Za-z0-9_.$]+#[A-Za-z0-9_$<>]+:-?[0-9]+"));
         if (event.getThrowableProxy() != null) {
             optionalField(json, "exception_type",
                     limited(event.getThrowableProxy().getClassName()));
@@ -115,6 +120,11 @@ public final class SecureStructuredLogEncoder extends EncoderBase<ILoggingEvent>
             return null;
         }
         return value;
+    }
+
+    private static String typedMdc(Map<String, String> mdc, String key, String pattern) {
+        String value = mdc == null ? null : mdc.get(key);
+        return value != null && value.length() <= MAX_TEXT && value.matches(pattern) ? value : null;
     }
 
     private static String limited(String value) {
