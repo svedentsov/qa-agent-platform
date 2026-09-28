@@ -36,7 +36,7 @@ idea {
 }
 
 ext {
-    springAiVersion = '1.1.8'
+    springAiVersion = '2.0.0'
     mapstructVersion = '1.6.3'
     testcontainersVersion = '1.21.4'
     lombokVersion = '1.18.46'
