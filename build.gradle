@@ -43,7 +43,7 @@ ext {
     resilience4jVersion = '2.4.0'
     jgitVersion = '7.7.0.202606012155-r'
     swaggerParserVersion = '2.1.45'
-    springdocOpenapiVersion = '2.8.17'
+    springdocOpenapiVersion = '3.0.3'
     jtokkitVersion = '1.1.0'
     javaparserVersion = '3.28.2'
     pmdVersion = '7.25.0'
