@@ -81,7 +81,7 @@
     "@types/react-syntax-highlighter": "15.5.13",
     "@types/uuid": "10.0.0",
     "@vitejs/plugin-react": "4.7.0",
-    "jsdom": "25.0.1",
+    "jsdom": "30.0.1",
     "typescript": "5.2.2",
     "vite": "7.3.6",
     "vitest": "3.2.6"
