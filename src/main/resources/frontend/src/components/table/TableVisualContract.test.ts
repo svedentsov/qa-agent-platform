@@ -2,13 +2,26 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+
 const globalStyles = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8');
 const tableStyles = readFileSync(
   join(process.cwd(), 'src/components/table/styles/Table.module.css'),
   'utf8',
 );
+const badgeStyles = readFileSync(
+  join(process.cwd(), 'src/components/elements/Badge.module.css'),
+  'utf8',
+);
+const inlineEditableSelectStyles = readFileSync(
+  join(process.cwd(), 'src/components/table/styles/InlineEditableSelect.module.css'),
+  'utf8',
+);
 const pushProfileWorkspaceStyles = readFileSync(
   join(process.cwd(), 'src/features/push-quality/PushProfileWorkspace.module.css'),
+  'utf8',
+);
+const pushProfileWorkspaceSource = readFileSync(
+  join(process.cwd(), 'src/features/push-quality/profile/PushProfileDraftEditor.tsx'),
   'utf8',
 );
 const scrollAreaStyles = readFileSync(
@@ -33,10 +46,44 @@ const pushQualityPageStyles = readFileSync(
 );
 
 describe('DataTable visual contract', () => {
+  it('uses the traffic-light semantic palette for shared status badges', () => {
+    expect(badgeStyles).toMatch(
+      /\.badge\[data-variant='success'\]\s*\{[^}]*--badge-background:\s*hsl\(var\(--success-muted\)\);[^}]*--badge-foreground:\s*hsl\(var\(--success\)\);/s,
+    );
+    expect(badgeStyles).toMatch(
+      /\.badge\[data-variant='warning'\]\s*\{[^}]*--badge-background:\s*hsl\(var\(--warning-muted\)\);/s,
+    );
+    expect(badgeStyles).toMatch(
+      /\.badge\[data-variant='danger'\]\s*\{[^}]*--badge-background:\s*hsl\(var\(--destructive-muted\)\);[^}]*--badge-foreground:\s*hsl\(var\(--destructive\)\);/s,
+    );
+    expect(pushProfileWorkspaceSource).toContain(
+      "tone={member.participatesInCalculation ? 'success' : 'danger'}",
+    );
+    expect(pushProfileWorkspaceSource).toContain(
+      "tone={row.participatesInCalculation ? 'info' : 'neutral'}",
+    );
+  });
+
   it('draws separators across the entire row, including unused column space', () => {
     expect(tableStyles).toMatch(/\.tableContent\s*\{[^}]*display: flex;[^}]*align-items: stretch;/s);
     expect(tableStyles).toMatch(/\.tableRow\s*\{[^}]*grid-template-columns: inherit;[^}]*width: 100%;/s);
     expect(tableStyles).toMatch(/\.tableRow::after\s*\{[^}]*inset-inline: 0;[^}]*border-bottom: 1px solid hsl\(var\(--border-subtle\)\);/s);
+  });
+
+  it('lets an in-frame footer own the final body boundary', () => {
+    expect(tableStyles).toMatch(
+      /\.tableScrollRoot:has\(> \.tableFooter\)[\s\S]*?\.tableContent > :last-child > \.tableRow:last-child[\s\S]*?border-bottom-color:\s*transparent;/s,
+    );
+  });
+
+  it('extends row hover feedback across the full table width', () => {
+    expect(tableStyles).toMatch(
+      /\.tableRow\s*\{[^}]*width: 100%;[^}]*background-color: transparent;[^}]*transition: background-color 0\.1s ease;/s,
+    );
+    expect(tableStyles).toMatch(
+      /\.tableRow:hover\s*\{[^}]*background-color: hsl\(var\(--accent\) \/ 0\.5\);/s,
+    );
+    expect(tableStyles).not.toMatch(/\.tableRow:hover\s*>\s*div\s*\{/s);
   });
 
   it('keeps the header separator continuous through the full table width', () => {
@@ -137,6 +184,16 @@ describe('DataTable visual contract', () => {
     );
   });
 
+  it('keeps profile tables in row presentation', () => {
+    expect(pushProfileWorkspaceSource).not.toMatch(/\bresponsiveCards\b/);
+    expect(tableStyles).toMatch(
+      /@container data-table \(max-width: 800px\)\s*\{[\s\S]*?\.tableScrollRoot\.tableScrollRoot\.responsiveCards/s,
+    );
+    expect(tableStyles).toMatch(
+      /\.responsiveCards \.tableContainer\.tableContainer\s*\{[\s\S]*?overflow-x:\s*visible;[\s\S]*?overflow-y:\s*visible;/s,
+    );
+  });
+
   it('keeps table values left-aligned through the shared contract', () => {
     expect(globalStyles).toMatch(
       /--data-table-cell-content-justify-content:\s*flex-start;/s,
@@ -158,6 +215,146 @@ describe('DataTable visual contract', () => {
     );
     expect(pushProfileWorkspaceStyles).not.toMatch(
       /\.groupTableCountLink\s*\{[^}]*justify-content:\s*flex-end;|\.groupTableCountLink\s*\{[^}]*text-align:\s*(?:right|center);/s,
+    );
+    expect(pushProfileWorkspaceStyles).toMatch(
+      /\.groupTableCountLink\s*\{[^}]*padding-inline-start:\s*0\.25rem;/s,
+    );
+    expect(pushProfileWorkspaceStyles).toMatch(
+      /\.groupChecksSummary\s*\{[^}]*color:\s*var\(--data-table-cell-color\)\s*!important;/s,
+    );
+  });
+
+  it('uses the shared inline-value hover frame and excludes choice controls', () => {
+    expect(tableStyles).toMatch(
+      /\.dataTableLayout \.cell:not\(\.checkboxCell\):not\(\.cellCenter\)[\s\S]*?:where\([\s\S]*?input:not\(\[type='checkbox'\]\):not\(\[type='radio'\]\):not\(\[type='range'\]\),[\s\S]*?textarea[\s\S]*?\)\s*\{[^}]*border-color:\s*transparent;[^}]*background-color:\s*transparent;/s,
+    );
+    expect(tableStyles).toMatch(
+      /:where\([\s\S]*?input:not\(\[type='checkbox'\]\):not\(\[type='radio'\]\):not\(\[type='range'\]\):not\(\[readonly\]\):not\(:disabled\),[\s\S]*?textarea:not\(\[readonly\]\):not\(:disabled\)[\s\S]*?\):hover\s*\{[^}]*border-color:\s*hsl\(var\(--border\)\);[^}]*background-color:\s*hsl\(var\(--muted\)\s*\/\s*0\.38\);/s,
+    );
+    expect(tableStyles).toMatch(
+      /:where\(button:has\(> \[data-table-status-badge='true'\]\)\)\s*\{[^}]*border:\s*1px solid transparent;[^}]*transition:\s*border-color 120ms ease-out, background-color 120ms ease-out;/s,
+    );
+    expect(tableStyles).toMatch(
+      /:where\(button:has\(> \[data-table-status-badge='true'\]\)\):hover[^\{]*\{[^}]*border-color:\s*transparent\s*!important;[^}]*background-color:\s*hsl\(var\(--muted\)\s*\/\s*0\.38\);/s,
+    );
+    expect(tableStyles).toMatch(
+      /:where\([\s\S]*?select,[\s\S]*?\[role='button'\]\[aria-haspopup='listbox'\],[\s\S]*?\[role='switch'\],[\s\S]*?button\[aria-pressed\][\s\S]*?\):hover:not\(:focus\):not\(:disabled\):not\(\[aria-disabled='true'\]\)\s*\{[^}]*border-color:\s*transparent\s*!important;/s,
+    );
+    expect(pushProfileWorkspaceStyles).not.toMatch(/\.tableStatusToggle:hover\s*\{/s);
+    expect(pushProfileWorkspaceStyles).not.toMatch(/\.groupTableSelect:hover\s*\{/s);
+  });
+
+  it('lets designated controls occupy the complete table-cell hit area', () => {
+    expect(tableStyles).toMatch(
+      /\.dataTableLayout \.cell > \[data-table-cell-control='true'\]\s*\{[^}]*display:\s*flex;[^}]*align-self:\s*stretch;[^}]*align-items:\s*center;[^}]*max-width:\s*none\s*!important;[^}]*min-height:\s*calc\(100% \+ 0\.5rem\);[^}]*width:\s*calc\(100% \+ 0\.5rem\)\s*!important;[^}]*margin:\s*-0\.25rem;/s,
+    );
+    expect(pushProfileWorkspaceSource.match(/data-table-cell-control="true"/g)).toHaveLength(9);
+  });
+
+  it('lets aggregation selects use the complete table-cell hit area', () => {
+    expect(inlineEditableSelectStyles).toMatch(
+      /\.cellControl\s*\{[^}]*display:\s*flex;[^}]*width:\s*100%;[^}]*height:\s*100%;[^}]*align-items:\s*stretch;/s,
+    );
+    expect(inlineEditableSelectStyles).toMatch(
+      /\.cellControl \.trigger\s*\{[^}]*flex:\s*1 1 auto;[^}]*width:\s*100%;[^}]*min-height:\s*100%;/s,
+    );
+    expect(pushProfileWorkspaceSource.match(/tableCellControl/g)).toHaveLength(3);
+  });
+
+  it('shares parameterized score-boundary styles between profile tables', () => {
+    expect(tableStyles).toMatch(
+      /\.dataTableLayout \[data-table-boundaries-cell='true'\]\s*\{[^}]*--table-boundaries-cell-padding-inline:\s*0\.25rem;[^}]*display:\s*flex;[^}]*align-items:\s*stretch;/s,
+    );
+    expect(tableStyles).toMatch(
+      /\[data-table-boundaries-trigger='true'\]\s*\{[^}]*grid-template-columns:\s*max-content max-content max-content;[^}]*min-height:\s*var\(--table-boundaries-control-height\);/s,
+    );
+    expect(tableStyles).toMatch(
+      /:global\(\[data-table-boundaries-editor='true'\]\)\s*\{[^}]*--table-boundaries-editor-columns:\s*repeat\(2, minmax\(0, 1fr\)\);[^}]*grid-template-columns:\s*var\(--table-boundaries-editor-columns\);/s,
+    );
+    expect(tableStyles).toMatch(
+      /:global\(\[data-table-boundaries-editor='true'\]\[data-table-boundaries-editor-columns='3'\]\)\s*\{[^}]*--table-boundaries-editor-columns:\s*repeat\(3, minmax\(0, 1fr\)\);/s,
+    );
+    expect(tableStyles).toMatch(
+      /\[data-table-boundaries-cell='true'\]\[data-table-boundaries-muted='true'\][\s\S]*?\[data-table-boundaries-trigger='true'\]\s*\{[^}]*opacity:\s*0\.5;/s,
+    );
+    expect(pushProfileWorkspaceStyles).not.toMatch(
+      /\.(?:boundariesCell|boundariesRangeTrigger|boundariesEditor|boundaryBadge|boundaryInput)\b/s,
+    );
+    expect(pushProfileWorkspaceSource).toContain('data-table-boundaries-cell="true"');
+    expect(pushProfileWorkspaceSource).toContain('editorMode="popover"');
+    expect(pushProfileWorkspaceSource).not.toContain('PUSH_SCORE_POPOVER_ALL_FIELDS');
+    expect(pushProfileWorkspaceSource).toContain(
+      'popoverFields = PUSH_SCORE_POPOVER_TRANSITION_FIELDS',
+    );
+  });
+
+  it('aligns editable group values with their column headers', () => {
+    expect(pushProfileWorkspaceStyles).toMatch(
+      /\.groupTableInput,[\s\S]*?\.thresholdCellInput\s*\{[^}]*padding-inline-start:\s*0;/s,
+    );
+    expect(pushProfileWorkspaceStyles).toMatch(
+      /\.evaluatorTableSelect\s*\{[^}]*width:\s*100%;[^}]*justify-content:\s*flex-start;[^}]*text-align:\s*left;/s,
+    );
+    expect(pushProfileWorkspaceStyles).toMatch(
+      /\.tableAggregationValue\s*\{[^}]*box-sizing:\s*border-box;[^}]*align-items:\s*center;[^}]*padding-inline:\s*0\.25rem;/s,
+    );
+    expect(pushProfileWorkspaceSource.match(/styles\.tableAggregationValue/g)).toHaveLength(2);
+    expect(pushProfileWorkspaceStyles).toMatch(
+      /\.tableAccountingModeValue\s*\{[^}]*border:\s*0\s*!important;[^}]*height:\s*100%;[^}]*min-height:\s*calc\(100%\s*\+\s*0\.5rem\)\s*!important;[^}]*padding-inline:\s*0\.25rem;/s,
+    );
+    expect(pushProfileWorkspaceSource).toMatch(
+      /tableAccountingModeValue[\s\S]*?data-table-cell-control="true"[\s\S]*?aria-pressed=\{row\.participatesInCalculation\}/s,
+    );
+  });
+
+  it('centers the group check-count link inside its table row', () => {
+    expect(pushProfileWorkspaceSource).toMatch(
+      /className=\{`\$\{styles\.groupTableCountLink\} \$\{styles\.groupChecksSummary\}`\}[\s\S]*?data-table-cell-control="true"[\s\S]*?data-button-height="auto"/s,
+    );
+    expect(pushProfileWorkspaceStyles).toMatch(
+      /\.groupTableCountLink\s*\{[^}]*height:\s*calc\(100%\s*\+\s*0\.5rem\);[^}]*min-height:\s*calc\(100%\s*\+\s*0\.5rem\);[^}]*max-height:\s*none;/s,
+    );
+  });
+
+  it('allocates free table width to names before descriptions', () => {
+    expect(pushProfileWorkspaceSource).toContain(
+      "const PROFILE_GROUP_NAME_COLUMN_WIDTH = 'minmax(162px, max-content)';",
+    );
+    expect(pushProfileWorkspaceSource).toContain(
+      "const PROFILE_EVALUATOR_NAME_COLUMN_WIDTH = 'minmax(240px, max-content)';",
+    );
+    expect(pushProfileWorkspaceSource).toContain(
+      "const PROFILE_GROUP_DESCRIPTION_COLUMN_WIDTH = 'minmax(240px, 1fr)';",
+    );
+    expect(pushProfileWorkspaceSource).toContain(
+      "const PROFILE_EVALUATOR_DESCRIPTION_COLUMN_WIDTH = 'minmax(240px, 1fr)';",
+    );
+    expect(pushProfileWorkspaceSource).toMatch(
+      /width: PROFILE_GROUP_NAME_COLUMN_WIDTH,\s*stretch: false,/s,
+    );
+    expect(pushProfileWorkspaceSource).toMatch(
+      /width: PROFILE_GROUP_DESCRIPTION_COLUMN_WIDTH,\s*stretch: true,/s,
+    );
+    expect(pushProfileWorkspaceSource).toMatch(
+      /width: PROFILE_EVALUATOR_NAME_COLUMN_WIDTH,\s*stretch: false,/s,
+    );
+    expect(pushProfileWorkspaceSource).toMatch(
+      /width: PROFILE_EVALUATOR_DESCRIPTION_COLUMN_WIDTH,\s*stretch: true,/s,
+    );
+  });
+
+  it('keeps blocking controls centered and compact inside the shared cell', () => {
+    expect(pushProfileWorkspaceStyles).toMatch(
+      /\.blockingCell\s*\{[^}]*min-height:\s*0;[^}]*gap:\s*0;/s,
+    );
+    expect(pushProfileWorkspaceStyles).toMatch(
+      /\.blockingCell\s*>\s*\.groupTableSwitch\s+label\s*\{[^}]*display:\s*flex;[^}]*height:\s*100%;[^}]*min-height:\s*0;[^}]*align-items:\s*center;[^}]*padding-block:\s*0;/s,
+    );
+    expect(pushProfileWorkspaceStyles).toMatch(
+      /\.blockingThresholdCell\s+\.thresholdCellInput\s*\{[^}]*flex:\s*0\s+0\s+36px;[^}]*width:\s*36px;[^}]*max-width:\s*36px;/s,
+    );
+    expect(pushProfileWorkspaceStyles).toMatch(
+      /\.blockingThresholdCell\s*\{[^}]*padding-inline:\s*0;/s,
     );
   });
 

@@ -14,6 +14,16 @@ export const TableHeaderCell: React.FC<TableHeaderCellProps> = ({
   onSort,
 }) => {
   const firstClass = isFirst ? styles.headerCellFirst : '';
+  const label = (
+    <span
+      className={styles.headerLabel}
+      title={typeof children === 'string' || typeof children === 'number'
+        ? String(children)
+        : undefined}
+    >
+      {children}
+    </span>
+  );
 
   const handleClick = () => {
     if (sortable && onSort) {
@@ -31,11 +41,11 @@ export const TableHeaderCell: React.FC<TableHeaderCellProps> = ({
           className={styles.sortableHeader}
           onClick={handleClick}
         >
-          {children}
+          {label}
           {!hideSortIcon && <TableSortIcon sorted={sorted} desc={desc} />}
         </button>
       ) : (
-        children
+        label
       )}
     </div>
   );

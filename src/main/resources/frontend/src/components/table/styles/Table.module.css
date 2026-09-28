@@ -98,6 +98,28 @@
   min-height: 6444px;
 }
 
+.tableScrollRoot.tableScrollRoot.emptyTableState {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 0;
+}
+
+.tableScrollRoot.tableScrollRoot.singleRowTableState {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 0;
+}
+
+.tableScrollRoot.tableScrollRoot.emptyTableState .headerCell {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tableScrollRoot.tableScrollRoot.emptyTableState .sortableHeader {
+  min-width: 0;
+  overflow: hidden;
+}
+
 .tableUtilityBar {
   display: flex;
   flex: 0 0 auto;
@@ -302,6 +324,8 @@
    ATOM: TABLE HEADER CELL
    ============================================ */
 .headerCell {
+  min-width: 0;
+  max-width: 100%;
   background-color: hsl(var(--background));
   color: hsl(var(--muted-foreground));
   font-family: var(--data-table-cell-font-family);
@@ -505,6 +529,9 @@
   display: flex;
   gap: 0.25rem;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   height: 100%;
   align-items: center;
   padding: 0;
@@ -516,6 +543,16 @@
   justify-content: var(--data-table-cell-content-justify-content, flex-start);
   text-align: var(--data-table-cell-content-text-align, left);
   transition: color 0.2s;
+}
+
+.headerLabel {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sortableHeader:hover {
@@ -587,6 +624,24 @@
 }
 
 /*
+ * A control can own the complete table-cell hit area without changing the
+ * cell's padding or row geometry. The control remains the accessible target;
+ * the negative inset only makes its visual and pointer area reach the cell
+ * edges.
+ */
+.dataTableLayout .cell > [data-table-cell-control='true'] {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: none !important;
+  min-height: calc(100% + 0.5rem);
+  width: calc(100% + 0.5rem) !important;
+  margin: -0.25rem;
+}
+
+/*
  * Every value control inherits the same leading alignment as its cell.
  * Selection and action cells keep their dedicated control alignment.
  */
@@ -599,6 +654,248 @@
   font-size: inherit;
   font-weight: inherit;
   line-height: inherit;
+}
+
+/*
+ * Inline table values use the same hover affordance as status toggles.
+ * Selects, switches, checkboxes and action buttons are intentionally excluded.
+ */
+.dataTableLayout .cell:not(.checkboxCell):not(.cellCenter)
+  :where(
+    input:not([type='checkbox']):not([type='radio']):not([type='range']),
+    textarea
+  ) {
+  border-color: transparent;
+  background-color: transparent;
+  transition: border-color 120ms ease-out, background-color 120ms ease-out;
+}
+
+.dataTableLayout .cell:not(.checkboxCell):not(.cellCenter)
+  :where(
+    input:not([type='checkbox']):not([type='radio']):not([type='range']):not([readonly]):not(:disabled),
+    textarea:not([readonly]):not(:disabled)
+  ):hover {
+  border-color: hsl(var(--border));
+  background-color: hsl(var(--muted) / 0.38);
+}
+
+/*
+ * ATOM: STATIC INLINE VALUE
+ * An editable value can use the same quiet idle presentation as a static table
+ * value. It remains focusable and keeps the regular focus treatment, while
+ * pointer hover alone does not turn the value into an input-shaped control.
+ */
+.dataTableLayout .cell:not(.checkboxCell):not(.cellCenter)
+  :where(
+    input:not([type='checkbox']):not([type='radio']):not([type='range']),
+    textarea
+  )[data-table-cell-display='static']:hover:not(:focus) {
+  border-color: transparent;
+  background-color: transparent;
+}
+
+/*
+ * ATOM: TABLE SCORE BOUNDARIES
+ *
+ * A score-boundary cell has two presentations: a compact, colour-coded range
+ * in the table and a numeric editor opened from that same cell. Features opt
+ * in with data attributes instead of local CSS classes, so the display keeps
+ * the same geometry and focus behaviour wherever a score threshold appears.
+ *
+ * `data-table-boundaries-editor-columns` is intentionally declarative: the
+ * same editor supports a pair of transition values or all three boundaries
+ * without duplicating a layout rule in a feature stylesheet.
+ */
+.dataTableLayout [data-table-boundaries-cell='true'] {
+  --table-boundaries-cell-padding-inline: 0.25rem;
+  --table-boundaries-control-height: var(--table-cell-control-height);
+  --table-boundaries-value-padding-inline: 4px;
+
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  align-items: stretch;
+  gap: 0;
+  padding-inline: var(--table-boundaries-cell-padding-inline);
+}
+
+.dataTableLayout [data-table-boundaries-cell='true']
+  [data-table-boundaries-trigger='true'] {
+  display: grid;
+  grid-template-columns: max-content max-content max-content;
+  width: max-content;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--table-boundaries-control-height);
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dataTableLayout [data-table-boundaries-cell='true']
+  [data-table-boundaries-trigger='true']:disabled {
+  cursor: default;
+}
+
+.dataTableLayout [data-table-boundaries-cell='true']
+  [data-table-boundaries-trigger='true']:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.dataTableLayout [data-table-boundaries-cell='true']
+  [data-table-boundaries-item='true'] {
+  display: flex;
+  flex: 1 1 0;
+  align-self: stretch;
+  align-items: stretch;
+  min-width: 0;
+  gap: 0;
+}
+
+.dataTableLayout [data-table-boundaries-cell='true']
+  [data-table-boundaries-badge='true'][data-table-status-badge='true'] {
+  box-sizing: border-box;
+  align-self: stretch;
+  justify-content: flex-start;
+  width: 100%;
+  min-width: 0;
+  min-height: 100%;
+  height: 100%;
+  padding: 0 var(--table-boundaries-value-padding-inline);
+  font-size: var(--data-table-cell-font-size, 0.875rem);
+  font-weight: var(--data-table-cell-font-weight, 400);
+  line-height: var(--data-table-cell-line-height, 1.25);
+  font-variant-numeric: tabular-nums;
+}
+
+.dataTableLayout [data-table-boundaries-cell='true']
+  [data-table-boundaries-badge='true'][data-table-status-badge='true'] > span {
+  display: contents;
+}
+
+.dataTableLayout [data-table-boundaries-cell='true']
+  [data-table-boundaries-value='true'] {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+  overflow: visible;
+  white-space: nowrap;
+}
+
+.dataTableLayout [data-table-boundaries-cell='true']
+  [data-table-boundaries-badge='true'] [data-table-boundaries-input='true'] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  min-height: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  color: inherit;
+  font-family: inherit;
+  font-size: var(--data-table-cell-font-size, 0.875rem);
+  font-weight: var(--data-table-cell-font-weight, 400);
+  line-height: var(--data-table-cell-line-height, 1.25);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.dataTableLayout [data-table-boundaries-cell='true']
+  [data-table-boundaries-badge='true'] [data-table-boundaries-input='true']:hover:not(:focus):not(:disabled),
+.dataTableLayout [data-table-boundaries-cell='true']
+  [data-table-boundaries-badge='true'] [data-table-boundaries-input='true']:focus {
+  border-color: transparent !important;
+  background: transparent !important;
+}
+
+.dataTableLayout [data-table-boundaries-cell='true']
+  [data-table-boundaries-badge='true']:focus-within {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.dataTableLayout [data-table-boundaries-cell='true'][data-table-boundaries-muted='true']
+  [data-table-boundaries-trigger='true'] {
+  opacity: 0.5;
+}
+
+:global([data-table-boundaries-editor='true']) {
+  --table-boundaries-editor-columns: repeat(2, minmax(0, 1fr));
+  --table-boundaries-editor-width: min(292px, calc(100vw - 32px));
+
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: var(--table-boundaries-editor-columns);
+  gap: 8px;
+  width: var(--table-boundaries-editor-width);
+  padding: 12px;
+}
+
+:global([data-table-boundaries-editor='true'][data-table-boundaries-editor-columns='3']) {
+  --table-boundaries-editor-columns: repeat(3, minmax(0, 1fr));
+  --table-boundaries-editor-width: min(420px, calc(100vw - 32px));
+}
+
+:global([data-table-boundaries-editor-field='true']) {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+:global([data-table-boundaries-editor-field='true'] [data-table-boundaries-input='true']) {
+  width: 100%;
+  min-width: 0;
+  color: hsl(var(--foreground));
+  font-variant-numeric: tabular-nums;
+}
+
+:global([data-table-boundaries-input='true'][type='number'])::-webkit-inner-spin-button,
+:global([data-table-boundaries-input='true'][type='number'])::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.dataTableLayout .cell:not(.checkboxCell):not(.cellCenter)
+  :where(button:has(> [data-table-status-badge='true'])) {
+  border: 1px solid transparent;
+  transition: border-color 120ms ease-out, background-color 120ms ease-out;
+}
+
+.dataTableLayout .cell:not(.checkboxCell):not(.cellCenter)
+  :where(button:has(> [data-table-status-badge='true'])):hover {
+  border-color: transparent !important;
+  background-color: hsl(var(--muted) / 0.38);
+}
+
+/*
+ * Choice cells open a menu or change their value immediately on activation.
+ * Their hover state keeps the row feedback but never draws an inline-edit
+ * frame. Focus styling remains available for keyboard users.
+ */
+.dataTableLayout .cell:not(.checkboxCell):not(.cellCenter)
+  :where(
+    select,
+    [role='button'][aria-haspopup='listbox'],
+    [role='switch'],
+    button[aria-pressed]
+  ):hover:not(:focus):not(:disabled):not([aria-disabled='true']) {
+  border-color: transparent !important;
 }
 
 /*
@@ -650,6 +947,8 @@
   flex: 0 0 auto;
   width: 100%;
   min-width: 0;
+  background-color: transparent;
+  transition: background-color 0.1s ease;
 }
 
 /* A row separator also covers unused space after fixed-width columns. */
@@ -660,6 +959,25 @@
   bottom: 0;
   border-bottom: 1px solid hsl(var(--border-subtle));
   pointer-events: none;
+}
+
+/*
+ * The footer owns the boundary after the table body. Avoid painting the
+ * final row separator underneath it as a second, visually heavier rule.
+ * Keep the row dimensions intact so the scrollbar and footer do not move.
+ */
+.tableScrollRoot:has(> .tableFooter)
+  :where(
+    .tableContent > :last-child > .tableRow:last-child,
+    .tableContent > .tableRow:last-child
+  )
+  > div,
+.tableScrollRoot:has(> .tableFooter)
+  :where(
+    .tableContent > :last-child > .tableRow:last-child,
+    .tableContent > .tableRow:last-child
+  )::after {
+  border-bottom-color: transparent;
 }
 
 .tableRow.processing::after {
@@ -696,7 +1014,7 @@
   cursor: pointer;
 }
 
-.tableRow:hover > div {
+.tableRow:hover {
   background-color: hsl(var(--accent) / 0.5);
 }
 
@@ -707,22 +1025,22 @@
   outline-offset: -2px;
 }
 
-.tableRow.selected > div {
+.tableRow.selected {
   background-color: hsl(var(--primary) / 0.08);
 }
 
-.tableRow.selected:hover > div {
+.tableRow.selected:hover {
   background-color: hsl(var(--primary) / 0.12);
 }
 
 /* ============================================
    DETAILING STATE (статичное выделение для просмотра деталей)
    ============================================ */
-.tableRow.detailing > div {
+.tableRow.detailing {
   background-color: hsl(var(--primary) / 0.08);
 }
 
-.tableRow.detailing:hover > div {
+.tableRow.detailing:hover {
   background-color: hsl(var(--primary) / 0.12);
 }
 
@@ -1220,6 +1538,20 @@
   color: hsl(var(--muted-foreground));
 }
 
+.tableScrollRoot.tableScrollRoot.emptyTableState .tableStateCell {
+  min-height: var(--table-row-height, 32px);
+  padding-block: 0;
+}
+
+.tableScrollRoot.tableScrollRoot.emptyTableState .emptyStateText {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tableStateContent {
   display: flex;
   flex-direction: column;
@@ -1288,7 +1620,7 @@
 }
 
 .titleLink {
-  color: hsl(var(--foreground));
+  color: inherit;
   font-size: inherit;
   font-weight: inherit;
   line-height: inherit;
@@ -1301,8 +1633,9 @@
 }
 
 .titleLink:hover {
-  color: hsl(var(--primary));
+  color: inherit;
   text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .linkButton {
